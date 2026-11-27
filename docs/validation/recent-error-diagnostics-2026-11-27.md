@@ -25,7 +25,11 @@ Unknown context becomes other. Paths, URLs, stderr and exception text are never
 interpolated into the new telemetry. New events need a release containing this
 change. Historical events cannot be enriched retrospectively.
 
-## Verification
+## Original branch verification
+
+These results were collected on baseline 05e07ab plus the diagnostic change.
+That baseline includes Cloud work. Only the six diagnostic/report files were
+subsequently cherry-picked onto main e8c5f47. Main verification is recorded below.
 
 - macOS Workspace full suite passed 1,677 tests with one skip. Line coverage was
   89.26% (21,019 / 23,548), exceeding the 85% gate.
@@ -65,3 +69,24 @@ removing locking or allowing automatic replacement.
 After release, group the new suffixes by platform and App version. Investigate
 repeated network/certificate/TLS failures from their actual category and retain
 the old coarse codes when comparing historical counts.
+
+## Main integration verification
+
+The diagnostic patch applies cleanly to main e8c5f47. No Cloud commits are
+included in this integration.
+
+- Dependencies resolved with PUB_HOSTED_URL=https://pub.dev and
+  --enforce-lockfile. Tracked lockfiles are unchanged.
+- Workspace and App strict analysis and whole-package format checks passed.
+- Workspace completed all 176 test files with 1,585 passing tests and one skip.
+  A serial run completed 1,274 tests before temporary compilation exhausted disk
+  space. The remaining 36 files were rerun in five serial batches, all passing
+  (41, 59, 106, 68 and 37 tests). Coverage combines the completed files.
+- Filtered package coverage passed at 88.78% (19,814 / 22,319, minimum 85%).
+- The native integration suite passed its one test.
+- App analytics and external-adoption view-model suites passed all 53 tests.
+- An earlier overlapping native integration invocation invalidated the shared
+  native-assets mapping. That run was discarded and verification resumed with
+  serial invocations. It did not identify a production regression.
+- Remote Windows/Linux results above belong to the original branch baseline,
+  not to an independently rebuilt main release.
