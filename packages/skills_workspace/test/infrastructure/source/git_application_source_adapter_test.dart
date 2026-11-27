@@ -115,6 +115,19 @@ void main() {
     },
   );
 
+  test('invalid Git output retains a safe category', () async {
+    final result = await _acquire(
+      _metadataTransport(
+        streamFailure: GitTransportFailure<void>(
+          code: GitTransportFailureCode.invalidOutput,
+          context: const {'reason': 'malformedTree'},
+        ),
+      ),
+    );
+    expect(result.failureOrNull?.code, SourceAcquisitionFailureCode.gitFailed);
+    expect(result.failureOrNull?.context['gitFailureKind'], 'invalidOutput');
+  });
+
   test('cyclic metadata directory aliases terminate discovery', () async {
     final transport = _FakeGitTransport(
       entries: [_link('SKILL.md', '1'), _link('alias', '2')],
@@ -598,6 +611,10 @@ void main() {
     expect(
       results.map((result) => result.failureOrNull?.code),
       everyElement(SourceAcquisitionFailureCode.gitTimedOut),
+    );
+    expect(
+      results.map((result) => result.failureOrNull?.context['timedOut']),
+      everyElement(isTrue),
     );
   });
 
