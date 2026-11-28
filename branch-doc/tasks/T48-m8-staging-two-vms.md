@@ -1,0 +1,130 @@
+# ExecPlan: T48 M8 qualification on staging with two macOS virtual machines
+
+Phase 1, milestone M8, final step. Runs after T47. Simplicity rules: see
+`../execplan-template.md`.
+
+## Set by the planner
+
+### Goal
+
+Qualify Personal Sync end to end on staging. Use two macOS virtual machines
+("Device A" and "Device B"), each a real, separate Mac with its own Keychain,
+network, and App install. This closes M8.
+
+### Context
+
+- **Read first:**
+  - T47 and its report `../validation/m8-preflight-<date>.md`;
+  - `../phase1-plan.md`, M8 and R3;
+  - the private service repository's staging report from 2026-11-27.
+- **Maintainer decisions, 2026-11-28:**
+  - Codex may deploy the service to **staging only**.
+  - Codex can obtain the sign-in codes itself.
+- **Staging** is `cloud-staging.skilldeck.cc`. Production is not touched.
+
+### Contract
+
+#### Deploy
+
+- **Code:** deploy the private service repository's
+  `feat/cloud-personal-sync-20261115` tip to staging.
+- **Migrations first:** apply every pending staging migration, including
+  `0003_app_sign_in.sql` and `0004_app_sign_in_language.sql`, then deploy the
+  Worker.
+- **Record:**
+  - the commit ID;
+  - the Worker version ID;
+  - the list of migrations applied.
+- **Check after deploy:**
+  - `/health` returns 200;
+  - an unauthenticated session read returns 401.
+
+#### Devices
+
+- **Two macOS VMs.**
+- **On each:** install an App build with `SKILLDECK_CLOUD_ENABLED=true` and
+  `SKILLDECK_CLOUD_BASE_URL=https://cloud-staging.skilldeck.cc`, from the
+  branch tip after T45–T47.
+- **Real data:** only the VMs' own data. Nothing on the host Mac's real
+  Workspace or Agent folders.
+- **Sign-in:** use the App sign-in window (T37, T41) on both VMs. Run one in
+  EN and one in ZH.
+
+#### Scenarios
+
+- **Rerun T47's scenarios 1–15 on the two VMs.**
+  - "Offline" here means disconnecting that VM's network. It is not stopping
+    the service.
+  - Scenario 13 (quit during upload) and scenario 12 (a pack over the bound)
+    must run against real storage.
+- **Add these:**
+
+| # | Scenario | Expected |
+| --- | --- | --- |
+| 16 | Restart both VMs, then open the App. | Both stay signed in, and sync resumes with no prompt. |
+| 17 | Disconnect a VM's network, then click "Sign in" while signed out. | The network text from T41 shows; no window opens. |
+| 18 | Revoke B's session from A, if the App offers it. Otherwise sign B out on the service by expiring its session. | B shows signed out on its next check, and keeps its local Skills. |
+| 19 | Leave both running for one hour, idle, after a final change on A. | B has the change; there are no repeated errors in the logs. |
+
+- **For each scenario, record:** steps, expected result with its source,
+  observed result, and pass, fail, or blocked.
+- **Any T47 defect that was not fixed:** confirm it still happens on staging,
+  or that it does not.
+
+#### Defects
+
+- Same rule as T47: fix only what blocks the run, in client or App code, one
+  commit per fix with a regression test.
+- No contract change and no `skills_workspace` behaviour change. Record
+  everything else.
+
+### Acceptance
+
+- **Report:** `../validation/m8-staging-<date>.md`, containing:
+  - the deploy record;
+  - the VM and macOS versions;
+  - the App build commit;
+  - one row per scenario;
+  - the defects;
+  - a final line, "M8: pass", "M8: pass with defects", or "M8: fail".
+- **Screenshots:** `../screenshots/T48/`. Include:
+  - one per attention state reached;
+  - the sign-in page in EN and ZH.
+- **No secrets in evidence:** no sign-in codes, email addresses, tokens,
+  cookies, Keychain contents, or autofill menus. Look at every screenshot
+  before committing it.
+- **Gates:** for each fix, the App and `skills_cloud` gates from `CLAUDE.md`,
+  each with its own exit code.
+- **Public files:** never name the private repositories. Write "the private
+  service repository" and "the staging Worker".
+
+### Scope fence
+
+- **In scope:**
+  - the staging deploy and its migrations;
+  - the VMs;
+  - fixes that block the run;
+  - the report and screenshots.
+- **Out of scope:**
+  - production;
+  - contract changes;
+  - new features;
+  - the follow-ups already recorded.
+
+### Stop and ask if
+
+- A staging migration fails, or the deploy fails its checks. Do not retry
+  destructively, and do not touch production.
+- A scenario needs a contract change. Record it, skip it, and continue.
+
+## Maintained by Codex
+
+### Progress
+
+### Decision Log
+
+### Surprises
+
+### Follow-ups
+
+### Outcome

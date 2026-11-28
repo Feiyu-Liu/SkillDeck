@@ -88,5 +88,6 @@ New development documents for this work go in this folder.
 | `tasks/T45-attention-rework-fixes.md` | T43 fixes: say the same-name sentence once (F-3); prove the conflict subtitle against the App's history list, with fallback text (F-4); recapture the two T41 native screenshots without personal data (F-1) | Ready |
 | `tasks/T46-note-review-fixes.md` | T44 fixes: distinct note section titles including "From another device" (F-6, F-9); hide "Use this" once resolved elsewhere (F-7); theme spacing on new-Device rows (F-10). Parallel with T45 | Ready |
 | `tasks/T47-m8-two-device-preflight.md` | M8 preflight: two isolated App instances on one Mac against the local service; 15 Personal Sync scenarios; fix only blockers; report the rest. Run after T45 and T46 | Ready |
+| `tasks/T48-m8-staging-two-vms.md` | M8 final: deploy the service to staging (maintainer approved, staging only), then run T47's scenarios plus restart, offline sign-in, session revocation, and idle checks on two macOS VMs | Ready; after T47 |
 | `follow-ups/t41-t44-ui-followups.md` | Small UI items deferred from the T41–T44 review: button contrast, precheck text, note dialog height, notice spacing, "Mac" wording | Deferred |
 | `follow-ups/source-replacement-history.md` | Preserve old history after accepting a new remote source | Maintainer-approved follow-up; needs engine contract |
