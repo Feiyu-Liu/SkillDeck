@@ -11,6 +11,7 @@ import 'package:skills_cloud/testing.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_attention_actions.dart';
+import 'package:skills_manager/features/cloud/presentation/widgets/cloud_skill_sync.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/models/workspace_review.dart';
 import 'package:skills_manager/features/skills/skills_providers.dart';
@@ -42,6 +43,16 @@ void main() {
       ) async {
         final fixture = await _Fixture.open(tester);
         await fixture.pump(tester, reason, locale: locale);
+        if (reason == AttentionReason.slotOccupied) {
+          expect(
+            find.text(
+              locale == 'en'
+                  ? 'A synced Skill has the same name as this Skill.'
+                  : '有一个已同步的 Skill 与此 Skill 同名。',
+            ),
+            findsOneWidget,
+          );
+        }
         final buttons = tester
             .widgetList<AppButton>(find.byType(AppButton))
             .toList();
@@ -536,7 +547,12 @@ final class _Fixture {
           home: NeoButtonTheme(
             data: SkillsButtonTheme.neo,
             child: CupertinoPageScaffold(
-              child: CloudAttentionActions(skillId: id),
+              child: Column(
+                children: [
+                  CloudSkillSyncTile(skillId: id, enabled: true),
+                  CloudAttentionActions(skillId: id),
+                ],
+              ),
             ),
           ),
         ),

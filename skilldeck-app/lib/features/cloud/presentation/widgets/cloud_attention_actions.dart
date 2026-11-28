@@ -90,11 +90,6 @@ class _CloudAttentionActionsState extends ConsumerState<CloudAttentionActions> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (reason == AttentionReason.slotOccupied)
-          Text(
-            l10n.cloudSyncSlotOccupied,
-            style: AppTypography.of(context).bodyMuted,
-          ),
         Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
@@ -423,20 +418,8 @@ class _CloudAttentionActionsState extends ConsumerState<CloudAttentionActions> {
   if (current != null && current.reason != AttentionReason.slotOccupied) {
     return (current.reason, null);
   }
-  for (final entry in snapshot.outcomes.entries) {
-    final lineageId = snapshot.links[entry.key]?.lineageId ?? entry.key;
-    if (snapshot.exclusions.contains(lineageId)) continue;
-    if (snapshot.links[skillId]?.lineageId == lineageId) continue;
-    if (entry.value
-        case SyncNeedsAttention(
-          reason: AttentionReason.slotOccupied,
-          occupant: final occupant?,
-        )
-        when occupant == skillId) {
-      return (AttentionReason.slotOccupied, lineageId);
-    }
-  }
-  return null;
+  final lineageId = snapshot.occupiedLineage(skillId);
+  return lineageId == null ? null : (AttentionReason.slotOccupied, lineageId);
 }
 
 String _label(AppLocalizations l10n, _Action action) => switch (action) {

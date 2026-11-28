@@ -68,7 +68,7 @@
   "cloudConfirmReplaceSlot": "此 Skill 及其历史记录会从这台设备移除，由已同步的 Skill 代替。",
   "cloudIncomingNoFileChanges": "没有文件更改。",
   "cloudIncomingBinaryFile": "二进制文件有更改。",
-  "cloudConflictChooseVersion": "两台设备修改了相同的文件。请选择要保留的版本，另一个版本会留在此 Skill 的历史记录中。",
+  "cloudConflictChooseVersion": "两台设备修改了相同的文件。请选择要保留的版本。",
   "cloudConflictReviewDraft": "请检查合并后的草稿，然后发布。",
   "cloudPublishResolved": "发布",
   "cloudConflictKeepThis": "保留这台设备的版本",

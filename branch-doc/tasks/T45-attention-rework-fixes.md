@@ -96,10 +96,31 @@ recapture. App only. Simplicity rules **and UI rules**: see
 
 ### Progress
 
+- 2026-11-29: pulled the task branch. Removed the duplicate caption and added
+  real-Workspace tests for both conflict choices (2 passed, exit 0). Shortened
+  the conflict subtitle according to that evidence; follow-up recorded.
+
 ### Decision Log
+
+- 2026-11-29: maintainer approved the App-only occupant mapping and regression.
+  Status and action widgets now share `CloudSyncState.occupiedLineage`, including
+  exclusion and own-lineage guards. No reconciliation behavior changed.
+
+- 2026-11-29: scope question sent to maintainer: unlinked `slotOccupied`
+  outcomes are keyed by remote lineage, while `CloudSyncState.skill` reads only
+  the local ID. Removing the caption exposes a missing status sentence in this
+  case (EN/ZH widget tests fail). Request permission for App-only occupant
+  lookup plus regression; do not change reconciliation. Other work continues.
 
 ### Surprises
 
 ### Follow-ups
 
 ### Outcome
+
+Implemented, including the approved occupant-status mapping. Real history tests
+pass for both choices; status/action regression suite passes (47 tests).
+Full App suite: 1342 passed, 2 existing skips. Strict scoped analysis and
+macOS desktop E2E (6 tests) passed. Ten screenshots were individually reviewed
+for personal data: eight T45 state/dialog variants and two recaptured native
+T41 staging pages. See `../validation/t45-attention-2026-11-29.md`.

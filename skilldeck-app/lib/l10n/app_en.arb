@@ -68,7 +68,7 @@
   "cloudConfirmReplaceSlot": "This Skill and its history are removed from this device, and the synced Skill takes its place.",
   "cloudIncomingNoFileChanges": "No file changes.",
   "cloudIncomingBinaryFile": "Binary file changed.",
-  "cloudConflictChooseVersion": "The same files were changed on two devices. Choose which version to keep. The other version stays in this Skill's history.",
+  "cloudConflictChooseVersion": "The same files were changed on two devices. Choose which version to keep.",
   "cloudConflictReviewDraft": "Check the merged Draft, then publish it.",
   "cloudPublishResolved": "Publish",
   "cloudConflictKeepThis": "Keep this device's version",

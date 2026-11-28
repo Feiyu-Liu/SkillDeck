@@ -517,7 +517,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudConflictChooseVersion.
   ///
   /// In en, this message translates to:
-  /// **'The same files were changed on two devices. Choose which version to keep. The other version stays in this Skill\'s history.'**
+  /// **'The same files were changed on two devices. Choose which version to keep.'**
   String get cloudConflictChooseVersion;
 
   /// No description provided for @cloudConflictReviewDraft.

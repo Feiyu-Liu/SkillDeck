@@ -45,6 +45,82 @@ void main() {
     });
   });
 
+  for (final side in WorkspaceUpdateCandidateSide.values) {
+    test(
+      'published history after Sync conflict choosing ${side.name}',
+      () async {
+        final a = await _open(temporary, 'history-a');
+        final b = await _open(temporary, 'history-b');
+        final service = FakeCloudService(acceptRealPacks: true);
+        addTearDown(service.client.close);
+        final origin = CloudServiceOrigin.parse('https://cloud.example.test');
+        final ra = _reconciler(
+          a,
+          await _api(service.client, origin, service.session('history')),
+        );
+        final rb = _reconciler(
+          b,
+          await _api(service.client, origin, service.session('history')),
+        );
+        final id = await _install(a, await _source(temporary, 'history'));
+        await _publish(a, id, 'common base');
+        expect(await ra.startSyncing(id), isA<SkillSynced>());
+        final bId = (await rb.bootstrap()).installedSkillIds.single;
+        await _publish(a, id, 'incoming version');
+        await _publish(b, bId, 'local version');
+        final incomingHash =
+            a.app.current!.skills.single.currentRevision.contentHash;
+        final localHash =
+            b.app.current!.skills.single.currentRevision.contentHash;
+        expect(await ra.reconcileSkill(id), isA<SkillSynced>());
+        await rb.feedCheck();
+        final appId = WorkspaceSkillId(bId);
+        final inspected = await b.app
+            .inspectUpdateCandidateResolution(appId)
+            .completed;
+        final review =
+            (inspected as WorkspaceCompleted<WorkspaceUpdateCandidateReview?>)
+                .value!;
+        expect(review.hasUnresolvedConflicts, isTrue);
+        expect(
+          await b.app
+              .resolveUpdateCandidateConflicts(review: review, side: side)
+              .completed,
+          isA<WorkspaceCompleted<SkillsWorkspaceSnapshot>>(),
+        );
+        expect(
+          await b.app.publishUpdateCandidate(appId).completed,
+          isA<WorkspaceCompleted<WorkspaceMutationReceipt>>(),
+        );
+        // The public history query delegates to WorkspaceHistoryReader.readPublishedHistory.
+        final history = _backendValue(
+          await b.repository
+              .inspectPublishedHistory(
+                backend.PublishedHistoryRequest(
+                  managedSkillId: backend.ManagedSkillId(bId),
+                ),
+              )
+              .completed,
+        );
+        final hashes = history.revisions
+            .map((entry) => entry.contentHash)
+            .toList();
+        expect(hashes, contains(localHash));
+        expect(
+          hashes,
+          contains(
+            side == WorkspaceUpdateCandidateSide.current
+                ? localHash
+                : incomingHash,
+          ),
+        );
+        if (side == WorkspaceUpdateCandidateSide.current) {
+          expect(hashes, isNot(contains(incomingHash)));
+        }
+      },
+    );
+  }
+
   test(
     'renamed Mac keeps source identity and bootstrap links without replacement',
     () async {

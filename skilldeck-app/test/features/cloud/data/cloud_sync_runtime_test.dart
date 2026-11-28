@@ -19,6 +19,39 @@ import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 final _origin = CloudServiceOrigin.parse('https://cloud.example.test');
 
 void main() {
+  test('occupant status follows the same remote identity as its actions', () {
+    CloudSyncState state({
+      Set<String> exclusions = const {},
+      Set<String> applying = const {},
+      String? ownLineage,
+    }) => CloudSyncState(
+      links: {
+        if (ownLineage != null)
+          'local': SyncLink(managedSkillId: 'local', lineageId: ownLineage),
+      },
+      outcomes: {
+        'remote': const SyncNeedsAttention(
+          AttentionReason.slotOccupied,
+          occupant: 'local',
+        ),
+      },
+      exclusions: exclusions,
+      applying: applying,
+    );
+    expect(
+      state().skill('local').attention?.reason,
+      AttentionReason.slotOccupied,
+    );
+    expect(state().occupiedLineage('local'), 'remote');
+    expect(state().skill('unrelated').attention, isNull);
+    expect(state(exclusions: {'remote'}).skill('local').attention, isNull);
+    expect(state(ownLineage: 'remote').skill('local').attention, isNull);
+    expect(
+      state(applying: {'local'}).skill('local').status,
+      CloudSkillSyncStatus.applying,
+    );
+  });
+
   for (final serviceReachable in [false, true]) {
     test(
       'a sync-session expiry is final when the session route is ${serviceReachable ? 'reachable' : 'offline'}',

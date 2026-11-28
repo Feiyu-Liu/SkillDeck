@@ -222,8 +222,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudIncomingBinaryFile => '二进制文件有更改。';
 
   @override
-  String get cloudConflictChooseVersion =>
-      '两台设备修改了相同的文件。请选择要保留的版本，另一个版本会留在此 Skill 的历史记录中。';
+  String get cloudConflictChooseVersion => '两台设备修改了相同的文件。请选择要保留的版本。';
 
   @override
   String get cloudConflictReviewDraft => '请检查合并后的草稿，然后发布。';

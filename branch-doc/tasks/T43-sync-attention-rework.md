@@ -214,15 +214,25 @@ and shows nothing.
   client key when no link exists (`reconciler.dart`). No old lineage is rejoined.
 - Fact 3: a stopped remote lineage only unlinks the local copy
   (`reconciler.dart`, `LineageState.stopped` branch); it does not remove content.
-- Fact 4: remote conflict resolution creates a candidate commit with both
-  previousEffective and remoteParent (`candidate_conflict_preparation.dart`);
-  publishing retains that ancestry.
+- Fact 4 corrected by T45 on 2026-11-29: ancestry is retained, but it does
+  not prove history visibility. App tests `published history after Sync conflict
+  choosing current` and `published history after Sync conflict choosing incoming`
+  passed: choosing current omits the incoming content from published history;
+  choosing incoming lists the former local content and the published merge.
+  T45 uses the approved shorter subtitle; see
+  `../follow-ups/conflict-history-visibility.md`.
 - Fact 5: `removeMissingLocally` calls guarded Workspace removal; the
   destructive planner deletes the Managed Skill aggregate and its stores.
 - Conflict-side buttons are equal content choices, the card's explicit rule-4
   exception. Incoming review uses the existing equal-width footer to keep its
   longer action inside the dialog. Conflict choices use bounded Flexible actions
   in a 620 px dialog, preserving full labels at the default native window size.
+
+- Existing test evidence for Facts 2/5: `expired cursors reset without upload;
+  missing copies have three explicit resolutions` (Cloud reconciler suite).
+  Fact 3: `removal, stop and lost removal responses converge without deleting
+  stopped copies` in the same suite. These cover the fake-Workspace lifecycle;
+  they are not a claim of native history retention acceptance.
 
 ### Surprises
 

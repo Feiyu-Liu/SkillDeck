@@ -34,6 +34,25 @@ final class CloudSyncState {
   final bool bootstrapCompleted;
   final CloudSyncNotice? notice;
 
+  String? occupiedLineage(String skillId) {
+    for (final entry in outcomes.entries) {
+      final lineageId = links[entry.key]?.lineageId ?? entry.key;
+      if (exclusions.contains(lineageId) ||
+          links[skillId]?.lineageId == lineageId) {
+        continue;
+      }
+      if (entry.value
+          case SyncNeedsAttention(
+            reason: AttentionReason.slotOccupied,
+            occupant: final occupant?,
+          )
+          when occupant == skillId) {
+        return lineageId;
+      }
+    }
+    return null;
+  }
+
   ({CloudSkillSyncStatus status, SyncNeedsAttention? attention}) skill(
     String skillId,
   ) {
@@ -42,6 +61,15 @@ final class CloudSyncState {
     }
     final link = links[skillId];
     final outcome = outcomes[skillId] ?? link?.attentionAttempt?.outcome;
+    if (outcome is! SyncNeedsAttention && occupiedLineage(skillId) != null) {
+      return (
+        status: CloudSkillSyncStatus.attention,
+        attention: SyncNeedsAttention(
+          AttentionReason.slotOccupied,
+          occupant: skillId,
+        ),
+      );
+    }
     return switch (outcome) {
       final SyncNeedsAttention reason => (
         status: CloudSkillSyncStatus.attention,

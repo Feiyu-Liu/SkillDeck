@@ -19,6 +19,7 @@ import '../test/support/skills_manager_test_app.dart';
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   const unreachable = bool.fromEnvironment('SKILLDECK_NATIVE_UNREACHABLE');
+  const captureOnly = bool.fromEnvironment('SKILLDECK_CAPTURE_NATIVE_WINDOW');
   const serviceOrigin = String.fromEnvironment(
     'SKILLDECK_NATIVE_ORIGIN',
     defaultValue: 'http://127.0.0.1:8787',
@@ -77,10 +78,14 @@ void main() {
           await tester.pumpAndSettle();
           expect(
             container.read(cloudSignInViewModelProvider).value?.phase,
-            unreachable ? CloudSignInPhase.failed : CloudSignInPhase.signedIn,
+            unreachable
+                ? CloudSignInPhase.failed
+                : captureOnly
+                ? CloudSignInPhase.signedOut
+                : CloudSignInPhase.signedIn,
           );
         }
-        if (!unreachable) {
+        if (!unreachable && !captureOnly) {
           await tester.tap(find.text(locale == 'zh' ? '退出登录' : 'Sign out'));
           await tester.pump();
           while (container.read(cloudSignInViewModelProvider).value?.phase ==
