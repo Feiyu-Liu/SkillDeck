@@ -190,15 +190,24 @@ class _NoteReviewDialogState extends ConsumerState<_NoteReviewDialog> {
       _failed = false;
     }
     final note = _review.note!;
-    String title(CloudNoteCandidate candidate) => candidate.device?.name != null
-        ? l10n.cloudNoteFromDevice(candidate.device!.name!)
-        : l10n.cloudNoteCloudVersion;
     final accepted =
         note.conflict?.accepted ?? CloudNoteCandidate(note.value, note.device);
+    final acceptedName = accepted.device?.name;
+    final incomingName = note.conflict?.incoming.device?.name;
     final shown = <(String, CloudNoteCandidate)>[
-      (title(accepted), accepted),
+      (
+        acceptedName != null && acceptedName != incomingName
+            ? l10n.cloudNoteFromDevice(acceptedName)
+            : l10n.cloudNoteCloudVersion,
+        accepted,
+      ),
       if (note.conflict case final conflict?)
-        (title(conflict.incoming), conflict.incoming),
+        (
+          incomingName != null
+              ? l10n.cloudNoteFromDevice(incomingName)
+              : l10n.cloudNoteFromAnotherDevice,
+          conflict.incoming,
+        ),
       if (_review.hasUnsubmittedLocalNote)
         (
           l10n.cloudNoteLocalVersion,
@@ -219,11 +228,13 @@ class _NoteReviewDialogState extends ConsumerState<_NoteReviewDialog> {
             AppDialogSection(
               title: label,
 
-              trailing: AppButton(
-                label: l10n.cloudNoteUseVersion,
-                size: NeoButtonSize.small,
-                onPressed: _busy ? null : () => _choose(candidate.text),
-              ),
+              trailing: noConflict
+                  ? null
+                  : AppButton(
+                      label: l10n.cloudNoteUseVersion,
+                      size: NeoButtonSize.small,
+                      onPressed: _busy ? null : () => _choose(candidate.text),
+                    ),
               child: AppSelectionArea(
                 child: Text(candidate.text ?? l10n.cloudNoteEmpty),
               ),

@@ -195,7 +195,7 @@ final class _CloudNewDeviceDialogState
                           }),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: AgentActivationGroupLabel(
                           group: group,

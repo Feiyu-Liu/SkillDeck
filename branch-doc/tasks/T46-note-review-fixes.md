@@ -86,10 +86,24 @@ unchanged.
 
 ### Progress
 
+- 2026-11-29: proceeding while T45's additional status-mapping scope question
+  is pending. Implemented distinct titles and read-only resolved sections.
+
 ### Decision Log
+
+- The dialog already receives per-candidate `CloudNoteDevice`; no contract
+  expansion is needed. Equal device names fall back to the synced title.
+- `AppSpacing.sm` is 8 px, so use it for the checkbox-to-icon gap.
 
 ### Surprises
 
 ### Follow-ups
 
 ### Outcome
+
+Implemented; 16 required EN/ZH light/dark images inspected individually for
+privacy and saved under `../screenshots/T46/`. Isolated App gates passed:
+locked dependency resolution (with the existing local override/lock snapshot),
+format, full-package strict analysis, 1339 unit/widget tests (2 existing skips),
+and 6 macOS desktop E2E tests. Each final command exited 0. See
+`../validation/t46-note-review-2026-11-29.md`.

@@ -30,6 +30,7 @@
   "cloudNoteReview": "选择备注",
   "cloudNoteTooLarge": "备注太长，无法同步。缩短后即可同步。",
   "cloudNoteEdit": "编辑备注",
+  "cloudNoteFromAnotherDevice": "来自另一台设备",
   "cloudNoteCloudVersion": "已同步的备注",
   "cloudNoteLocalVersion": "这台设备上的",
   "cloudNoteEmpty": "无备注",

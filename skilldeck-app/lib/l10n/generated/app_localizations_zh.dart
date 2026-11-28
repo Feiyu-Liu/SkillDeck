@@ -105,6 +105,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudNoteEdit => '编辑备注';
 
   @override
+  String get cloudNoteFromAnotherDevice => '来自另一台设备';
+
+  @override
   String get cloudNoteCloudVersion => '已同步的备注';
 
   @override

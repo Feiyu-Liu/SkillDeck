@@ -286,6 +286,12 @@ abstract class AppLocalizations {
   /// **'Edit note'**
   String get cloudNoteEdit;
 
+  /// No description provided for @cloudNoteFromAnotherDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'From another device'**
+  String get cloudNoteFromAnotherDevice;
+
   /// No description provided for @cloudNoteCloudVersion.
   ///
   /// In en, this message translates to:

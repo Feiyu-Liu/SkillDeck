@@ -109,6 +109,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudNoteEdit => 'Edit note';
 
   @override
+  String get cloudNoteFromAnotherDevice => 'From another device';
+
+  @override
   String get cloudNoteCloudVersion => 'Synced note';
 
   @override

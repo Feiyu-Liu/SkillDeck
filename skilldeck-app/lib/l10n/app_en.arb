@@ -30,6 +30,7 @@
   "cloudNoteReview": "Choose note",
   "cloudNoteTooLarge": "This note is too long to sync. Shorten it to sync it.",
   "cloudNoteEdit": "Edit note",
+  "cloudNoteFromAnotherDevice": "From another device",
   "cloudNoteCloudVersion": "Synced note",
   "cloudNoteLocalVersion": "On this device",
   "cloudNoteEmpty": "No note",

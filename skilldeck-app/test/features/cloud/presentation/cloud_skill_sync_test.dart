@@ -14,6 +14,115 @@ import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 
 void main() {
+  for (final locale in ['en', 'zh']) {
+    for (final names in [
+      (null, null),
+      ('Studio', 'Laptop'),
+      ('Studio', null),
+      (null, 'Laptop'),
+      ('Studio', 'Studio'),
+    ]) {
+      testWidgets(
+        '$locale note titles $names and resolved read-only versions',
+        (tester) async {
+          final service = FakeCloudService();
+          addTearDown(service.client.close);
+          final runtime = CloudSyncRuntime(
+            accountId: 'account',
+            reconciler: Reconciler(
+              api: CloudApi(
+                client: service.client,
+                origin: CloudServiceOrigin.parse('https://cloud.example.test'),
+                sessions: InMemoryCloudSessionStore(),
+              ),
+              workspace: FakeSyncWorkspace(),
+              state: InMemorySyncStateStore(),
+              scratchDirectory: '',
+            ),
+            diagnostics: AppDiagnostics.disabled(),
+            onSignInRequired: () {},
+          );
+          addTearDown(() => unawaited(runtime.close()));
+          final updates = StreamController<CloudSyncState>()
+            ..add(
+              CloudSyncState(
+                accountId: 'account',
+                metadataAttention: {
+                  'skill': SyncMetadataAttention(
+                    MetadataAttentionReason.noteConflict,
+                    note: CloudNote(
+                      'Synced text',
+                      3,
+                      conflict: CloudNoteConflict(
+                        CloudNoteCandidate(
+                          'Synced text',
+                          names.$1 == null
+                              ? null
+                              : CloudNoteDevice(names.$1, 'macos'),
+                        ),
+                        CloudNoteCandidate(
+                          'Other text',
+                          names.$2 == null
+                              ? null
+                              : CloudNoteDevice(names.$2, 'macos'),
+                        ),
+                      ),
+                    ),
+                    localNote: 'Local text',
+                    hasUnsubmittedLocalNote: true,
+                  ),
+                },
+              ),
+            );
+          addTearDown(() => unawaited(updates.close()));
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                cloudSyncRuntimeProvider.overrideWithValue(runtime),
+                cloudSyncStateProvider.overrideWith((ref) => updates.stream),
+              ],
+              child: CupertinoApp(
+                locale: Locale(locale),
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: CupertinoPageScaffold(
+                  child: CloudSkillSyncTile(
+                    skillId: WorkspaceSkillId('skill'),
+                    enabled: true,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('cloud-note-review')));
+          await tester.pumpAndSettle();
+          final l10n = AppLocalizations.of(
+            tester.element(find.byKey(const Key('cloud-note-resolution-text'))),
+          );
+          final acceptedTitle = names.$1 == null || names.$1 == names.$2
+              ? l10n.cloudNoteCloudVersion
+              : l10n.cloudNoteFromDevice(names.$1!);
+          final incomingTitle = names.$2 == null
+              ? l10n.cloudNoteFromAnotherDevice
+              : l10n.cloudNoteFromDevice(names.$2!);
+          expect(acceptedTitle, isNot(incomingTitle));
+          expect(find.text(acceptedTitle), findsOneWidget);
+          expect(find.text(incomingTitle), findsOneWidget);
+          expect(find.text(l10n.cloudNoteLocalVersion), findsOneWidget);
+          expect(find.text(l10n.cloudNoteUseVersion), findsNWidgets(3));
+          updates.add(const CloudSyncState(accountId: 'account'));
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.cloudNoteConflictGone), findsOneWidget);
+          expect(find.text(l10n.cloudNoteUseVersion), findsNothing);
+          expect(find.text('Synced text'), findsOneWidget);
+          expect(find.text('Other text'), findsOneWidget);
+          expect(find.text('Local text'), findsOneWidget);
+        },
+      );
+    }
+  }
+
   testWidgets(
     'each Skill status and attention reason renders in both languages',
     (tester) async {

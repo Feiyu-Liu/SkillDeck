@@ -172,6 +172,7 @@ void main() {
         ('incoming-review', 'incomingDraft--binary'),
         ('note-review', 'two-texts'),
         ('note-review', 'empty-note'),
+        ('note-review', 'named-device'),
         ('note-review', 'three-texts'),
       ];
       for (final locale in ['en', 'zh']) {
@@ -301,9 +302,16 @@ void main() {
               conflict: cloud.CloudNoteConflict(
                 cloud.CloudNoteCandidate(
                   state == 'empty-note' ? null : 'Keep changes small.',
-                  null,
+                  state == 'named-device'
+                      ? const cloud.CloudNoteDevice('Studio', 'macos')
+                      : null,
                 ),
-                const cloud.CloudNoteCandidate('Add a focused test.', null),
+                cloud.CloudNoteCandidate(
+                  'Add a focused test.',
+                  state == 'named-device'
+                      ? const cloud.CloudNoteDevice('Laptop', 'macos')
+                      : null,
+                ),
               ),
             );
             var lineage = 'lineage-review';
@@ -627,7 +635,8 @@ void main() {
             }
 
             await capture(state);
-            if (item == 'note-review' && state == 'three-texts') {
+            if (item == 'note-review' &&
+                ['two-texts', 'three-texts', 'named-device'].contains(state)) {
               await tester.drag(
                 find.text('Keep changes small.'),
                 const Offset(0, -220),
