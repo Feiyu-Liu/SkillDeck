@@ -87,6 +87,11 @@ final tagSelectionFlags = <String, Object?>{
 };
 
 final commandCatalog = <String, Map<String, Object?>>{
+  'mcp': {
+    'description': 'Serve read-only SkillDeck tools over MCP stdio.',
+    'arguments': <Object?>[],
+    'flags': <String, Object?>{},
+  },
   'status': {
     'description': 'Show the running App, Workspace, and Project Roots.',
     'arguments': <Object?>[],

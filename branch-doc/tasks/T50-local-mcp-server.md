@@ -98,10 +98,29 @@ the later Resource, Tool Gateway, and Canvas tools.
 
 ### Progress
 
+- 2026-11-29: implemented the stdio adapter using the existing App launcher
+  and list command. Validation pending.
+
 ### Decision Log
+
+- Use Dart team's `dart_mcp` 0.5.2 (BSD-3-Clause, pure Dart, stdio supported).
+  Existing `list` already returns description and activation Agent IDs; no
+  Command Host protocol change or Workspace access is needed. Strip unrelated
+  fields before returning MCP content.
+- Preserve existing dependency versions by resolving against the lockfile's
+  pub.dev registry; the local mirror initially caused unrelated upgrades.
 
 ### Surprises
 
 ### Follow-ups
 
 ### Outcome
+
+Implementation and automated gates complete: CLI 120 tests, strict analysis,
+format and locked pub resolution pass; isolated App 1339 tests / 2 existing
+skips and whole-package analysis pass. Combined post-T45 App tests (1342 / 2
+skips) and macOS E2E (6) also pass. Codex called the real tool successfully
+(195 Skills). Claude Code's configured model service returned ECONNREFUSED in
+both default and one-run sonnet attempts, so its manual round trip remains
+blocked and is not counted as passed. Global config fingerprints unchanged.
+See `../validation/t50-local-mcp-2026-11-29.md`.

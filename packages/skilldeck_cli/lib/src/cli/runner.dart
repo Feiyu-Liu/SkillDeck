@@ -9,6 +9,7 @@ import 'command_line.dart';
 import 'exit_code.dart';
 import 'human_output.dart';
 import 'version.dart';
+import 'mcp_server.dart';
 
 Future<int> runSkilldeck(
   List<String> arguments, {
@@ -19,6 +20,7 @@ Future<int> runSkilldeck(
   String? cwd,
   AppLauncher? appLauncher,
   Stream<void>? interrupts,
+  Stream<List<int>>? input,
 }) async {
   var json = arguments.contains('--json');
   var command = '';
@@ -70,6 +72,14 @@ Future<int> runSkilldeck(
       environment: environment,
       isWindows: isWindows,
     );
+    if (command == 'mcp') {
+      await serveSkilldeckMcp(
+        input: input ?? stdin,
+        output: out,
+        launcher: appLauncher ?? AppLauncher(runDirectory: runDirectory),
+      );
+      return CliExitCode.success.value;
+    }
     final interrupted = Completer<void>();
     try {
       signalSubscription = (interrupts ?? ProcessSignal.sigint.watch()).listen((
