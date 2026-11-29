@@ -83,10 +83,32 @@ Nothing. This is a spike: record blockers in the report and stop.
 
 ### Progress
 
+- 2026-11-29, 11:52 Singapore time. Cut the spike branch from `3b6bddd`.
+- macOS debug build and App analysis passed. All 1,344 App tests and 120 CLI tests passed, with two existing App skips.
+- Verified the isolated macOS window with all four formats, document marks at 100% and 150%, and a keyboard heading edit.
+- Read the live mark through MCP and verified two deterministic edit and reload replays. Captured eight screenshots.
+
 ### Decision Log
+
+- Use `webview_flutter` 4.14.1 with its macOS WKWebView implementation. It resolves against the App lockfile and builds in the Runner.
+- Put document marks inside the WKWebView and include a viewport-fixed Flutter rectangle for direct comparison.
+- Use a separate Runner entrypoint and scratch Command Host. This preserves App authority for marks without connecting the spike to a Workspace.
+- Restrict inline editing to one synthetic HTML heading with a hash check and atomic write.
 
 ### Surprises
 
+- Flutter can paint a rectangle above WKWebView on this Mac. The fixed viewport rectangle drifted at 150% and while scrolling.
+- The Claude Code model readiness probe exited with `ECONNREFUSED`.
+
 ### Follow-ups
 
+- Choose how Phase 3 presents marks after a layout-changing result edit and define the trust boundary for arbitrary local HTML.
+
 ### Outcome
+
+The prototype is pushed as `cf1d351` on `spike/canvas-20261129`.
+Recommend the embedded WKWebView with a document overlay for Phase 3. Native
+rendering, playback, annotating, MCP readback, deterministic reload and the
+inline heading edit passed. The Claude Code round trip remains blocked by the
+configured model endpoint. Screenshots accompany the report. No recording
+was captured. [Validation report](../validation/canvas-spike-2026-11-29.md)
