@@ -131,10 +131,31 @@ Run them in order. For each, record:
 
 ### Progress
 
+Two isolated macOS App instances exercised scenarios 1–13 using the loopback
+service and synthetic accounts. Scenario 14 reached native sign-out and the
+authorization prompt. The isolation check stopped execution before the second
+login. Scenario 15 remains unrun.
+
 ### Decision Log
+
+The maintainer approved a debug-only isolated entrypoint and a read-only
+candidate-origin contract. The host Workspace changed during the initial run.
+After the normal App exited, two matching scans established a new baseline.
+The resumed run preserved all Workspace entries, but five Codex system Skill
+files differed. The maintainer retained the original acceptance criterion and
+directed that the qualification be recorded as failed.
 
 ### Surprises
 
+A repeat apply replaced a merge-conflict action with an ordinary Draft action.
+The fix and candidate-origin refinement are in `3b6bddd` and `a3543ce`.
+The isolated entrypoint and its regression checks are in `f5faad7`.
+
 ### Follow-ups
 
+Account switching and returning to the first account require further acceptance.
+
 ### Outcome
+
+**T47 failed.** The preflight report records the per-scenario results and both
+protected-directory comparisons. [Preflight report](../validation/m8-preflight-2026-11-29.md)
