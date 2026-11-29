@@ -83,6 +83,11 @@ void main() {
                 .value!;
         expect(review.hasUnresolvedConflicts, isTrue);
         expect(
+          (await rb.reconcileSkill(bId) as SyncNeedsAttention).reason,
+          AttentionReason.syncMergeConflict,
+          reason: 'A repeat check must preserve the conflict review action',
+        );
+        expect(
           await b.app
               .resolveUpdateCandidateConflicts(review: review, side: side)
               .completed,

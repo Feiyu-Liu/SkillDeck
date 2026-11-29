@@ -351,8 +351,17 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
           ),
           WorkspaceRemoteResultKind.conflicted =>
             const cloud.WorkspaceConflicted(),
+          // A repeat apply sees the existing merge candidate as a Draft guard.
+          // Keep its conflict-review action instead of offering ordinary publish.
           WorkspaceRemoteResultKind.draftResolutionRequired =>
-            const cloud.WorkspaceDraftRequired(),
+            change is WorkspaceRemoteContent &&
+                    _repository.current
+                            ?.findSkillById(change.skillId)
+                            ?.updateCandidate
+                            ?.status ==
+                        WorkspaceUpdateCandidateStatus.conflicted
+                ? const cloud.WorkspaceConflicted()
+                : const cloud.WorkspaceDraftRequired(),
           WorkspaceRemoteResultKind.slotOccupied => cloud.WorkspaceSlotOccupied(
             value.skillId!.value,
           ),
