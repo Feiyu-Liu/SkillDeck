@@ -155,8 +155,8 @@ network, and App install. This closes M8.
 
 ### Outcome
 
-In progress. Both guests signed in. Scenarios 2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 16, 17, 18 and 19 passed, including
-offline edit convergence, recovery after an interrupted upload and one hour of idle sync. Scenarios
-4 and 6 have runtime evidence and still need UI evidence. Scenario
-1 has partial results. Scenarios 14 and 15 await usable input in the native sign-in form on B. The [staging report](../validation/m8-staging-2026-11-29.md)
-tracks the remaining checks and the qualification decision.
+Sixteen of nineteen scenarios passed (2–13 and 16–19). Scenario 1 has
+partial evidence. Scenarios 14 and 15 await a usable native sign-in form
+on B. The English form was observed with a system alert overlapping it.
+The [staging report](../validation/m8-staging-2026-11-29.md) records the
+individual results and the reviewed native attention screenshots.
