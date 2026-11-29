@@ -153,6 +153,8 @@ network, and App install. This closes M8.
 
 ### Outcome
 
-The approved health repair is deployed and both VMs reach staging. Both isolated Apps from f5faad7 launched. Device A reached the empty
-Chinese sign-in form and Device B requires a console unlock. All 19 scenarios
-remain pending. M8 remains unqualified. See `../validation/m8-staging-2026-11-29.md`.
+In progress. Both guests signed in and the first three Skills reached B. An
+online publication converged, both remote removal choices ran on separate
+fixtures, and an 18 MiB Skill triggered the client size limit. See the
+[staging report](../validation/m8-staging-2026-11-29.md) for scenario results
+and outstanding evidence.
