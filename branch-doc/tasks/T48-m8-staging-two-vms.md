@@ -134,14 +134,14 @@ network, and App install. This closes M8.
   requested and the original process remained active. The maintainer started
   Device A, and trusted SSH now works for both VMs.
 
-- 2026-11-29: Maintainer approved adding /health and checking anonymous get-session as 200 null plus protected library as 401. Health repair is being built in a separate checkout of the pre-billing service tip; no billing migration may be deployed.
+- 2026-11-29: Maintainer approved adding /health and checking anonymous get-session as 200 null plus protected library as 401. The pre-billing health repair at `a286b42` was deployed on staging. Health returned 200, anonymous get-session returned 200 null and protected library returned 401.
 
-- Deployment checks fail the card literally: `/health` is 404; anonymous
+- The initial deployment failed the original checks: `/health` is 404; anonymous
   `/api/auth/get-session` is 200 with `null`; anonymous `/v0/library` is 401.
   The deployed device Worker has no health route (the legacy Worker does).
   Requested permission to add health and preserve Better Auth's established
   anonymous-session response, checking protected library authorization instead.
-  Stop this qualification until resolved; do not retry destructively.
+  Qualification resumed after the approved repair passed the checks.
 
 ### Surprises
 
@@ -155,6 +155,6 @@ network, and App install. This closes M8.
 
 In progress. Both guests signed in. Scenarios 2, 3 and 13 passed, including
 offline edit convergence and recovery after an interrupted upload. Scenarios
-4, 6, 7, 9 and 10 have runtime evidence and still need UI evidence. Scenarios
+4, 6, 7, 8, 9 and 10 have runtime evidence and still need UI evidence. Scenarios
 1 and 12 have partial results. The [staging report](../validation/m8-staging-2026-11-29.md)
 tracks the remaining checks and the qualification decision.
