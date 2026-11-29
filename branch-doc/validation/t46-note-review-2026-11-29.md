@@ -33,3 +33,18 @@ scrolled to expose both version titles without changing the dialog layout.
 
 No note synchronization, history or Workspace behavior changed. Evidence is
 macOS arm64 development acceptance, not a Windows or release qualification.
+
+
+## Clean checkout verification
+
+A detached checkout of `011d5dd` used the committed App and CLI lockfiles with Flutter 3.50.0 and Dart 3.14.0. The sequential T45 and T46 runs shared a fresh isolated package cache and resolved dependencies from pub.dev and the committed Git references. Neither checkout had a local override file.
+
+| Check | Exit | Result |
+| --- | --- | --- |
+| App `flutter pub get --enforce-lockfile` | 0 | Committed dependencies resolved |
+| `dart format --output=none --set-exit-if-changed .` | 0 | 385 files unchanged |
+| `flutter analyze --fatal-infos --no-pub` | 0 | Passed |
+| `flutter test --no-pub --reporter expanded` | 0 | 1,339 passed, 2 skipped |
+| Bundled CLI `dart pub get --enforce-lockfile` | 0 | Committed dependencies resolved |
+| `flutter test --no-pub -d macos integration_test/skills_manager_desktop_e2e_test.dart --reporter expanded` | 0 | 6 passed |
+| App, CLI and CocoaPods lockfile checks | 0 | Worktree clean |
