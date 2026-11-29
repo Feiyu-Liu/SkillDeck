@@ -121,10 +121,38 @@ network, and App install. This closes M8.
 
 ### Progress
 
+- 2026-11-29: deployed the existing private service tip to staging after a
+  successful build/dry-run; no billing code exists in that deployment.
+- Identity D1 migrations list returned `[]` (exit 0); 0003/0004 already applied.
+- Worker version `ee247f21-9849-4d53-9a59-a55d5c640558`, source commit
+  `5f4e7f0c1cc8e95fbee9e608fc59204d64d4c6aa`.
+
 ### Decision Log
 
+- Device B is reachable on its new DHCP address and runs macOS 27.0.
+  Device A's disk backing handles were revoked. Graceful UTM shutdown was
+  requested and the original process remained active. The maintainer started
+  Device A, and trusted SSH now works for both VMs.
+
+- 2026-11-29: Maintainer approved adding /health and checking anonymous get-session as 200 null plus protected library as 401. Health repair is being built in a separate checkout of the pre-billing service tip; no billing migration may be deployed.
+
+- Deployment checks fail the card literally: `/health` is 404; anonymous
+  `/api/auth/get-session` is 200 with `null`; anonymous `/v0/library` is 401.
+  The deployed device Worker has no health route (the legacy Worker does).
+  Requested permission to add health and preserve Better Auth's established
+  anonymous-session response, checking protected library authorization instead.
+  Stop this qualification until resolved; do not retry destructively.
+
 ### Surprises
+
+- Both previously supplied VM SSH addresses timed out in read-only preflight.
+  The restarted VMs obtained new DHCP addresses and now pass the staging
+  health check.
 
 ### Follow-ups
 
 ### Outcome
+
+The approved health repair is deployed and both VMs reach staging. Both isolated Apps from f5faad7 launched. Device A reached the empty
+Chinese sign-in form and Device B requires a console unlock. All 19 scenarios
+remain pending. M8 remains unqualified. See `../validation/m8-staging-2026-11-29.md`.
