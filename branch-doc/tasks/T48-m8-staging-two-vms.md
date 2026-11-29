@@ -151,11 +151,11 @@ network, and App install. This closes M8.
 
 ### Follow-ups
 
-- Guest A retained its authenticated session and resumed sync after a verified reboot. Guest B also rebooted and awaits desktop login for the session check. The first reviewed native attention screenshot records the actual size limit warning on A.
+- Guest A retained its authenticated session and resumed sync after a verified reboot. Guest B retained its original account and completed an authenticated Feed Check after its reboot. The first reviewed native attention screenshot records the actual size limit warning on A.
 
 ### Outcome
 
-In progress. Both guests signed in. Scenarios 2, 3, 5, 11, 12, 13 and 19 passed, including
+In progress. Both guests signed in. Scenarios 2, 3, 5, 11, 12, 13, 16, 18 and 19 passed, including
 offline edit convergence, recovery after an interrupted upload and one hour of idle sync. Scenarios
 4, 6, 7, 8, 9 and 10 have runtime evidence and still need UI evidence. Scenario
 1 has partial results. The [staging report](../validation/m8-staging-2026-11-29.md)
