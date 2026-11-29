@@ -8,6 +8,18 @@ typedef PreparedCandidateResolution = ({
 
 extension WorkspaceCandidateConflictPreparation
     on WorkspaceRevisionPreparationService {
+  Future<UpdateCandidateOrigin> readCandidateOrigin(
+    UpdateCandidateState state,
+  ) async {
+    final parent = await _revisions.readMergeParent(
+      _storePath(state.managedSkillId),
+      state.candidateObjectId,
+    );
+    return parent == null
+        ? UpdateCandidateOrigin.sourceUpdate
+        : UpdateCandidateOrigin.revisionMerge;
+  }
+
   Future<DraftSnapshotResult<DraftFingerprint>> fingerprintCandidateDraft({
     required OperationId operationId,
     required UpdateCandidateState state,

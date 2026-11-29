@@ -549,14 +549,19 @@ final class UpdateCandidateSummary {
 
 enum UpdateCandidateSide { current, incoming }
 
+/// Whether a candidate originated from a Source Update or a revision merge.
+enum UpdateCandidateOrigin { sourceUpdate, revisionMerge }
+
 /// A snapshot of an Update Candidate and its Workspace-issued review token.
 final class UpdateCandidateResolutionReview {
   const UpdateCandidateResolutionReview({
     required this.summary,
+    required this.origin,
     required this.token,
   });
 
   final UpdateCandidateSummary summary;
+  final UpdateCandidateOrigin origin;
   final Object token;
 }
 

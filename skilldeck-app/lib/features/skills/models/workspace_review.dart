@@ -2,8 +2,11 @@ import 'skills_workspace.dart';
 
 enum WorkspaceUpdateCandidateSide { current, incoming }
 
+enum WorkspaceUpdateCandidateOrigin { sourceUpdate, revisionMerge }
+
 abstract interface class WorkspaceUpdateCandidateReview {
   WorkspaceSkillId get skillId;
+  WorkspaceUpdateCandidateOrigin get origin;
   WorkspaceUpdateCandidateSummary get summary;
   bool get hasUnresolvedConflicts;
 }

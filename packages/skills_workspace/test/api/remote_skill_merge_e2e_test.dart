@@ -357,6 +357,7 @@ void main() {
       final fresh = (await driftSuccess(
         repository.inspectUpdateCandidateResolution(skill),
       ))!;
+      expect(fresh.origin, UpdateCandidateOrigin.revisionMerge);
       final expected = side == UpdateCandidateSide.current
           ? 'Local notes\n'
           : 'Remote notes\n';

@@ -36,6 +36,7 @@ void main() {
             validationCode: 'example',
             createdAt: DateTime.utc(2026),
           ),
+          origin: workspace.UpdateCandidateOrigin.sourceUpdate,
           token: token,
         );
       final foreignBackend = _ControlledSkillsRepository(snapshot);
@@ -48,6 +49,7 @@ void main() {
       ))!;
       expect(review.skillId.value, id.value);
       expect(review.summary.validationCode, 'example');
+      expect(review.origin, WorkspaceUpdateCandidateOrigin.sourceUpdate);
       final refused = await other
           .resolveUpdateCandidateConflicts(
             review: review,

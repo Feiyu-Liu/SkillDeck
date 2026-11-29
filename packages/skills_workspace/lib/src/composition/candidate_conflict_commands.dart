@@ -68,12 +68,17 @@ List<SkillsCommandHandler> buildCandidateConflictCommands({
                 _ => SkillsErrorCode.externalConflict,
               });
             }
+            final origin = await preparation.readCandidateOrigin(state);
+            if (token.isCancelled) {
+              return _failure(SkillsErrorCode.operationCancelled);
+            }
             if (snapshots.current.findSkill(id)?.updateCandidate != summary) {
               return _failure(SkillsErrorCode.staleSnapshot);
             }
             return SkillsSuccess(
               value: UpdateCandidateResolutionReview(
                 summary: summary,
+                origin: origin,
                 token: _ReviewToken(owner, state, summary, result.valueOrNull!),
               ),
             );

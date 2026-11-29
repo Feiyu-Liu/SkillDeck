@@ -286,6 +286,12 @@ final class PackageSkillsWorkspaceRepository
         : _PackageUpdateCandidateReview(
             skillId: skillId,
             summary: _updateCandidate(review.summary),
+            origin: switch (review.origin) {
+              workspace.UpdateCandidateOrigin.sourceUpdate =>
+                WorkspaceUpdateCandidateOrigin.sourceUpdate,
+              workspace.UpdateCandidateOrigin.revisionMerge =>
+                WorkspaceUpdateCandidateOrigin.revisionMerge,
+            },
             hasUnresolvedConflicts: review.summary.conflicts.any(
               (conflict) =>
                   conflict.resolutionState ==
@@ -1900,6 +1906,7 @@ final class _PackageUpdateCandidateReview
   const _PackageUpdateCandidateReview({
     required this.skillId,
     required this.summary,
+    required this.origin,
     required this.hasUnresolvedConflicts,
     required this.owner,
     required this.token,
@@ -1909,6 +1916,8 @@ final class _PackageUpdateCandidateReview
   final WorkspaceSkillId skillId;
   @override
   final WorkspaceUpdateCandidateSummary summary;
+  @override
+  final WorkspaceUpdateCandidateOrigin origin;
   @override
   final bool hasUnresolvedConflicts;
   final Object owner;

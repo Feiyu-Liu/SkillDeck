@@ -3,6 +3,7 @@ import 'package:skills_cloud/skills_cloud.dart' as cloud;
 import 'package:skills_manager/features/cloud/data/cloud_device_identity.dart';
 import 'package:skills_manager/features/skills/data/repositories/skills_workspace_repository.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
+import 'package:skills_manager/features/skills/models/workspace_review.dart';
 import 'package:skills_manager/features/skills/models/workspace_sync.dart';
 
 /// A failed read is distinct from an absent Skill or an empty change set.
@@ -351,16 +352,9 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
           ),
           WorkspaceRemoteResultKind.conflicted =>
             const cloud.WorkspaceConflicted(),
-          // A repeat apply sees the existing merge candidate as a Draft guard.
-          // Keep its conflict-review action instead of offering ordinary publish.
           WorkspaceRemoteResultKind.draftResolutionRequired =>
-            change is WorkspaceRemoteContent &&
-                    _repository.current
-                            ?.findSkillById(change.skillId)
-                            ?.updateCandidate
-                            ?.status ==
-                        WorkspaceUpdateCandidateStatus.conflicted
-                ? const cloud.WorkspaceConflicted()
+            change is WorkspaceRemoteContent
+                ? await _contentDraftGuard(change.skillId)
                 : const cloud.WorkspaceDraftRequired(),
           WorkspaceRemoteResultKind.slotOccupied => cloud.WorkspaceSlotOccupied(
             value.skillId!.value,
@@ -389,6 +383,26 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
     } finally {
       if (managedSkillId != null) _onApplying?.call(managedSkillId, false);
     }
+  }
+
+  Future<cloud.WorkspaceApply> _contentDraftGuard(
+    WorkspaceSkillId skillId,
+  ) async {
+    final review = await _repository
+        .inspectUpdateCandidateResolution(skillId)
+        .completed;
+    return switch (review) {
+      WorkspaceCompleted(:final value)
+          when value?.origin == WorkspaceUpdateCandidateOrigin.revisionMerge =>
+        const cloud.WorkspaceConflicted(),
+      WorkspaceCompleted() => const cloud.WorkspaceDraftRequired(),
+      WorkspaceFailed(:final failure) => cloud.WorkspaceApplyFailed(
+        _failureCode(failure),
+      ),
+      WorkspaceCommittedPending() => const cloud.WorkspaceApplyFailed(
+        cloud.WorkspaceFailureCode.operationFailed,
+      ),
+    };
   }
 
   cloud.WorkspaceSkill _skill(

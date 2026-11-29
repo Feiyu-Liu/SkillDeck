@@ -1255,6 +1255,9 @@ final class _FakeWorkspaceUpdateCandidateReview
   @override
   final WorkspaceUpdateCandidateSummary summary;
   @override
+  WorkspaceUpdateCandidateOrigin get origin =>
+      WorkspaceUpdateCandidateOrigin.revisionMerge;
+  @override
   final bool hasUnresolvedConflicts;
 }
 

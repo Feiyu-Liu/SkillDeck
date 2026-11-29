@@ -50,7 +50,7 @@ void main() {
       'published history after Sync conflict choosing ${side.name}',
       () async {
         final a = await _open(temporary, 'history-a');
-        final b = await _open(temporary, 'history-b');
+        var b = await _open(temporary, 'history-b');
         final service = FakeCloudService(acceptRealPacks: true);
         addTearDown(service.client.close);
         final origin = CloudServiceOrigin.parse('https://cloud.example.test');
@@ -58,10 +58,13 @@ void main() {
           a,
           await _api(service.client, origin, service.session('history')),
         );
-        final rb = _reconciler(
-          b,
-          await _api(service.client, origin, service.session('history')),
+        final bApi = await _api(
+          service.client,
+          origin,
+          service.session('history'),
         );
+        final bState = InMemorySyncStateStore();
+        var rb = _reconciler(b, bApi, state: bState);
         final id = await _install(a, await _source(temporary, 'history'));
         await _publish(a, id, 'common base');
         expect(await ra.startSyncing(id), isA<SkillSynced>());
@@ -75,24 +78,44 @@ void main() {
         expect(await ra.reconcileSkill(id), isA<SkillSynced>());
         await rb.feedCheck();
         final appId = WorkspaceSkillId(bId);
-        final inspected = await b.app
-            .inspectUpdateCandidateResolution(appId)
-            .completed;
-        final review =
-            (inspected as WorkspaceCompleted<WorkspaceUpdateCandidateReview?>)
-                .value!;
-        expect(review.hasUnresolvedConflicts, isTrue);
+        final initialReview = await _candidateReview(b, appId);
+        expect(
+          initialReview.origin,
+          WorkspaceUpdateCandidateOrigin.revisionMerge,
+        );
+        expect(initialReview.hasUnresolvedConflicts, isTrue);
         expect(
           (await rb.reconcileSkill(bId) as SyncNeedsAttention).reason,
           AttentionReason.syncMergeConflict,
           reason: 'A repeat check must preserve the conflict review action',
         );
+        await b.app.close();
+        b = await _open(temporary, 'history-b');
+        rb = _reconciler(b, bApi, state: bState);
+        expect(
+          (await rb.reconcileSkill(bId) as SyncNeedsAttention).reason,
+          AttentionReason.syncMergeConflict,
+          reason: 'A new Workspace session must recover candidate origin',
+        );
+        final review = await _candidateReview(b, appId);
+        expect(review.origin, WorkspaceUpdateCandidateOrigin.revisionMerge);
+        expect(review.hasUnresolvedConflicts, isTrue);
         expect(
           await b.app
               .resolveUpdateCandidateConflicts(review: review, side: side)
               .completed,
           isA<WorkspaceCompleted<SkillsWorkspaceSnapshot>>(),
         );
+        expect(
+          (await rb.reconcileSkill(bId) as SyncNeedsAttention).reason,
+          AttentionReason.syncMergeConflict,
+        );
+        final readyToPublish = await _candidateReview(b, appId);
+        expect(
+          readyToPublish.origin,
+          WorkspaceUpdateCandidateOrigin.revisionMerge,
+        );
+        expect(readyToPublish.hasUnresolvedConflicts, isFalse);
         expect(
           await b.app.publishUpdateCandidate(appId).completed,
           isA<WorkspaceCompleted<WorkspaceMutationReceipt>>(),
@@ -125,6 +148,51 @@ void main() {
       },
     );
   }
+
+  test('an upstream candidate keeps the incoming Draft guard', () async {
+    final a = await _open(temporary, 'upstream-a');
+    final b = await _open(temporary, 'upstream-b');
+    final service = FakeCloudService(acceptRealPacks: true);
+    addTearDown(service.client.close);
+    final origin = CloudServiceOrigin.parse('https://cloud.example.test');
+    final ra = _reconciler(
+      a,
+      await _api(service.client, origin, service.session('upstream')),
+    );
+    final rb = _reconciler(
+      b,
+      await _api(service.client, origin, service.session('upstream')),
+    );
+    final source = await _source(temporary, 'upstream');
+    final sourceBody = File(p.join(source, 'body.md'));
+    await sourceBody.writeAsString('upstream base');
+    final id = await _install(a, source);
+    await _publish(a, id, 'local customization');
+    expect(await ra.startSyncing(id), isA<SkillSynced>());
+    final bId = (await rb.bootstrap()).installedSkillIds.single;
+
+    await sourceBody.writeAsString('upstream change');
+    _backendValue(
+      await a.repository
+          .update(
+            backend.UpdateRequest(
+              managedSkillIds: {backend.ManagedSkillId(id)},
+            ),
+          )
+          .completed,
+    );
+    final review = await _candidateReview(a, WorkspaceSkillId(id));
+    expect(review.origin, WorkspaceUpdateCandidateOrigin.sourceUpdate);
+    expect(review.hasUnresolvedConflicts, isTrue);
+
+    await _publish(b, bId, 'remote content change');
+    expect(await rb.reconcileSkill(bId), isA<SkillSynced>());
+    await ra.feedCheck();
+    expect(
+      (await ra.reconcileSkill(id) as SyncNeedsAttention).reason,
+      AttentionReason.incomingDraft,
+    );
+  });
 
   test(
     'renamed Mac keeps source identity and bootstrap links without replacement',
@@ -1182,12 +1250,27 @@ Future<CloudApi> _api(
   return CloudApi(client: client, origin: origin, sessions: sessions);
 }
 
-Reconciler _reconciler(_Fixture fixture, CloudApi api) => Reconciler(
+Reconciler _reconciler(
+  _Fixture fixture,
+  CloudApi api, {
+  InMemorySyncStateStore? state,
+}) => Reconciler(
   api: api,
   workspace: fixture.adapter,
-  state: InMemorySyncStateStore(),
+  state: state ?? InMemorySyncStateStore(),
   scratchDirectory: fixture.scratch,
 );
+
+Future<WorkspaceUpdateCandidateReview> _candidateReview(
+  _Fixture fixture,
+  WorkspaceSkillId id,
+) async {
+  final inspected = await fixture.app
+      .inspectUpdateCandidateResolution(id)
+      .completed;
+  return (inspected as WorkspaceCompleted<WorkspaceUpdateCandidateReview?>)
+      .value!;
+}
 
 typedef _Fixture = ({
   backend.SkillsRepository repository,
