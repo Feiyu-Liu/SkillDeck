@@ -151,6 +151,8 @@ network, and App install. This closes M8.
 
 ### Follow-ups
 
+- Guest A retained its authenticated session and resumed sync after a verified reboot. Guest B awaits its reboot check. The first reviewed native attention screenshot records the actual size limit warning on A.
+
 ### Outcome
 
 In progress. Both guests signed in. Scenarios 2, 3, 5, 13 and 19 passed, including
