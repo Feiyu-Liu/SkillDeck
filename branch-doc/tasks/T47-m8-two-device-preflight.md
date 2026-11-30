@@ -153,11 +153,6 @@ A repeat apply replaced a merge-conflict action with an ordinary Draft action.
 The fix and candidate-origin refinement are in `3b6bddd` and `a3543ce`.
 The isolated entrypoint and its regression checks are in `f5faad7`.
 
-### Follow-ups
-
-The isolated VM rerun passed S1–13. After both Apps exited, all four protected roots matched baseline. S14 verified that signing out preserved all eleven Skills. The guest input automation could not complete a fresh login after expiry. Resume with a working input path for the active native form, verify the second account, then return to the first account in S15.
-
 ### Outcome
 
-**T47 failed.** The preflight report records the per-scenario results and both
-protected-directory comparisons. [Preflight report](../validation/m8-preflight-2026-11-29.md)
+The historical host run failed isolation. The isolated VM rerun passed all 15 scenarios under the same checksum criterion. B completed both native sign-ins and preserved all 11 local Skills. The four protected roots matched their prelaunch manifest after exit. [Preflight report](../validation/m8-preflight-2026-11-29.md)

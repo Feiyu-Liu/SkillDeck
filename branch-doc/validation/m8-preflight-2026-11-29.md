@@ -1,6 +1,6 @@
 # M8 local preflight — 2026-11-29
 
-**T47 failed the required isolation check.** Scenarios 1–13 have functional evidence. Scenario 14 stopped after sign-out and scenario 15 was not run. The maintainer retained the original checksum requirement.
+**T47 isolated VM rerun passed 15/15.** The historical host run failed the checksum criterion. The VM used the same criterion and its four protected roots matched through the final account switch.
 
 ## Initial isolation checks
 
@@ -18,7 +18,7 @@ proof for two current sync-capable App instances.
 These findings stopped the preflight until the maintainer approved the isolated
 entrypoint described below.
 
-## Scenarios
+## Historical host scenarios
 
 | Scenario | Result | Reason |
 | --- | --- | --- |
@@ -163,6 +163,16 @@ The resumed Workspace, Universal Agent Skills and Claude Code Skills matched the
 
 Two signed test bundles ran in a single macOS 27 guest with separate Workspace, Agent and Keychain namespaces. A fresh local Worker and database were reached through guest loopback at port 8787. Authentication used synthetic example.test accounts. The four protected roots matched at the initial checkpoints. A private filesystem trace recorded a test write with its writer. The original timed trace ended before its successor started. Boundary snapshots accompany the handoff.
 
-Scenarios 1–3 and 5–13 have runtime evidence in this run. The initial chooser installed and activated all three fixtures, and metadata matched. The interrupted upload recovered one generation-1 Head with matching hashes. The original test bundles contained the adapter from before `3b6bddd`. They reproduced scenario 4’s old classification on a second reconciliation. After both isolated bundles were updated to `f5faad7`, B retained syncMergeConflict on repeated reconciliation, reported revisionMerge, and published the chosen content. A and B converged to the same hash, and B’s history included publishUpdateCandidate. Scenarios 1–13 passed in the isolated VM rerun. S14 verified that signing out preserved all eleven local Skills. The verification form expired. The guest input automation could not select the active login window. B never established a verified second-account session. S14 is blocked and S15 depends on that switch.
+Scenarios 1–3 and 5–13 have runtime evidence in this run. The initial chooser installed and activated all three fixtures, and metadata matched. The interrupted upload recovered one generation-1 Head with matching hashes. The original test bundles contained the adapter from before `3b6bddd`. They reproduced scenario 4’s old classification on a second reconciliation. After both isolated bundles were updated to `f5faad7`, B retained syncMergeConflict on repeated reconciliation, reported revisionMerge, and published the chosen content. A and B converged to the same hash, and B’s history included publishUpdateCandidate. Scenarios 1–13 passed in the isolated VM rerun. S14 verified that signing out preserved all eleven local Skills. The verification form expired. The guest input automation could not select the active login window. B never established a verified second-account session. That attempt stopped at S14.
 
 After both Apps exited, the final manifest of all four protected roots matched the prelaunch manifest byte for byte (SHA-256 `e5d066b9886764c5c71ec29e087b29bfe7d59e4fda3c9b7a4426a89865a28873`). Both filesystem traces captured the probe write. Events naming protected paths in the captured segments were reads or queries. The matching boundary manifests cover the observed state on either side of the trace gap. Operations inside the gap are unknown.
+
+
+### Final account-switch verification
+
+| Scenario | Result | Observed on isolated B using the loopback service |
+| --- | --- | --- |
+| 14 | Pass | The second synthetic account completed native sign-in and obtained its own Feed cursor. Its library, links and attention list were empty. All 11 local IDs, slot keys and content hashes matched the primary baseline. |
+| 15 | Pass | Native sign-in restored the primary account. All 11 local Skills, 9 sync links and 10 remote entries matched the baseline. Only the existing incomingDraft required attention. |
+
+After App exit, the four-root manifest matched both the start of this retry and the original VM prelaunch manifest byte for byte. This comparison covers endpoint state. The earlier filesystem trace ended before this retry.

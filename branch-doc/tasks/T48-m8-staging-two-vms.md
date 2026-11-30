@@ -160,4 +160,4 @@ Workspace to receive three Skills and activate all three through the native
 new-device chooser. B then signed out, switched from the three-Skill account
 to the eight-Skill account, and returned to its starting account. Both native
 sign-in languages have reviewed screenshots. The [staging report](../validation/m8-staging-2026-11-29.md)
-records the results. M8 remains failed under T47’s isolation criterion.
+records the results. M8 passed with defects after the T47 VM rerun met the isolation criterion. The guest rendering crash remains open.
