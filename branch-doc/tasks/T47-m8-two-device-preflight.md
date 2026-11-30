@@ -138,6 +138,8 @@ login. Scenario 15 remains unrun.
 
 ### Decision Log
 
+- During the VM retry, two harmless guest-dialog probes failed to return the expected text. The SSH process reported no guest Accessibility trust. Raising the named UTM window on the host did not establish reliable keyboard input. We stopped the login retry before requesting another code. S14 remains blocked and S15 depends on it.
+
 The maintainer approved a debug-only isolated entrypoint and a read-only
 candidate-origin contract. The host Workspace changed during the initial run.
 After the normal App exited, two matching scans established a new baseline.
