@@ -158,3 +158,9 @@ Comparison with the original baseline remains recorded separately, including
 five changed Codex Skill entries between the two baseline windows.
 
 The resumed Workspace, Universal Agent Skills and Claude Code Skills matched the final listing exactly. The five differing Codex paths are regular files under the standard `.system` directory. They share a 16:37:39 Singapore modification timestamp, before scenario 14 started at 16:39:04. Each file returned to its exact original SHA-256 and byte count. The entire 83-entry Codex scope now matches the original listing. The before-scenario-14 and final comparison match each other across all four roots. The original Workspace comparison continues to show 37 differing entries after the normal App quit, with zero additional Workspace differences in the resumed pass. The two baseline sets and intermediate manifests remain separate. No attribution of the writes is claimed.
+
+## Isolated macOS VM rerun
+
+Two signed test bundles ran in a single macOS 27 guest with separate Workspace, Agent and Keychain namespaces. A fresh local Worker and database were reached through guest loopback at port 8787. Authentication used synthetic example.test accounts. The four protected roots matched at the initial checkpoints. A private filesystem trace recorded a test write with its writer. The original timed trace ended before its successor started. Boundary snapshots accompany the handoff.
+
+Scenarios 1–3 and 5–13 have runtime evidence in this run. The initial chooser installed and activated all three fixtures, and metadata matched. The interrupted upload recovered one generation-1 Head with matching hashes. The original test bundles contained the adapter from before `3b6bddd`. They reproduced scenario 4’s old classification on a second reconciliation. Both isolated bundles were updated to the adapter from `f5faad7` for the pending repeat. Scenarios 14 and 15 and the final protected-root comparison are also pending.
