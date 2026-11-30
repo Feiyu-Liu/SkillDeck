@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:skills_manager/features/skills/presentation/widgets/skill_source_link.dart';
 
 import 'package:skills_manager/features/command_host/presentation/command_line_activity.dart';
+import 'package:skills_manager/features/cloud/presentation/widgets/cloud_skill_sync.dart';
+import 'package:skills_manager/features/cloud/presentation/widgets/cloud_attention_actions.dart';
 import 'package:skills_manager/features/library/presentation/widgets/skill_tag_editor.dart';
 import 'package:skills_manager/features/skills/presentation/widgets/skill_scope_menu.dart';
 import 'package:skills_manager/features/skills/device_agents_providers.dart';
@@ -246,8 +248,12 @@ class _SkillWorkspacePanelState extends ConsumerState<SkillWorkspacePanel> {
           breadcrumb: context.l10n.workspaceBreadcrumb,
           breadcrumbIcon: NavSection.installed.icon,
           title: skill.displayName,
-          titleAccessory: _SkillIntegrityLabel(
-            status: workspaceSkill?.integrity,
+          titleAccessory: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _SkillIntegrityLabel(status: workspaceSkill?.integrity),
+              CloudSkillSyncMark(skillId: skill.id),
+            ],
           ),
           headerKey: const Key('skill-detail-header-column'),
           breadcrumbKey: const Key('skill-detail-breadcrumb'),
@@ -762,7 +768,7 @@ class _SourceKindTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, icon) = switch (kind) {
+    final tag = switch (kind) {
       WorkspaceSourceKind.git => (
         context.l10n.sourceKindGit,
         LucideIcons.gitBranch,
@@ -775,7 +781,10 @@ class _SourceKindTag extends StatelessWidget {
         context.l10n.sourceKindLocal,
         LucideIcons.folderOpen,
       ),
+      WorkspaceSourceKind.syncedOrigin => null,
     };
+    if (tag == null) return const SizedBox.shrink();
+    final (label, icon) = tag;
     return Align(
       widthFactor: 0.85,
       heightFactor: 0.85,
@@ -1719,6 +1728,7 @@ class _ActivationsBody extends ConsumerStatefulWidget {
 class _ActivationsBodyState extends ConsumerState<_ActivationsBody> {
   SkillScopeSelection _selection = const GlobalSkillScope();
   bool _duplicateActivationDialogOpen = false;
+  final _noteEditor = GlobalKey<_SkillNoteEditorState>();
 
   @override
   void didUpdateWidget(covariant _ActivationsBody oldWidget) {
@@ -1810,6 +1820,13 @@ class _ActivationsBodyState extends ConsumerState<_ActivationsBody> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _DetailHeader(skill: skill),
+          CloudSkillSyncTile(
+            skillId: skill.id,
+            enabled: !widget.mutationsBlocked,
+            onEditNote: () => _noteEditor.currentState?.focus(),
+          ),
+          if (!widget.mutationsBlocked)
+            CloudAttentionActions(skillId: skill.id),
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
@@ -1894,6 +1911,7 @@ class _ActivationsBodyState extends ConsumerState<_ActivationsBody> {
                 ),
                 const SizedBox(height: 10),
                 _SkillNoteEditor(
+                  key: _noteEditor,
                   note: widget.note,
                   enabled: !widget.mutationsBlocked,
                   onSave: widget.onSaveNote,
@@ -1972,6 +1990,7 @@ class _SkillNoteEditor extends StatefulWidget {
     required this.note,
     required this.enabled,
     required this.onSave,
+    super.key,
   });
 
   final String note;
@@ -1985,6 +2004,7 @@ class _SkillNoteEditor extends StatefulWidget {
 class _SkillNoteEditorState extends State<_SkillNoteEditor> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
+  bool _edited = false;
 
   @override
   void initState() {
@@ -1996,7 +2016,7 @@ class _SkillNoteEditorState extends State<_SkillNoteEditor> {
   @override
   void didUpdateWidget(covariant _SkillNoteEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_focusNode.hasFocus && oldWidget.note != widget.note) {
+    if (!_edited && oldWidget.note != widget.note) {
       _controller.text = widget.note;
     }
   }
@@ -2010,7 +2030,18 @@ class _SkillNoteEditorState extends State<_SkillNoteEditor> {
   }
 
   void _onFocusChanged() {
-    if (!_focusNode.hasFocus) widget.onSave(_controller.text.trim());
+    if (!_focusNode.hasFocus) _save();
+  }
+
+  void _save() {
+    if (!_edited) return;
+    _edited = false;
+    widget.onSave(_controller.text.trim());
+  }
+
+  void focus() {
+    _focusNode.requestFocus();
+    unawaited(Scrollable.ensureVisible(context, alignment: 0.5));
   }
 
   @override
@@ -2033,7 +2064,8 @@ class _SkillNoteEditorState extends State<_SkillNoteEditor> {
       decoration: const BoxDecoration(),
       placeholder: context.l10n.workspaceAddNote,
       style: AppTypography.of(context).control.copyWith(height: 1.4),
-      onSubmitted: (_) => widget.onSave(_controller.text.trim()),
+      onChanged: (_) => _edited = true,
+      onSubmitted: (_) => _save(),
     ),
   );
 }

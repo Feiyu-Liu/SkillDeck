@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'identifiers.dart';
 import 'immutable.dart';
+import 'personal_tag_color.dart';
 import 'source_descriptor.dart';
 
 enum ActivationScope { global, project }
@@ -87,6 +88,14 @@ enum WorkspaceOperationKind {
   inspectSkillDrift,
   exportSkillDriftArtifact,
   resolveSkillDrift,
+  exportRevisionPack,
+  importRevisionPack,
+  applyRemoteState,
+  inspectCommittedChanges,
+  inspectRevisionSelections,
+  inspectRevisionPackDiff,
+  inspectUpdateCandidateResolution,
+  resolveUpdateCandidateConflicts,
 }
 
 enum OperationProgressPhase {
@@ -252,13 +261,7 @@ final class PersonalTag {
   }) {
     _requireNonEmpty(id, 'id');
     _requireNonEmpty(name, 'name');
-    if (color != null && !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(color!)) {
-      throw ArgumentError.value(
-        color,
-        'color',
-        'must be a six-digit hex color',
-      );
-    }
+    validateColor(color);
   }
 
   final String id;
@@ -542,6 +545,24 @@ final class UpdateCandidateSummary {
   @override
   int get hashCode =>
       Object.hash(status, Object.hashAll(conflicts), validationCode, createdAt);
+}
+
+enum UpdateCandidateSide { current, incoming }
+
+/// Whether a candidate originated from a Source Update or a revision merge.
+enum UpdateCandidateOrigin { sourceUpdate, revisionMerge }
+
+/// A snapshot of an Update Candidate and its Workspace-issued review token.
+final class UpdateCandidateResolutionReview {
+  const UpdateCandidateResolutionReview({
+    required this.summary,
+    required this.origin,
+    required this.token,
+  });
+
+  final UpdateCandidateSummary summary;
+  final UpdateCandidateOrigin origin;
+  final Object token;
 }
 
 final class ManagedSkill {
@@ -1112,6 +1133,156 @@ final class SkillDriftExport {
   final String exportedPath;
 }
 
+/// The published revision heads whose objects are in the exported pack.
+final class RevisionPackExport {
+  const RevisionPackExport({required this.effective, this.upstream});
+
+  final RevisionId effective;
+  final RevisionId? upstream;
+}
+
+/// The result of verifying a pack and its requested revisions.
+enum RevisionPackImport { imported, malformed, incomplete }
+
+sealed class RemoteApplyResult {
+  const RemoteApplyResult();
+}
+
+final class RemoteApplySourceReplaced extends RemoteApplyResult {
+  const RemoteApplySourceReplaced({this.sourceEpoch});
+
+  final String? sourceEpoch;
+}
+
+final class RemoteApplyInstalled extends RemoteApplyResult {
+  const RemoteApplyInstalled(this.managedSkillId, {this.sourceEpoch});
+
+  final ManagedSkillId managedSkillId;
+  final String? sourceEpoch;
+}
+
+final class RemoteApplySkillSlotOccupied extends RemoteApplyResult {
+  const RemoteApplySkillSlotOccupied(this.occupant);
+
+  final ManagedSkillId occupant;
+}
+
+final class RemoteApplyMetadataApplied extends RemoteApplyResult {
+  const RemoteApplyMetadataApplied();
+}
+
+final class RemoteApplyRemoved extends RemoteApplyResult {
+  const RemoteApplyRemoved();
+}
+
+final class RemoteApplyTag extends RemoteApplyResult {
+  const RemoteApplyTag(this.tagId);
+
+  final String tagId;
+}
+
+final class RemoteApplyNoChange extends RemoteApplyResult {
+  const RemoteApplyNoChange({this.sourceEpoch});
+
+  final String? sourceEpoch;
+}
+
+final class RemoteApplyFastForwarded extends RemoteApplyResult {
+  const RemoteApplyFastForwarded();
+}
+
+final class RemoteApplyMerged extends RemoteApplyResult {
+  const RemoteApplyMerged(this.newEffective);
+
+  final RevisionId newEffective;
+}
+
+final class RemoteApplyConflicted extends RemoteApplyResult {
+  const RemoteApplyConflicted();
+}
+
+final class RemoteApplyDraftResolutionRequired extends RemoteApplyResult {
+  const RemoteApplyDraftResolutionRequired();
+}
+
+/// The observable part of a Skill that changed in a Workspace commit.
+enum CommittedChangeKind { content, metadata, removed }
+
+final class CommittedSkillChange {
+  CommittedSkillChange({
+    required this.managedSkillId,
+    required this.revision,
+    required Iterable<CommittedChangeKind> kinds,
+  }) : kinds = Set.unmodifiable(kinds) {
+    if (this.kinds.isEmpty) {
+      throw ArgumentError(
+        'A committed Skill change requires at least one kind.',
+      );
+    }
+  }
+
+  final ManagedSkillId managedSkillId;
+  final RepositoryRevision revision;
+  final Set<CommittedChangeKind> kinds;
+}
+
+sealed class CommittedChanges {
+  const CommittedChanges(this.current);
+
+  factory CommittedChanges.changes({
+    required RepositoryRevision current,
+    required Iterable<CommittedSkillChange> entries,
+    required bool vocabularyChanged,
+  }) = CommittedChangesAvailable;
+
+  const factory CommittedChanges.resetRequired(RepositoryRevision current) =
+      CommittedChangesResetRequired;
+
+  final RepositoryRevision current;
+}
+
+final class CommittedChangesAvailable extends CommittedChanges {
+  CommittedChangesAvailable({
+    required RepositoryRevision current,
+    required Iterable<CommittedSkillChange> entries,
+    required this.vocabularyChanged,
+  }) : entries = List.unmodifiable(entries),
+       super(current);
+
+  final List<CommittedSkillChange> entries;
+  final bool vocabularyChanged;
+}
+
+final class CommittedChangesResetRequired extends CommittedChanges {
+  const CommittedChangesResetRequired(super.current);
+}
+
+/// A consistent read of the selected revisions for the requested Skills.
+final class RevisionSelections {
+  RevisionSelections({
+    required this.current,
+    required Map<ManagedSkillId, RevisionSelection> selections,
+  }) : selections = Map.unmodifiable(selections);
+
+  final RepositoryRevision current;
+  final Map<ManagedSkillId, RevisionSelection> selections;
+}
+
+/// The current published revisions for a Skill's active Source Lineage.
+final class RevisionSelection {
+  const RevisionSelection({
+    required this.effective,
+    required this.upstream,
+    this.sourceEpoch,
+  });
+
+  final RevisionId effective;
+  final RevisionId? upstream;
+
+  /// Opaque local comparison value that changes when the Source Lineage changes.
+  final String? sourceEpoch;
+}
+
 sealed class ActivationAttempt {
   const ActivationAttempt();
 }
@@ -1537,6 +1708,21 @@ final class SkillDiff {
   final ManagedSkillId managedSkillId;
   final OperationSubjectReference? from;
   final OperationSubjectReference to;
+  final List<SkillFileDiff> files;
+}
+
+/// A comparison of the reviewed local and incoming Effective Revisions.
+final class RevisionPackDiff {
+  RevisionPackDiff({
+    required this.managedSkillId,
+    required this.from,
+    required this.to,
+    required List<SkillFileDiff> files,
+  }) : files = List.unmodifiable(files);
+
+  final ManagedSkillId managedSkillId;
+  final RevisionId from;
+  final RevisionId to;
   final List<SkillFileDiff> files;
 }
 

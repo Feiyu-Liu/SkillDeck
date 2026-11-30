@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../api/requests.dart';
+import '../api/result.dart';
 import '../application/drift/drift_models.dart';
+import '../application/destructive/destructive_operation_models.dart';
 import '../application/drafts/draft_models.dart';
 import '../application/drafts/draft_ports.dart';
 import '../application/drafts/draft_snapshot_coordinator.dart';
@@ -18,14 +21,24 @@ import '../application/update/update_models.dart';
 import '../domain/cancellation.dart';
 import '../domain/draft_snapshot.dart';
 import '../domain/identifiers.dart';
+import '../domain/public_models.dart';
+import '../domain/slot_key.dart';
 import '../infrastructure/source/frontmatter_parser.dart';
 import '../infrastructure/source/source_models.dart';
 import '../infrastructure/content/normalized_skill_tree.dart';
+import '../infrastructure/content/content_result.dart';
 import '../infrastructure/workspace_layout.dart';
 import '../native/revision_engine/revision_recovery_bundle.dart';
+import '../native/revision_worker/revision_worker_runtime.dart';
 import '../platform/filesystem/durable_workspace_filesystem.dart';
 import '../platform/operations/operation_recovery_bundle.dart';
 import 'revision_recovery_bundle_publisher.dart';
+import 'remote_revision_store.dart';
+
+part 'remote_content_preparation.dart';
+part 'remote_install_preparation.dart';
+part 'remote_source_replacement_preparation.dart';
+part 'candidate_conflict_preparation.dart';
 
 /// Shared Revision preparation adapter for Install, Draft, Update and Restore.
 ///
@@ -44,6 +57,7 @@ final class WorkspaceRevisionPreparationService
     required WorkspaceLayout layout,
     required DurableWorkspaceFilesystem filesystem,
     required DraftSnapshotCoordinator drafts,
+    required ReadCommittedRecoveryRoots readCommittedRoots,
     bool? capturePosixExecutableIntent,
     RevisionRecoveryBundleCodec bundleCodec =
         const RevisionRecoveryBundleCodec(),
@@ -51,6 +65,7 @@ final class WorkspaceRevisionPreparationService
        _layout = layout,
        _filesystem = filesystem,
        _drafts = drafts,
+       _readCommittedRoots = readCommittedRoots,
        _capturePosixExecutableIntent =
            capturePosixExecutableIntent ?? !Platform.isWindows,
        _bundleCodec = bundleCodec;
@@ -59,6 +74,7 @@ final class WorkspaceRevisionPreparationService
   final WorkspaceLayout _layout;
   final DurableWorkspaceFilesystem _filesystem;
   final DraftSnapshotCoordinator _drafts;
+  final ReadCommittedRecoveryRoots _readCommittedRoots;
   final bool _capturePosixExecutableIntent;
   final RevisionRecoveryBundleCodec _bundleCodec;
 
@@ -693,9 +709,16 @@ final class WorkspaceRevisionPreparationService
       }
       final snapshot = capture.valueOrNull!;
       final tree = snapshot.normalizedTree;
+      final mergeParent = await _revisions.readMergeParent(
+        store,
+        intent.candidateObjectId,
+      );
       final request = RevisionCommitRequest(
         tree: await _revisions.writeTree(store, tree),
-        parents: [intent.previousEffective, intent.incomingUpstream],
+        parents: [
+          intent.previousEffective,
+          mergeParent ?? intent.incomingUpstream,
+        ],
         kind: RevisionCommitKind.effectiveUpdate,
       );
       final commit = await _revisions.createCommit(store, request);
@@ -708,6 +731,7 @@ final class WorkspaceRevisionPreparationService
         currentUpstream: intent.incomingUpstream,
         currentEffective: commit,
         retainedRoots: <RevisionObjectId>[commit],
+        includeDraftAndSession: false,
       );
       await _writeTree(
         _candidateMaterializationPath(operationId, intent.managedSkillId),
@@ -721,6 +745,7 @@ final class WorkspaceRevisionPreparationService
           effectiveObjectId: commit,
           publishedTreeObjectId: request.tree,
           effectiveRequest: request,
+          mergeParent: mergeParent,
           publishedTree: tree,
           declaredName: snapshot.declaredName,
           description: _description(tree),
@@ -782,6 +807,7 @@ final class WorkspaceRevisionPreparationService
         currentUpstream: intent.previousUpstream,
         currentEffective: intent.previousEffective,
         retainedRoots: retainedRoots,
+        includeDraftAndSession: false,
       );
       return UpdateCandidateAbandonPreparationSuccess(
         PreparedUpdateCandidateAbandon(
@@ -1039,12 +1065,27 @@ final class WorkspaceRevisionPreparationService
     return _PreparedCommitEvidence(tree: treeObject, commit: commit);
   }
 
+  DraftCaptureRequest _conflictCaptureRequest({
+    required String draftPath,
+    required String stagingPath,
+    required NormalizedSkillTree candidate,
+    required CancellationToken token,
+  }) => DraftCaptureRequest(
+    liveDraftPath: draftPath,
+    stagingDestinationPath: stagingPath,
+    capturePosixExecutableIntent: _capturePosixExecutableIntent,
+    executableIntentOverrides: _executableIntentOverrides(candidate),
+    isCancelled: () => token.isCancelled,
+  );
+
   Future<void> _writeTree(
     String root,
     NormalizedSkillTree tree,
-    CancellationToken token,
-  ) => _filesystem.materializeStagedDirectory(
+    CancellationToken token, {
+    Iterable<String> directories = const [],
+  }) => _filesystem.materializeStagedDirectory(
     rootPath: root,
+    directories: directories,
     files: tree.files.map(
       (file) => StagedDirectoryFile(
         relativePath: file.relativePath,
@@ -1063,6 +1104,7 @@ final class WorkspaceRevisionPreparationService
     required RevisionObjectId currentUpstream,
     required RevisionObjectId currentEffective,
     required List<RevisionObjectId> retainedRoots,
+    bool includeDraftAndSession = true,
   }) async {
     final bundle = _candidateBundlePath(operationId, managedSkillId);
     await _filesystem.removeOwnedPath(
@@ -1077,6 +1119,7 @@ final class WorkspaceRevisionPreparationService
       currentUpstream: currentUpstream,
       currentEffective: currentEffective,
       retainedRoots: retainedRoots,
+      includeDraftAndSession: includeDraftAndSession,
     );
   }
 
@@ -1088,10 +1131,12 @@ final class WorkspaceRevisionPreparationService
     required RevisionObjectId currentUpstream,
     required RevisionObjectId currentEffective,
     required List<RevisionObjectId> retainedRoots,
+    bool includeDraftAndSession = true,
   }) =>
       RevisionRecoveryBundlePublisher(
         revisions: _revisions,
         filesystem: _filesystem,
+        readCommittedRoots: _readCommittedRoots,
         codec: _bundleCodec,
       ).publish(
         repositoryPath: store,
@@ -1101,6 +1146,7 @@ final class WorkspaceRevisionPreparationService
         currentUpstream: currentUpstream,
         currentEffective: currentEffective,
         retainedPublishedRoots: retainedRoots,
+        includeDraftAndSession: includeDraftAndSession,
       );
 
   String _storePath(ManagedSkillId id) => _layout.revisionStorePath(id);

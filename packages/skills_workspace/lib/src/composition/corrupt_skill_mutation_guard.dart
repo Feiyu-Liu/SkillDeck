@@ -106,6 +106,7 @@ final class _CorruptSkillMutationGuard implements SkillsCommandHandler {
 
 bool _requiresIntegrity(WorkspaceOperationKind kind) => switch (kind) {
   WorkspaceOperationKind.update ||
+  WorkspaceOperationKind.applyRemoteState ||
   WorkspaceOperationKind.replaceSource ||
   WorkspaceOperationKind.activate ||
   WorkspaceOperationKind.confirmActivationTakeover ||
@@ -115,6 +116,7 @@ bool _requiresIntegrity(WorkspaceOperationKind kind) => switch (kind) {
   WorkspaceOperationKind.discardDraft ||
   WorkspaceOperationKind.publishDraft ||
   WorkspaceOperationKind.resolveUpdateConflict ||
+  WorkspaceOperationKind.resolveUpdateCandidateConflicts ||
   WorkspaceOperationKind.publishUpdateCandidate ||
   WorkspaceOperationKind.abandonUpdateCandidate ||
   WorkspaceOperationKind.restorePublish => true,
@@ -151,13 +153,30 @@ Set<ManagedSkillId> _affectedSkillIds(
   WorkspaceOperationKind.updatePersonalTag ||
   WorkspaceOperationKind.inspectDraft ||
   WorkspaceOperationKind.inspectUpdateCandidate ||
+  WorkspaceOperationKind.inspectUpdateCandidateResolution ||
   WorkspaceOperationKind.inspectOperationHistory ||
   WorkspaceOperationKind.inspectPublishedHistory ||
+  WorkspaceOperationKind.inspectCommittedChanges ||
+  WorkspaceOperationKind.inspectRevisionSelections ||
+  WorkspaceOperationKind.inspectRevisionPackDiff ||
   WorkspaceOperationKind.inspectDiff ||
   WorkspaceOperationKind.inspectSkillDrift ||
   WorkspaceOperationKind.exportSkillDriftArtifact ||
+  WorkspaceOperationKind.exportRevisionPack ||
+  WorkspaceOperationKind.importRevisionPack ||
   WorkspaceOperationKind.resolveSkillDrift => const <ManagedSkillId>{},
 
+  WorkspaceOperationKind.applyRemoteState => switch (request
+      as ApplyRemoteStateRequest) {
+    RemoteSkillContent(:final managedSkillId) => {managedSkillId},
+    // Library metadata is independent of Store integrity. Removal uses the
+    // same destructive recovery path as the local remove command.
+    RemoteSkillInstall() ||
+    RemoteSkillMetadata() ||
+    RemoteSkillRemoval() ||
+    RemoteSkillSourceReplacement() ||
+    RemoteTagVocabulary() => const <ManagedSkillId>{},
+  },
   WorkspaceOperationKind.update => (request as UpdateRequest).managedSkillIds,
   WorkspaceOperationKind.activate =>
     (request as ActivateRequest).managedSkillIds,
@@ -210,6 +229,9 @@ Set<ManagedSkillId> _affectedSkillIds(
   },
   WorkspaceOperationKind.resolveUpdateConflict => <ManagedSkillId>{
     (request as ResolveUpdateConflictRequest).managedSkillId,
+  },
+  WorkspaceOperationKind.resolveUpdateCandidateConflicts => <ManagedSkillId>{
+    (request as ResolveUpdateCandidateConflictsRequest).managedSkillId,
   },
   WorkspaceOperationKind.publishUpdateCandidate => <ManagedSkillId>{
     (request as PublishUpdateCandidateRequest).managedSkillId,

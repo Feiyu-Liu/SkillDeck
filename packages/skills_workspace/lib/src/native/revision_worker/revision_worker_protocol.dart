@@ -224,18 +224,42 @@ final class RevisionWorkerDiffCommand extends RevisionWorkerCommand {
   final String newCommitOid;
 }
 
+final class RevisionWorkerMergeBaseCommand extends RevisionWorkerCommand {
+  const RevisionWorkerMergeBaseCommand(
+    this.repositoryPath,
+    this.leftOid,
+    this.rightOid,
+  );
+
+  final String repositoryPath;
+  final String leftOid;
+  final String rightOid;
+}
+
+final class RevisionWorkerReadMergeParentCommand extends RevisionWorkerCommand {
+  const RevisionWorkerReadMergeParentCommand(
+    this.repositoryPath,
+    this.commitOid,
+  );
+
+  final String repositoryPath;
+  final String commitOid;
+}
+
 final class RevisionWorkerMergeCommand extends RevisionWorkerCommand {
   const RevisionWorkerMergeCommand({
     required this.repositoryPath,
     required this.previousUpstreamOid,
     required this.currentEffectiveOid,
     required this.incomingUpstreamOid,
+    this.sync = false,
   });
 
   final String repositoryPath;
   final String previousUpstreamOid;
   final String currentEffectiveOid;
   final String incomingUpstreamOid;
+  final bool sync;
 }
 
 final class RevisionWorkerCreateRecoveryPackCommand
@@ -244,11 +268,13 @@ final class RevisionWorkerCreateRecoveryPackCommand
     required this.repositoryPath,
     required this.bundleStagingPath,
     required this.retainedRootOids,
+    this.includeHistory = false,
   });
 
   final String repositoryPath;
   final String bundleStagingPath;
   final List<String> retainedRootOids;
+  final bool includeHistory;
 }
 
 final class RevisionWorkerRestoreRecoveryPackCommand
@@ -266,6 +292,21 @@ final class RevisionWorkerRestoreRecoveryPackCommand
   final List<String> retainedRootOids;
 }
 
+final class RevisionWorkerStageRevisionPackCommand
+    extends RevisionWorkerCommand {
+  const RevisionWorkerStageRevisionPackCommand({
+    required this.repositoryPath,
+    required this.stagingObjectsPath,
+    required this.packPath,
+    required this.revisionOids,
+  });
+
+  final String repositoryPath;
+  final String stagingObjectsPath;
+  final String packPath;
+  final List<String> revisionOids;
+}
+
 final class RevisionWorkerBuildBundleArtifactsCommand
     extends RevisionWorkerCommand {
   RevisionWorkerBuildBundleArtifactsCommand({
@@ -275,6 +316,7 @@ final class RevisionWorkerBuildBundleArtifactsCommand
     required this.currentUpstreamOid,
     required this.currentEffectiveOid,
     required List<String> retainedRootOids,
+    this.includeHistory = false,
   }) : retainedRootOids = List<String>.unmodifiable(retainedRootOids);
 
   final String repositoryPath;
@@ -283,6 +325,7 @@ final class RevisionWorkerBuildBundleArtifactsCommand
   final String currentUpstreamOid;
   final String currentEffectiveOid;
   final List<String> retainedRootOids;
+  final bool includeHistory;
 }
 
 final class RevisionWorkerVerifyBundleArtifactsCommand

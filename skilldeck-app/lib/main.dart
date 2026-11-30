@@ -4,6 +4,12 @@ import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:skills_cloud/skills_cloud.dart'
+    show CloudDevice, CloudDevicePlatform;
+import 'package:skills_manager/acceptance/m8_scratch_paths.dart';
+import 'package:skills_manager/features/cloud/cloud_providers.dart';
+import 'package:skills_manager/features/cloud/data/secure_cloud_session_store.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -54,7 +60,9 @@ import 'package:skills_manager/shared/theme/app_metrics.dart';
 import 'package:skills_translation/skills_translation.dart';
 import 'package:window_manager/window_manager.dart';
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> args) => runSkillDeck(args);
+
+Future<void> runSkillDeck(List<String> args, {String? acceptanceRoot}) async {
   final launchMode = AppLaunchMode.fromArguments(args);
   final diagnostics = kDebugMode
       ? AppDiagnostics.debug(writer: debugPrintSynchronously)
@@ -62,6 +70,25 @@ Future<void> main(List<String> args) async {
   diagnostics.info('app.launch', context: {'mode': launchMode.name});
   diagnostics.info('app.bootstrap.started', context: {'platform': _platform});
   WidgetsFlutterBinding.ensureInitialized();
+  M8ScratchPaths? acceptancePaths;
+  if (acceptanceRoot != null) {
+    if (!kDebugMode || !Platform.isMacOS) {
+      throw StateError('Acceptance requires an isolated macOS debug bundle.');
+    }
+    acceptancePaths = await M8ScratchPaths.validate(
+      acceptanceRoot,
+      bundleIdentifier: (await PackageInfo.fromPlatform()).packageName,
+    );
+  }
+  final validateAgentSettings = acceptancePaths?.validateAgentSettings;
+  final acceptanceStorage = acceptanceRoot == null
+      ? null
+      : FlutterSecureStorage(
+          mOptions: MacOsOptions(
+            usesDataProtectionKeychain: false,
+            accountName: 'skilldeck.m8.${p.basename(acceptanceRoot)}',
+          ),
+        );
   registerNativeLicenses();
   await MyTopProgressiveBlur.precache();
   final isDesktop = Platform.isMacOS || Platform.isWindows || Platform.isLinux;
@@ -101,15 +128,17 @@ Future<void> main(List<String> args) async {
   final bundleIdentifier = Platform.isMacOS
       ? (await PackageInfo.fromPlatform()).packageName
       : null;
-  final supportDirectory = await getApplicationSupportDirectory();
-  final repositoryRoot = p.join(
-    supportDirectory.path,
-    'agent_skills',
-    'workspace',
+  final supportDirectory = acceptancePaths == null
+      ? await getApplicationSupportDirectory()
+      : await Directory(acceptancePaths.support).create(recursive: true);
+  final appDataRoot = Directory(
+    acceptancePaths?.appData ?? p.join(supportDirectory.path, 'agent_skills'),
   );
-  final appDataRoot = Directory(p.join(supportDirectory.path, 'agent_skills'));
+  final repositoryRoot =
+      acceptancePaths?.workspace ?? p.join(appDataRoot.path, 'workspace');
   final appSettingsStore = SharedPreferencesAppSettingsStore();
   final appSettings = await appSettingsStore.read() ?? const AppSettings();
+  if (validateAgentSettings != null) await validateAgentSettings(appSettings);
   final translationScopePreferenceStore = TranslationScopePreferenceStore();
   final initialTranslationScope = await translationScopePreferenceStore.read();
   final skillListLayoutStore = SkillListLayoutStore();
@@ -145,20 +174,39 @@ Future<void> main(List<String> args) async {
   final analytics = await MatomoAppAnalytics.create(
     configuration: const MatomoAnalyticsConfiguration.fromEnvironment(),
     platform: _platform,
-    enabled: true,
+    enabled: acceptanceRoot == null,
     diagnostics: diagnostics,
   );
   analytics.track(const AppAnalyticsEvent.appStarted());
   final failureReporter = AppFailureReporter(diagnostics);
-  final userHomePath = _userHomePath();
+  final userHomePath = acceptancePaths == null
+      ? _userHomePath()
+      : (await Directory(acceptancePaths.agents).create(recursive: true)).path;
   diagnostics.info('app.bootstrap.ready', context: {'platform': _platform});
 
   runApp(
     ProviderScope(
       overrides: [
+        if (acceptanceStorage != null)
+          cloudSessionStoreProvider.overrideWithValue(
+            SecureCloudSessionStore(storage: acceptanceStorage),
+          ),
+        if (acceptanceRoot != null) ...[
+          cloudOriginDefineProvider.overrideWithValue('http://127.0.0.1:8787'),
+          cloudDeviceProvider.overrideWithValue(
+            () async => CloudDevice(
+              name: p.basename(acceptanceRoot) == 'device-a'
+                  ? 'M8 Device A'
+                  : 'M8 Device B',
+              platform: CloudDevicePlatform.macos,
+            ),
+          ),
+        ],
         commandHostConfigurationProvider.overrideWithValue(
           CommandHostConfiguration(
-            environment: Platform.environment,
+            environment: acceptanceRoot == null
+                ? Platform.environment
+                : {'HOME': userHomePath},
             isWindows: Platform.isWindows,
             bundleIdentifier: bundleIdentifier,
           ),
@@ -202,6 +250,8 @@ Future<void> main(List<String> args) async {
         skillsManagerRuntimeFactoryProvider.overrideWithValue(
           () => SkillsManagerRuntime(
             repositoryRoot: repositoryRoot,
+            agentHomePath: acceptanceRoot == null ? null : userHomePath,
+            validateAgentSettings: validateAgentSettings,
             settings: appSettings,
             diagnostics: diagnostics,
             failureReporter: failureReporter,
@@ -262,7 +312,9 @@ Future<void> main(List<String> args) async {
 
           return AppTranslationRepository(
             settingsStore: SharedPreferencesTranslationSettingsStore(),
-            credentialStore: const SecureTranslationCredentialStore(),
+            credentialStore: SecureTranslationCredentialStore(
+              storage: acceptanceStorage,
+            ),
             cache: FileTranslationCache(
               rootDirectory: Directory(
                 p.join(appDataRoot.path, 'translations'),

@@ -29,10 +29,14 @@ final class SkillsManagerRuntime implements AppSettingsRuntime {
     required this.diagnostics,
     required this.failureReporter,
     SkillsWorkspaceRepository? workspace,
-  }) : workspace =
+    String? agentHomePath,
+    Future<void> Function(AppSettings)? validateAgentSettings,
+  }) : _validateAgentSettings = validateAgentSettings,
+       workspace =
            workspace ??
            _diagnosticRepository(
              rootPath: repositoryRoot,
+             agentHomePath: agentHomePath,
              settings: settings,
              diagnostics: diagnostics,
              failureReporter: failureReporter,
@@ -46,6 +50,7 @@ final class SkillsManagerRuntime implements AppSettingsRuntime {
   final AppDiagnostics diagnostics;
   final AppFailureReporter failureReporter;
   final SkillsWorkspaceRepository workspace;
+  final Future<void> Function(AppSettings)? _validateAgentSettings;
   AppSettings settings;
   bool _busy = false;
   Future<void>? _closeFuture;
@@ -69,6 +74,10 @@ final class SkillsManagerRuntime implements AppSettingsRuntime {
     if (_busy) throw StateError('Agent configuration is busy.');
     _busy = true;
     try {
+      final validateAgentSettings = _validateAgentSettings;
+      if (validateAgentSettings != null) {
+        await validateAgentSettings(nextSettings);
+      }
       final completion = await workspace
           .reconfigureAgentCatalog(_agentDefinitions(nextSettings))
           .completed;
@@ -105,6 +114,7 @@ final class SkillsManagerRuntime implements AppSettingsRuntime {
 
   static SkillsWorkspaceRepository _diagnosticRepository({
     required String rootPath,
+    String? agentHomePath,
     required AppSettings settings,
     required AppDiagnostics diagnostics,
     required AppFailureReporter failureReporter,
@@ -112,6 +122,7 @@ final class SkillsManagerRuntime implements AppSettingsRuntime {
     delegate: PackageSkillsWorkspaceRepository.create(
       configuration: package_workspace.SkillsRepositoryConfiguration(
         rootPath: rootPath,
+        agentHomePath: agentHomePath,
         defaultLockWaitPolicy: package_workspace.LockWaitPolicy.wait(
           timeout: const Duration(seconds: 30),
         ),

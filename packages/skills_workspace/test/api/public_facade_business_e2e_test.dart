@@ -281,6 +281,10 @@ void main() {
         ),
       );
       expect(conflictSession?.status, UpdateCandidateStatus.conflicted);
+      final conflictReview = await _expectSuccess(
+        repository.inspectUpdateCandidateResolution(managedSkillId),
+      );
+      expect(conflictReview?.origin, UpdateCandidateOrigin.sourceUpdate);
       expect(
         conflictSession?.conflicts,
         contains(

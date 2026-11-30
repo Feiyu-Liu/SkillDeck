@@ -4,6 +4,7 @@ import '../domain/activation_selection.dart';
 import '../domain/identifiers.dart';
 import '../domain/lock_wait_policy.dart';
 import '../domain/public_models.dart';
+import '../domain/personal_tag_color.dart';
 import '../domain/source_descriptor.dart';
 import 'destructive_intent.dart';
 
@@ -382,6 +383,19 @@ final class ResolveUpdateConflictRequest {
   final UpdateConflictResolutionState resolutionState;
 }
 
+/// Resolves all unresolved paths using one reviewed merge input.
+final class ResolveUpdateCandidateConflictsRequest {
+  const ResolveUpdateCandidateConflictsRequest({
+    required this.managedSkillId,
+    required this.reviewToken,
+    required this.side,
+  });
+
+  final ManagedSkillId managedSkillId;
+  final Object reviewToken;
+  final UpdateCandidateSide side;
+}
+
 final class PublishUpdateCandidateRequest {
   const PublishUpdateCandidateRequest({required this.managedSkillId});
   final ManagedSkillId managedSkillId;
@@ -402,6 +416,22 @@ final class OperationHistoryRequest {
   final ManagedSkillId? managedSkillId;
   final String? cursor;
   final int limit;
+}
+
+/// Reads the Workspace changes committed after a caller's cursor.
+final class InspectCommittedChangesRequest {
+  const InspectCommittedChangesRequest({required this.since});
+
+  final RepositoryRevision since;
+}
+
+/// Reads the current published revision selections for the requested Skills.
+final class InspectRevisionSelectionsRequest {
+  InspectRevisionSelectionsRequest({
+    required Set<ManagedSkillId> managedSkillIds,
+  }) : managedSkillIds = Set.unmodifiable(managedSkillIds);
+
+  final Set<ManagedSkillId> managedSkillIds;
 }
 
 final class PublishedHistoryRequest {
@@ -426,6 +456,23 @@ final class InspectDiffRequest {
   final ManagedSkillId managedSkillId;
   final OperationSubjectReference? from;
   final OperationSubjectReference to;
+}
+
+/// Compares the current Effective Revision to one supplied in a local pack.
+final class InspectRevisionPackDiffRequest {
+  const InspectRevisionPackDiffRequest({
+    required this.managedSkillId,
+    required this.expectedEffective,
+    required this.incomingEffective,
+    required this.packPath,
+    this.incomingUpstream,
+  });
+
+  final ManagedSkillId managedSkillId;
+  final RevisionId expectedEffective;
+  final RevisionId incomingEffective;
+  final RevisionId? incomingUpstream;
+  final String packPath;
 }
 
 final class RestorePublishRequest {
@@ -454,6 +501,235 @@ final class ExportSkillDriftArtifactRequest {
   final SkillDriftReview review;
   final String artifactId;
   final String destinationDirectory;
+}
+
+/// Exports the current published heads of a Skill to a new pack file.
+final class ExportRevisionPackRequest {
+  const ExportRevisionPackRequest({
+    required this.managedSkillId,
+    required this.destinationPath,
+  });
+
+  final ManagedSkillId managedSkillId;
+  final String destinationPath;
+}
+
+/// Details for applying a remote selection.
+sealed class ApplyRemoteStateRequest {
+  const ApplyRemoteStateRequest();
+}
+
+final class RemoteSkillContent extends ApplyRemoteStateRequest {
+  const RemoteSkillContent({
+    required this.managedSkillId,
+    required this.expectedEffective,
+    this.expectedSourceEpoch,
+    required this.effective,
+    this.upstream,
+    this.packPath,
+  });
+
+  final ManagedSkillId managedSkillId;
+  final RevisionId expectedEffective;
+  final String? expectedSourceEpoch;
+  final RevisionId effective;
+  final RevisionId? upstream;
+  final String? packPath;
+}
+
+/// Replaces the Skill's library metadata with the supplied final values.
+final class RemoteSkillMetadata extends ApplyRemoteStateRequest {
+  RemoteSkillMetadata({
+    required this.managedSkillId,
+    required this.expectedEffective,
+    this.expectedRepositoryRevision,
+    required this.favorite,
+    required String? note,
+    required Iterable<String> tagIds,
+  }) : note = note?.trim(),
+       tagIds = Set.unmodifiable(tagIds) {
+    if (this.note?.isEmpty == true) {
+      throw ArgumentError('A non-null note must contain text.');
+    }
+  }
+
+  final ManagedSkillId managedSkillId;
+  final RevisionId expectedEffective;
+  final RepositoryRevision? expectedRepositoryRevision;
+  final bool favorite;
+  final String? note;
+  final Set<String> tagIds;
+}
+
+final class RemoteSkillRemoval extends ApplyRemoteStateRequest {
+  const RemoteSkillRemoval({
+    required this.managedSkillId,
+    required this.expectedEffective,
+    this.expectedSourceEpoch,
+  });
+
+  final ManagedSkillId managedSkillId;
+  final RevisionId expectedEffective;
+  final String? expectedSourceEpoch;
+}
+
+sealed class RemoteTagVocabulary extends ApplyRemoteStateRequest {
+  const RemoteTagVocabulary._(this.expectedRepositoryRevision);
+
+  final RepositoryRevision? expectedRepositoryRevision;
+
+  factory RemoteTagVocabulary.ensure({
+    required String name,
+    required String? color,
+    RepositoryRevision? expectedRepositoryRevision,
+  }) = RemoteTagEnsure;
+  factory RemoteTagVocabulary.update({
+    required String tagId,
+    required String name,
+    required String? color,
+    RepositoryRevision? expectedRepositoryRevision,
+  }) = RemoteTagUpdate;
+  factory RemoteTagVocabulary.delete({
+    required String tagId,
+    RepositoryRevision? expectedRepositoryRevision,
+  }) = RemoteTagDelete;
+  factory RemoteTagVocabulary.renameMany({
+    required Map<String, String> names,
+    required RepositoryRevision expectedRepositoryRevision,
+  }) = RemoteTagRenameMany;
+}
+
+final class RemoteTagEnsure extends RemoteTagVocabulary {
+  RemoteTagEnsure({
+    required this.name,
+    required this.color,
+    RepositoryRevision? expectedRepositoryRevision,
+  }) : super._(expectedRepositoryRevision) {
+    _requireNonEmpty(name, 'name');
+    validateColor(color);
+  }
+
+  final String name;
+  final String? color;
+}
+
+final class RemoteTagUpdate extends RemoteTagVocabulary {
+  RemoteTagUpdate({
+    required this.tagId,
+    required this.name,
+    required this.color,
+    RepositoryRevision? expectedRepositoryRevision,
+  }) : super._(expectedRepositoryRevision) {
+    _requireNonEmpty(tagId, 'tagId');
+    _requireNonEmpty(name, 'name');
+    validateColor(color);
+  }
+
+  final String tagId;
+  final String name;
+  final String? color;
+}
+
+final class RemoteTagDelete extends RemoteTagVocabulary {
+  RemoteTagDelete({
+    required this.tagId,
+    RepositoryRevision? expectedRepositoryRevision,
+  }) : super._(expectedRepositoryRevision) {
+    _requireNonEmpty(tagId, 'tagId');
+  }
+
+  final String tagId;
+}
+
+/// Renames existing tags together while preserving their identities and assignments.
+final class RemoteTagRenameMany extends RemoteTagVocabulary {
+  RemoteTagRenameMany({
+    required Map<String, String> names,
+    required RepositoryRevision expectedRepositoryRevision,
+  }) : names = Map.unmodifiable(names),
+       super._(expectedRepositoryRevision) {
+    for (final entry in this.names.entries) {
+      _requireNonEmpty(entry.key, 'tagId');
+      _requireNonEmpty(entry.value, 'name');
+    }
+  }
+
+  final Map<String, String> names;
+}
+
+/// Installs a portable source directly from a downloaded Revision Pack.
+final class RemoteSkillInstall extends ApplyRemoteStateRequest {
+  RemoteSkillInstall({
+    required this.packPath,
+    required this.effective,
+    this.upstream,
+    required this.source,
+  }) {
+    final expectsUpstream = switch (source) {
+      GitSourceDescriptor() || WellKnownSourceDescriptor() => true,
+      SyncedOriginSourceDescriptor(:final originSourceType) =>
+        originSourceType != SyncedOriginSourceType.adoptedSnapshot,
+      LocalSourceDescriptor() || AdoptedSnapshotSourceDescriptor() =>
+        throw ArgumentError('Remote install requires a portable source.'),
+    };
+    if (expectsUpstream != (upstream != null)) {
+      throw ArgumentError('Upstream does not match the remote source type.');
+    }
+  }
+
+  final String packPath;
+  final RevisionId effective;
+  final RevisionId? upstream;
+  final SourceDescriptor source;
+}
+
+/// Replaces a managed Skill's Source and history with a verified remote pack.
+final class RemoteSkillSourceReplacement extends ApplyRemoteStateRequest {
+  RemoteSkillSourceReplacement({
+    required this.managedSkillId,
+    required this.expectedEffective,
+    this.expectedSourceEpoch,
+    required this.packPath,
+    required this.effective,
+    this.upstream,
+    required this.source,
+  }) {
+    // Keep remote installation and replacement provenance rules identical.
+    RemoteSkillInstall(
+      packPath: packPath,
+      effective: effective,
+      upstream: upstream,
+      source: source,
+    );
+  }
+  final ManagedSkillId managedSkillId;
+  final RevisionId expectedEffective;
+
+  /// Guards an explicit Source Lineage change, even when revision IDs match.
+  final String? expectedSourceEpoch;
+  final String packPath;
+  final RevisionId effective;
+  final RevisionId? upstream;
+  final SourceDescriptor source;
+}
+
+/// Stages the requested revisions from a caller-supplied pack file.
+final class ImportRevisionPackRequest {
+  ImportRevisionPackRequest({
+    required this.managedSkillId,
+    required this.packPath,
+    required Iterable<RevisionId> revisions,
+  }) : revisions = Set<RevisionId>.unmodifiable(revisions) {
+    if (this.revisions.isEmpty) {
+      throw ArgumentError(
+        'A Revision Pack import requires at least one revision.',
+      );
+    }
+  }
+
+  final ManagedSkillId managedSkillId;
+  final String packPath;
+  final Set<RevisionId> revisions;
 }
 
 final class ResolveSkillDriftRequest {

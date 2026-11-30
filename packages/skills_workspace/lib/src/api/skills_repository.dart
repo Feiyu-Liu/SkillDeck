@@ -148,6 +148,14 @@ abstract interface class SkillsRepository {
   SkillsOperation<RepositorySnapshot> resolveUpdateConflict(
     ResolveUpdateConflictRequest request,
   );
+
+  SkillsOperation<UpdateCandidateResolutionReview?>
+  inspectUpdateCandidateResolution(ManagedSkillId skillId);
+
+  SkillsOperation<RepositorySnapshot> resolveUpdateCandidateConflicts(
+    ResolveUpdateCandidateConflictsRequest request,
+  );
+
   SkillsOperation<MutationReport> publishUpdateCandidate(
     PublishUpdateCandidateRequest request,
   );
@@ -161,7 +169,25 @@ abstract interface class SkillsRepository {
   SkillsOperation<PublishedHistoryPage> inspectPublishedHistory(
     PublishedHistoryRequest request,
   );
+
+  /// Reads committed Skill and tag vocabulary changes from [request]'s cursor.
+  SkillsOperation<CommittedChanges> inspectCommittedChanges(
+    InspectCommittedChangesRequest request,
+  );
+
+  /// Reads the current published revisions and cursor in one SQLite snapshot.
+  /// Missing and removed Skills are omitted.
+  SkillsOperation<RevisionSelections> inspectRevisionSelections(
+    InspectRevisionSelectionsRequest request,
+  );
+
   SkillsOperation<SkillDiff> inspectDiff(InspectDiffRequest request);
+
+  /// Compares an incoming pack without publishing any of its objects.
+  SkillsOperation<RevisionPackDiff> inspectRevisionPackDiff(
+    InspectRevisionPackDiffRequest request,
+  );
+
   SkillsOperation<MutationReport> restorePublish(RestorePublishRequest request);
 
   /// Reviews external changes without modifying published materializations.
@@ -172,6 +198,21 @@ abstract interface class SkillsRepository {
   /// Exports one unchanged reviewed artifact to a writable external directory.
   SkillsOperation<SkillDriftExport> exportSkillDriftArtifact(
     ExportSkillDriftArtifactRequest request,
+  );
+
+  /// Writes one Revision Pack to a new file at the requested destination.
+  SkillsOperation<RevisionPackExport> exportRevisionPack(
+    ExportRevisionPackRequest request,
+  );
+
+  /// Prepares a Revision Pack in non-authoritative staging.
+  SkillsOperation<RevisionPackImport> importRevisionPack(
+    ImportRevisionPackRequest request,
+  );
+
+  /// Applies an already-published remote selection to a managed Skill.
+  SkillsOperation<RemoteApplyResult> applyRemoteState(
+    ApplyRemoteStateRequest request,
   );
 
   /// Publishes reviewed external content or restores the managed revision.

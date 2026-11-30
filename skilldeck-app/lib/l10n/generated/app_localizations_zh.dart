@@ -42,6 +42,225 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonCancel => '取消';
 
   @override
+  String get cloudSettingsTitle => 'SkillDeck Cloud';
+
+  @override
+  String get cloudAccount => '云端账号';
+
+  @override
+  String get cloudCheckingSession => '正在检查登录状态…';
+
+  @override
+  String get cloudSignIn => '登录';
+
+  @override
+  String get cloudSignedOut => '登录后，可在你的多台 Mac 之间同步 Skill。';
+
+  @override
+  String get cloudSessionCheckFailed => '无法读取已保存的登录会话。';
+
+  @override
+  String get cloudTryAgain => '重试';
+
+  @override
+  String get cloudOffline => '当前离线，暂时无法检查登录状态。';
+
+  @override
+  String get cloudSignOut => '退出登录';
+
+  @override
+  String get cloudSigningOut => '正在退出登录…';
+
+  @override
+  String get cloudSignOutFailed => '无法移除已保存的登录会话，请重试。';
+
+  @override
+  String get cloudSyncToggle => '同步到云端';
+
+  @override
+  String get cloudSyncDeviceOnly => '仅此设备';
+
+  @override
+  String get cloudSyncSynced => '已同步';
+
+  @override
+  String get cloudSyncWaiting => '等待上传';
+
+  @override
+  String get cloudMetadataWaiting => '收藏、备注或标签正在等待同步。';
+
+  @override
+  String get cloudMetadataUnavailable => '此服务器暂不同步收藏、备注和标签，Skill 本身仍会同步。';
+
+  @override
+  String get cloudNoteConflict => '备注在两台设备上都被修改了。';
+
+  @override
+  String get cloudNoteReview => '选择备注';
+
+  @override
+  String get cloudNoteTooLarge => '备注太长，无法同步。缩短后即可同步。';
+
+  @override
+  String get cloudNoteEdit => '编辑备注';
+
+  @override
+  String get cloudNoteFromAnotherDevice => '来自另一台设备';
+
+  @override
+  String get cloudNoteCloudVersion => '已同步的备注';
+
+  @override
+  String get cloudNoteLocalVersion => '这台设备上的';
+
+  @override
+  String get cloudNoteEmpty => '无备注';
+
+  @override
+  String get cloudNoteUseVersion => '使用此版本';
+
+  @override
+  String get cloudNoteResolution => '要保存的备注';
+
+  @override
+  String get cloudNoteVersionsChanged => '此备注在另一台设备上有更改。上方已显示最新版本，你的文字会保留。';
+
+  @override
+  String get cloudNoteConflictGone => '此冲突已在另一台设备上处理。';
+
+  @override
+  String get cloudNoteResolutionFailed => '未能保存备注，请检查网络后重试。';
+
+  @override
+  String get cloudNoteSaveResolution => '保存备注';
+
+  @override
+  String get cloudTagNameTooLarge => '标签名称太长，无法同步。缩短后即可同步。';
+
+  @override
+  String get cloudTagVocabularyFull => '此账号最多可同步 256 个标签。删除一个已同步标签即可腾出空间。';
+
+  @override
+  String get cloudSyncApplying => '正在应用云端更改…';
+
+  @override
+  String get cloudSyncIncomingDraft => '另一台设备更新了此 Skill。这里有草稿，所以更新还在等待。';
+
+  @override
+  String get cloudSyncMergeConflict => '此 Skill 在两台设备上都有修改。';
+
+  @override
+  String get cloudSyncRemovedWithDraft => '另一台设备已删除此 Skill，这里还有未发布的草稿。';
+
+  @override
+  String get cloudSyncTooLarge => '此 Skill 太大，无法同步。请减小它的体积，或停止同步。';
+
+  @override
+  String get cloudSyncSlotOccupied => '有一个已同步的 Skill 与此 Skill 同名。';
+
+  @override
+  String get cloudSyncMissingAfterReset =>
+      '此 Skill 已不在你的 SkillDeck Cloud 资料库中。';
+
+  @override
+  String get cloudSyncSourceReplaced => '另一台设备把此 Skill 换成了新的来源，这台设备上的更改还没有同步。';
+
+  @override
+  String get cloudSyncStorageLimit =>
+      '你的 SkillDeck Cloud 存储空间已满。新的更改会先保存在这台设备上，有空间后再同步。';
+
+  @override
+  String get cloudSyncStopped => '同步因这台设备上的问题而停止。这里的 Skill 不受影响。';
+
+  @override
+  String get cloudPublishDraft => '发布草稿';
+
+  @override
+  String get cloudReviewIncoming => '查看更新';
+
+  @override
+  String get cloudReviewConflict => '解决冲突';
+
+  @override
+  String get cloudRemoveHere => '从这台设备移除';
+
+  @override
+  String get cloudKeepDeviceOnly => '保留在这台设备';
+
+  @override
+  String get cloudAcceptReplacement => '使用新来源';
+
+  @override
+  String get cloudReplaceLocalSkill => '换成已同步的 Skill';
+
+  @override
+  String get cloudKeepAndHide => '保留此 Skill';
+
+  @override
+  String get cloudStopSyncingAction => '停止同步';
+
+  @override
+  String get cloudUploadAsNew => '重新上传';
+
+  @override
+  String get cloudAttentionActionFailed => '未能完成，请重试。';
+
+  @override
+  String get cloudConfirmRemoveDraft => '此 Skill、它的草稿和历史记录都会从这台设备移除，且无法撤销。';
+
+  @override
+  String get cloudConfirmReplacement => '这台设备上未同步的更改和原有历史记录将被移除，由新来源的历史记录代替。';
+
+  @override
+  String get cloudConfirmReplaceSlot =>
+      '此 Skill 及其历史记录会从这台设备移除，由已同步的 Skill 代替。';
+
+  @override
+  String get cloudIncomingNoFileChanges => '没有文件更改。';
+
+  @override
+  String get cloudIncomingBinaryFile => '二进制文件有更改。';
+
+  @override
+  String get cloudConflictChooseVersion => '两台设备修改了相同的文件。请选择要保留的版本。';
+
+  @override
+  String get cloudConflictReviewDraft => '请检查合并后的草稿，然后发布。';
+
+  @override
+  String get cloudPublishResolved => '发布';
+
+  @override
+  String get cloudConflictKeepThis => '保留这台设备的版本';
+
+  @override
+  String get cloudConflictKeepOther => '保留另一台设备的版本';
+
+  @override
+  String get cloudHiddenSkills => '已在这台 Mac 上隐藏';
+
+  @override
+  String get cloudHiddenUnnamedSkill => '已隐藏的 Skill';
+
+  @override
+  String get cloudShowAgain => '重新显示';
+
+  @override
+  String get cloudNewDeviceTitle => '你同步的 Skill 已就绪';
+
+  @override
+  String get cloudNewDeviceSubtitle => '选择这台设备上哪些 Agent 可以使用它们。';
+
+  @override
+  String get cloudActivationLoading => '正在加载 Agent…';
+
+  @override
+  String get cloudActivateLater => '稍后';
+
+  @override
+  String get cloudActivateSelected => '启用所选 Skills';
+
+  @override
   String get commonClose => '关闭';
 
   @override
@@ -2699,4 +2918,70 @@ class AppLocalizationsZh extends AppLocalizations {
   String browserGroupSkillCount(int count) {
     return '$count Skills';
   }
+
+  @override
+  String get cloudSigningIn => '请在登录窗口中继续。';
+
+  @override
+  String get cloudSignInNetworkFailed => '无法连接 SkillDeck Cloud，请检查网络后重试。';
+
+  @override
+  String get cloudSignInBusy => 'SkillDeck Cloud 暂时繁忙，请稍后重试。';
+
+  @override
+  String get cloudSignInOtherFailed => '登录没有完成，请重试。';
+
+  @override
+  String get cloudNoteReviewTitle => '选择要保留的备注';
+
+  @override
+  String get cloudNoteEditorTooLarge => '备注太长，无法同步。请缩短后再保存。';
+
+  @override
+  String cloudNoteFromDevice(String device) {
+    return '来自 $device';
+  }
+
+  @override
+  String get cloudConfirmKeepTitle => '仅保留在这台设备？';
+
+  @override
+  String get cloudConfirmKeep =>
+      '此 Skill 将在这台设备上停止同步。之后再开启同步，它会作为另一个 Skill 上传。';
+
+  @override
+  String get cloudConfirmRemoveTitle => '从这台设备移除？';
+
+  @override
+  String get cloudConfirmReplacementTitle => '使用新来源？';
+
+  @override
+  String get cloudConfirmReplaceTitle => '换成已同步的 Skill？';
+
+  @override
+  String get cloudConfirmStopTitle => '停止同步此 Skill？';
+
+  @override
+  String get cloudConfirmStop => '它会保留在这台设备和你的其他设备上，但更改不再同步。';
+
+  @override
+  String get cloudConfirmRemoveAction => '移除';
+
+  @override
+  String get cloudConfirmReplaceAction => '替换';
+
+  @override
+  String get cloudConfirmNewSourceAction => '使用新来源';
+
+  @override
+  String get cloudIncomingReviewTitle => '来自另一台设备的更新';
+
+  @override
+  String get cloudIncomingDraftWarning => '更新会用这个版本替换你的草稿，草稿将无法恢复。';
+
+  @override
+  String get cloudDiscardDraftAndUpdate => '丢弃草稿并更新';
+
+  @override
+  String get cloudConflictTitle => '解决冲突';
 }

@@ -54,7 +54,10 @@ typedef enum skills_workspace_revision_status {
   SKILLS_WORKSPACE_REVISION_OBJECT_FAILURE = 4,
   SKILLS_WORKSPACE_REVISION_VERIFICATION_FAILURE = 5,
   SKILLS_WORKSPACE_REVISION_BUFFER_TOO_SMALL = 6,
-  SKILLS_WORKSPACE_REVISION_BUNDLE_FAILURE = 7
+  SKILLS_WORKSPACE_REVISION_BUNDLE_FAILURE = 7,
+  SKILLS_WORKSPACE_REVISION_PACK_MALFORMED = 8,
+  SKILLS_WORKSPACE_REVISION_PACK_INCOMPLETE = 9,
+  SKILLS_WORKSPACE_REVISION_PACK_UNREADABLE = 10
 } skills_workspace_revision_status;
 
 typedef enum skills_workspace_revision_commit_kind {
@@ -63,7 +66,8 @@ typedef enum skills_workspace_revision_commit_kind {
   SKILLS_WORKSPACE_REVISION_COMMIT_EFFECTIVE_UPDATE = 2,
   SKILLS_WORKSPACE_REVISION_COMMIT_LOCAL_PUBLISH = 3,
   SKILLS_WORKSPACE_REVISION_COMMIT_RESTORE_PUBLISH = 4,
-  SKILLS_WORKSPACE_REVISION_COMMIT_UPDATE_CANDIDATE = 5
+  SKILLS_WORKSPACE_REVISION_COMMIT_UPDATE_CANDIDATE = 5,
+  SKILLS_WORKSPACE_REVISION_COMMIT_SYNC_CANDIDATE = 6
 } skills_workspace_revision_commit_kind;
 
 // Initializes the local-only Revision Engine and disables external Git config
@@ -127,6 +131,16 @@ SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_commit_is_ancestor(
     const char *repository_path, const char *ancestor_oid_hex,
     const char *descendant_oid_hex, int32_t *is_ancestor);
 
+// An empty output represents two commits with no common ancestor.
+SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_merge_base(
+    const char *repository_path, const char *left_oid_hex,
+    const char *right_oid_hex, char *base_oid_hex, intptr_t output_capacity);
+
+// An empty output represents a commit that does not have two parents.
+SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_read_merge_parent(
+    const char *repository_path, const char *commit_oid_hex,
+    char *parent_oid_hex, intptr_t output_capacity);
+
 SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_commit_verify_root(
     const char *repository_path, const char *commit_oid_hex,
     const char *entry_name, const uint8_t *expected_bytes,
@@ -150,11 +164,23 @@ SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_merge(
     intptr_t conflict_output_capacity, intptr_t *required_conflict_capacity,
     intptr_t *conflict_count);
 
+SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_merge_sync(
+    const char *repository_path, const char *base_oid_hex,
+    const char *local_oid_hex, const char *remote_oid_hex, char *tree_oid_hex,
+    intptr_t tree_oid_hex_capacity, uint8_t *conflict_output,
+    intptr_t conflict_output_capacity, intptr_t *required_conflict_capacity,
+    intptr_t *conflict_count);
+
 // Creates the exact `objects.pack` and `objects.idx` payloads for a staged
 // Revision Recovery Bundle. The directory must already exist and be empty.
 SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_recovery_pack_create(
     const char *repository_path, const char *bundle_staging_path,
     const char *const *retained_root_oid_hex, intptr_t retained_root_count);
+
+// Writes a staged Revision Pack containing the full closure of its roots.
+SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_export_pack_create(
+    const char *repository_path, const char *staging_path,
+    const char *const *root_oid_hex, intptr_t root_count);
 
 // Reconstructs a new staged bare Store from a Bundle's pack/index pair and
 // verifies every indexed object plus all retained roots without system Git.
@@ -162,6 +188,14 @@ SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_recovery_pack_restore(
     const char *staged_repository_path, const char *pack_path,
     const char *index_path, const char *const *retained_root_oid_hex,
     intptr_t retained_root_count);
+
+// Indexes a Revision Pack under staging_objects_path/pack and verifies the
+// named closure using the live Store as a read-only alternate. Returns the
+// pack name on success, or an empty name when all objects are already live.
+SKILLS_WORKSPACE_EXPORT int32_t skills_workspace_revision_pack_import(
+    const char *repository_path, const char *staging_objects_path,
+    const char *pack_path, const char *const *revision_oid_hex,
+    intptr_t revision_count, char *pack_name, intptr_t pack_name_capacity);
 
 // Replaces the package-owned derived retention references.  Names must use
 // the fixed `refs/skills-workspace/` namespace and targets must be commits.

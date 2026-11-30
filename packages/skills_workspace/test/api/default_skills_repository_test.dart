@@ -461,6 +461,75 @@ void main() {
           ),
         ),
       );
+      await route(
+        WorkspaceOperationKind.exportRevisionPack,
+        repository.exportRevisionPack(
+          ExportRevisionPackRequest(
+            managedSkillId: skillId,
+            destinationPath: '/exports/skill.pack',
+          ),
+        ),
+      );
+      await route(
+        WorkspaceOperationKind.importRevisionPack,
+        repository.importRevisionPack(
+          ImportRevisionPackRequest(
+            managedSkillId: skillId,
+            packPath: '/imports/skill.pack',
+            revisions: [RevisionId('a' * 40)],
+          ),
+        ),
+      );
+
+      await route(
+        WorkspaceOperationKind.applyRemoteState,
+        repository.applyRemoteState(
+          RemoteSkillContent(
+            managedSkillId: skillId,
+            expectedEffective: RevisionId('a' * 40),
+            effective: RevisionId('b' * 40),
+            upstream: RevisionId('c' * 40),
+          ),
+        ),
+      );
+      await route(
+        WorkspaceOperationKind.inspectCommittedChanges,
+        repository.inspectCommittedChanges(
+          InspectCommittedChangesRequest(since: RepositoryRevision(0)),
+        ),
+      );
+      await route(
+        WorkspaceOperationKind.inspectRevisionSelections,
+        repository.inspectRevisionSelections(
+          InspectRevisionSelectionsRequest(managedSkillIds: {skillId}),
+        ),
+      );
+      final packDiff = InspectRevisionPackDiffRequest(
+        managedSkillId: skillId,
+        expectedEffective: RevisionId('a' * 40),
+        incomingEffective: RevisionId('b' * 40),
+        packPath: '/imports/skill.pack',
+      );
+      await route(
+        WorkspaceOperationKind.inspectRevisionPackDiff,
+        repository.inspectRevisionPackDiff(packDiff),
+      );
+      expect(dispatcher.calls.last.$2, same(packDiff));
+      await route(
+        WorkspaceOperationKind.inspectUpdateCandidateResolution,
+        repository.inspectUpdateCandidateResolution(skillId),
+      );
+      expect(dispatcher.calls.last.$2, skillId);
+      final conflictResolution = ResolveUpdateCandidateConflictsRequest(
+        managedSkillId: skillId,
+        reviewToken: Object(),
+        side: UpdateCandidateSide.incoming,
+      );
+      await route(
+        WorkspaceOperationKind.resolveUpdateCandidateConflicts,
+        repository.resolveUpdateCandidateConflicts(conflictResolution),
+      );
+      expect(dispatcher.calls.last.$2, same(conflictResolution));
 
       expect(
         dispatcher.calls.map((call) => call.$1),

@@ -101,6 +101,12 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
   }
   if (sub.command != null && sub.rest.isNotEmpty) throw const FormatException();
   final command = sub.command == null ? sub.name! : '${sub.name} ${leaf.name}';
+  if (command == 'mcp') {
+    if (leaf.rest.isNotEmpty || json || levels.any((r) => !r.flag('launch'))) {
+      throw const FormatException();
+    }
+    return local('mcp');
+  }
   final approvalControl = sub.name == 'approvals';
   final destructive =
       command == 'remove' ||

@@ -59,6 +59,28 @@ final class DriftWorkspaceRevisionMaintenance
   final RevisionRecoveryBundleCodec _bundleCodec;
 
   @override
+  Future<void> sweepTemporaryRevisionPacks() async {
+    final stores = Directory(_layout.revisionStoresRoot);
+    if (!await stores.exists()) return;
+    await for (final entry in stores.list(followLinks: false)) {
+      if (entry is! Directory ||
+          !path
+              .basename(entry.path)
+              .startsWith(WorkspaceLayout.revisionPackTemporaryPrefix)) {
+        continue;
+      }
+      try {
+        await _filesystem.removeOwnedPath(
+          targetPath: entry.path,
+          ownerRoot: stores.path,
+        );
+      } on FileSystemException {
+        // Retry this directory next startup and keep sweeping the others.
+      }
+    }
+  }
+
+  @override
   Future<List<WorkspaceSelectedRevision>> selectedRevisions() async {
     final selections = _database.currentRevisionSelection;
     final lineages = _database.sourceLineages;

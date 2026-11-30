@@ -5,6 +5,11 @@
   "results": [],
   "data": {
     "commands": {
+      "mcp": {
+        "description": "Serve read-only SkillDeck tools over MCP stdio.",
+        "arguments": [],
+        "flags": {}
+      },
       "status": {
         "description": "Show the running App, Workspace, and Project Roots.",
         "arguments": [],

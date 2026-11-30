@@ -10,6 +10,8 @@ import '../domain/identifiers.dart';
 /// Business code addresses Skills and revisions by typed identity. Only this
 /// adapter turns those identities into App-owned filesystem paths.
 final class WorkspaceLayout implements OperationRecoveryLayoutPort {
+  static const revisionPackTemporaryPrefix = '.pack-';
+
   WorkspaceLayout(String rootPath)
     : rootPath = path.normalize(path.absolute(rootPath)) {
     if (!path.isAbsolute(rootPath) || path.isRootRelative(rootPath)) {
@@ -49,6 +51,11 @@ final class WorkspaceLayout implements OperationRecoveryLayoutPort {
 
   String revisionStorePath(ManagedSkillId managedSkillId) =>
       path.join(revisionStoresRoot, '${managedSkillId.value}.git');
+
+  String revisionPackStagingPath(ManagedSkillId managedSkillId) => path.join(
+    revisionStoresRoot,
+    '${_compactUuid(managedSkillId.value)}.packs',
+  );
 
   String revisionBundlePath(ManagedSkillId managedSkillId) =>
       path.join(revisionBundlesRoot, managedSkillId.value);

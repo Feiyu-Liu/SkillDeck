@@ -620,6 +620,9 @@ Future<void> _insertSelection(
 }
 
 final class _TreeRevisionEngine implements RevisionEnginePort {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
   _TreeRevisionEngine(this.tree);
 
   final NormalizedSkillTree tree;
@@ -693,6 +696,7 @@ final class _TreeRevisionEngine implements RevisionEnginePort {
     required String repositoryPath,
     required String bundleStagingPath,
     required List<RevisionObjectId> retainedRoots,
+    bool includeHistory = false,
   }) => throw UnimplementedError();
 
   @override

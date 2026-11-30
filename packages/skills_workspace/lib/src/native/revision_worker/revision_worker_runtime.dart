@@ -216,15 +216,45 @@ final class RevisionWorkerRuntime
   );
 
   @override
+  Future<RevisionObjectId?> mergeBase(
+    String repositoryPath,
+    RevisionObjectId left,
+    RevisionObjectId right,
+  ) => _delegate((worker) => worker.mergeBase(repositoryPath, left, right));
+
+  @override
+  Future<RevisionObjectId?> readMergeParent(
+    String repositoryPath,
+    RevisionObjectId commit,
+  ) => _delegate((worker) => worker.readMergeParent(repositoryPath, commit));
+
+  @override
+  Future<RevisionMergeResult> mergeSync({
+    required String repositoryPath,
+    required RevisionObjectId base,
+    required RevisionObjectId local,
+    required RevisionObjectId remote,
+  }) => _delegate(
+    (worker) => worker.mergeSync(
+      repositoryPath: repositoryPath,
+      base: base,
+      local: local,
+      remote: remote,
+    ),
+  );
+
+  @override
   Future<void> createRecoveryPack({
     required String repositoryPath,
     required String bundleStagingPath,
     required List<RevisionObjectId> retainedRoots,
+    bool includeHistory = false,
   }) => _delegate(
     (worker) => worker.createRecoveryPack(
       repositoryPath: repositoryPath,
       bundleStagingPath: bundleStagingPath,
       retainedRoots: retainedRoots,
+      includeHistory: includeHistory,
     ),
   );
 
@@ -243,6 +273,20 @@ final class RevisionWorkerRuntime
     ),
   );
 
+  Future<RevisionPackStageResult> stageRevisionPack({
+    required String repositoryPath,
+    required String stagingObjectsPath,
+    required String packPath,
+    required List<RevisionObjectId> revisions,
+  }) => _delegate(
+    (worker) => worker.stageRevisionPack(
+      repositoryPath: repositoryPath,
+      stagingObjectsPath: stagingObjectsPath,
+      packPath: packPath,
+      revisions: revisions,
+    ),
+  );
+
   @override
   Future<void> buildRevisionBundleArtifacts({
     required String repositoryPath,
@@ -251,6 +295,7 @@ final class RevisionWorkerRuntime
     required RevisionObjectId currentUpstream,
     required RevisionObjectId currentEffective,
     required List<RevisionObjectId> retainedRoots,
+    bool includeHistory = false,
   }) => _delegate(
     (worker) => worker.buildRevisionBundleArtifacts(
       repositoryPath: repositoryPath,
@@ -259,6 +304,7 @@ final class RevisionWorkerRuntime
       currentUpstream: currentUpstream,
       currentEffective: currentEffective,
       retainedRoots: retainedRoots,
+      includeHistory: includeHistory,
     ),
   );
 

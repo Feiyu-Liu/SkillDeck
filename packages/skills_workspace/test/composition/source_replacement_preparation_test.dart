@@ -42,6 +42,8 @@ void main() {
     );
     revisions = _RevisionEngine();
     preparation = WorkspaceSourceReplacementPreparation(
+      readCommittedRoots: (_, {includeDraftAndSession = true}) async =>
+          const {},
       sources: SourceAcquisitionCoordinator(
         local: sources,
         git: sources,
@@ -218,6 +220,9 @@ AcquiredSourceSkill _skill(SourceDescriptor source, {String slot = 'one'}) =>
     );
 
 final class _RevisionEngine implements RevisionEnginePort {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
   final List<String> calls = [];
   bool failCreateCommit = false;
   String? recoveryVerificationPath;
@@ -265,6 +270,7 @@ final class _RevisionEngine implements RevisionEnginePort {
     required String repositoryPath,
     required String bundleStagingPath,
     required List<RevisionObjectId> retainedRoots,
+    bool includeHistory = false,
   }) async {
     calls.add('createRecoveryPack');
     await File(

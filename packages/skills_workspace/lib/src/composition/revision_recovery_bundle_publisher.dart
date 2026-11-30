@@ -10,6 +10,12 @@ import '../application/runtime/revision_engine_port.dart';
 import '../native/revision_engine/revision_recovery_bundle.dart';
 import '../platform/filesystem/durable_workspace_filesystem.dart';
 
+typedef ReadCommittedRecoveryRoots =
+    Future<Set<RevisionObjectId>> Function(
+      SourceLineageReference lineage, {
+      required bool includeDraftAndSession,
+    });
+
 /// Publishes and reopens one complete Revision Recovery Bundle.
 ///
 /// Candidate construction stays operation-private. The caller remains
@@ -18,13 +24,16 @@ final class RevisionRecoveryBundlePublisher {
   const RevisionRecoveryBundlePublisher({
     required RevisionEnginePort revisions,
     required DurableWorkspaceFilesystem filesystem,
+    required ReadCommittedRecoveryRoots readCommittedRoots,
     RevisionRecoveryBundleCodec codec = const RevisionRecoveryBundleCodec(),
   }) : _revisions = revisions,
        _filesystem = filesystem,
+       _readCommittedRoots = readCommittedRoots,
        _codec = codec;
 
   final RevisionEnginePort _revisions;
   final DurableWorkspaceFilesystem _filesystem;
+  final ReadCommittedRecoveryRoots _readCommittedRoots;
   final RevisionRecoveryBundleCodec _codec;
 
   Future<void> publish({
@@ -35,34 +44,50 @@ final class RevisionRecoveryBundlePublisher {
     required RevisionObjectId currentUpstream,
     required RevisionObjectId currentEffective,
     required List<RevisionObjectId> retainedPublishedRoots,
+    bool includeDraftAndSession = true,
   }) async {
-    final rootsByObjectId = <String, RevisionObjectId>{
-      for (final root in retainedPublishedRoots) root.value: root,
-      currentUpstream.value: currentUpstream,
-      currentEffective.value: currentEffective,
-    };
-    final roots = rootsByObjectId.values.toList()
-      ..sort((left, right) => left.value.compareTo(right.value));
+    final committed = await _readCommittedRoots(
+      sourceLineage,
+      includeDraftAndSession: includeDraftAndSession,
+    );
+    final roots = {
+      ...committed,
+      ...retainedPublishedRoots,
+      currentUpstream,
+      currentEffective,
+    }.toList()..sort((left, right) => left.value.compareTo(right.value));
 
     await _filesystem.ensureDirectory(bundlePath);
     final bundleWorker = _revisions is RevisionBundleWorkerPort
         ? _revisions as RevisionBundleWorkerPort
         : null;
-    if (bundleWorker != null) {
-      await bundleWorker.buildRevisionBundleArtifacts(
-        repositoryPath: repositoryPath,
-        bundlePath: bundlePath,
-        sourceLineage: sourceLineage,
-        currentUpstream: currentUpstream,
-        currentEffective: currentEffective,
-        retainedRoots: roots,
-      );
-    } else {
-      await _revisions.createRecoveryPack(
-        repositoryPath: repositoryPath,
-        bundleStagingPath: bundlePath,
-        retainedRoots: roots,
-      );
+    Future<void> buildPack({required bool includeHistory}) async {
+      if (bundleWorker != null) {
+        await bundleWorker.buildRevisionBundleArtifacts(
+          repositoryPath: repositoryPath,
+          bundlePath: bundlePath,
+          sourceLineage: sourceLineage,
+          currentUpstream: currentUpstream,
+          currentEffective: currentEffective,
+          retainedRoots: roots,
+          includeHistory: includeHistory,
+        );
+      } else {
+        await _revisions.createRecoveryPack(
+          repositoryPath: repositoryPath,
+          bundleStagingPath: bundlePath,
+          retainedRoots: roots,
+          includeHistory: includeHistory,
+        );
+      }
+    }
+
+    try {
+      await buildPack(includeHistory: true);
+    } on RevisionEngineException catch (error) {
+      if (error.code != RevisionEngineFailureCode.objectUnavailable) rethrow;
+      // A Store restored from an older bundle can lack intermediate commits.
+      await buildPack(includeHistory: false);
     }
     await _filesystem.flushRecursively(repositoryPath);
 

@@ -402,6 +402,21 @@ final class DefaultSkillsRepository implements SkillsRepository {
   );
 
   @override
+  SkillsOperation<UpdateCandidateResolutionReview?>
+  inspectUpdateCandidateResolution(ManagedSkillId skillId) => _dispatch(
+    kind: WorkspaceOperationKind.inspectUpdateCandidateResolution,
+    request: skillId,
+  );
+
+  @override
+  SkillsOperation<RepositorySnapshot> resolveUpdateCandidateConflicts(
+    ResolveUpdateCandidateConflictsRequest request,
+  ) => _dispatch(
+    kind: WorkspaceOperationKind.resolveUpdateCandidateConflicts,
+    request: request,
+  );
+
+  @override
   SkillsOperation<MutationReport> publishUpdateCandidate(
     PublishUpdateCandidateRequest request,
   ) => _dispatch(
@@ -422,6 +437,22 @@ final class DefaultSkillsRepository implements SkillsRepository {
     OperationHistoryRequest request,
   ) => _dispatch(
     kind: WorkspaceOperationKind.inspectOperationHistory,
+    request: request,
+  );
+
+  @override
+  SkillsOperation<CommittedChanges> inspectCommittedChanges(
+    InspectCommittedChangesRequest request,
+  ) => _dispatch(
+    kind: WorkspaceOperationKind.inspectCommittedChanges,
+    request: request,
+  );
+
+  @override
+  SkillsOperation<RevisionSelections> inspectRevisionSelections(
+    InspectRevisionSelectionsRequest request,
+  ) => _dispatch(
+    kind: WorkspaceOperationKind.inspectRevisionSelections,
     request: request,
   );
 
@@ -455,6 +486,38 @@ final class DefaultSkillsRepository implements SkillsRepository {
     ExportSkillDriftArtifactRequest request,
   ) => _dispatch(
     kind: WorkspaceOperationKind.exportSkillDriftArtifact,
+    request: request,
+  );
+
+  @override
+  SkillsOperation<RevisionPackExport> exportRevisionPack(
+    ExportRevisionPackRequest request,
+  ) => _dispatch(
+    kind: WorkspaceOperationKind.exportRevisionPack,
+    request: request,
+  );
+
+  @override
+  SkillsOperation<RevisionPackDiff> inspectRevisionPackDiff(
+    InspectRevisionPackDiffRequest request,
+  ) => _dispatch(
+    kind: WorkspaceOperationKind.inspectRevisionPackDiff,
+    request: request,
+  );
+
+  @override
+  SkillsOperation<RemoteApplyResult> applyRemoteState(
+    ApplyRemoteStateRequest request,
+  ) => _dispatch(
+    kind: WorkspaceOperationKind.applyRemoteState,
+    request: request,
+  );
+
+  @override
+  SkillsOperation<RevisionPackImport> importRevisionPack(
+    ImportRevisionPackRequest request,
+  ) => _dispatch(
+    kind: WorkspaceOperationKind.importRevisionPack,
     request: request,
   );
 

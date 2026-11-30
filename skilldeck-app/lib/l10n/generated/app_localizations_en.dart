@@ -42,6 +42,245 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonCancel => 'Cancel';
 
   @override
+  String get cloudSettingsTitle => 'SkillDeck Cloud';
+
+  @override
+  String get cloudAccount => 'Cloud account';
+
+  @override
+  String get cloudCheckingSession => 'Checking your session…';
+
+  @override
+  String get cloudSignIn => 'Sign in';
+
+  @override
+  String get cloudSignedOut => 'Sign in to sync your Skills between your Macs.';
+
+  @override
+  String get cloudSessionCheckFailed => 'Could not read your saved session.';
+
+  @override
+  String get cloudTryAgain => 'Try again';
+
+  @override
+  String get cloudOffline => 'Offline. Your session could not be checked.';
+
+  @override
+  String get cloudSignOut => 'Sign out';
+
+  @override
+  String get cloudSigningOut => 'Signing out…';
+
+  @override
+  String get cloudSignOutFailed =>
+      'Could not remove the saved session. Try again.';
+
+  @override
+  String get cloudSyncToggle => 'Sync to Cloud';
+
+  @override
+  String get cloudSyncDeviceOnly => 'Device Only';
+
+  @override
+  String get cloudSyncSynced => 'Synced';
+
+  @override
+  String get cloudSyncWaiting => 'Waiting to Upload';
+
+  @override
+  String get cloudMetadataWaiting =>
+      'Favorites, notes, or tags are waiting to sync.';
+
+  @override
+  String get cloudMetadataUnavailable =>
+      'Favorites, notes, and tags don\'t sync with this server yet. Skills still sync.';
+
+  @override
+  String get cloudNoteConflict => 'This note was edited on two devices.';
+
+  @override
+  String get cloudNoteReview => 'Choose note';
+
+  @override
+  String get cloudNoteTooLarge =>
+      'This note is too long to sync. Shorten it to sync it.';
+
+  @override
+  String get cloudNoteEdit => 'Edit note';
+
+  @override
+  String get cloudNoteFromAnotherDevice => 'From another device';
+
+  @override
+  String get cloudNoteCloudVersion => 'Synced note';
+
+  @override
+  String get cloudNoteLocalVersion => 'On this device';
+
+  @override
+  String get cloudNoteEmpty => 'No note';
+
+  @override
+  String get cloudNoteUseVersion => 'Use this';
+
+  @override
+  String get cloudNoteResolution => 'Note to save';
+
+  @override
+  String get cloudNoteVersionsChanged =>
+      'This note changed on another device. The versions above are up to date, and your text is kept.';
+
+  @override
+  String get cloudNoteConflictGone =>
+      'This conflict was resolved on another device.';
+
+  @override
+  String get cloudNoteResolutionFailed =>
+      'Couldn\'t save the note. Check your connection and try again.';
+
+  @override
+  String get cloudNoteSaveResolution => 'Save note';
+
+  @override
+  String get cloudTagNameTooLarge =>
+      'This tag name is too long to sync. Shorten it to sync it.';
+
+  @override
+  String get cloudTagVocabularyFull =>
+      'Your account can sync up to 256 tags. Delete a synced tag to make room.';
+
+  @override
+  String get cloudSyncApplying => 'Applying Cloud changes…';
+
+  @override
+  String get cloudSyncIncomingDraft =>
+      'Another device updated this Skill. You have a Draft here, so the update is waiting.';
+
+  @override
+  String get cloudSyncMergeConflict => 'This Skill was changed on two devices.';
+
+  @override
+  String get cloudSyncRemovedWithDraft =>
+      'Another device removed this Skill. You have an unpublished Draft here.';
+
+  @override
+  String get cloudSyncTooLarge =>
+      'This Skill is too large to sync. Make it smaller, or stop syncing it.';
+
+  @override
+  String get cloudSyncSlotOccupied =>
+      'A synced Skill has the same name as this Skill.';
+
+  @override
+  String get cloudSyncMissingAfterReset =>
+      'This Skill is no longer in your SkillDeck Cloud library.';
+
+  @override
+  String get cloudSyncSourceReplaced =>
+      'Another device switched this Skill to a new source. Changes on this device haven\'t synced.';
+
+  @override
+  String get cloudSyncStorageLimit =>
+      'Your SkillDeck Cloud storage is full. New changes stay on this device until there\'s room.';
+
+  @override
+  String get cloudSyncStopped =>
+      'Sync stopped because of a problem on this device. Your Skills here are safe.';
+
+  @override
+  String get cloudPublishDraft => 'Publish Draft';
+
+  @override
+  String get cloudReviewIncoming => 'Review update';
+
+  @override
+  String get cloudReviewConflict => 'Resolve';
+
+  @override
+  String get cloudRemoveHere => 'Remove from this device';
+
+  @override
+  String get cloudKeepDeviceOnly => 'Keep on this device';
+
+  @override
+  String get cloudAcceptReplacement => 'Use the new source';
+
+  @override
+  String get cloudReplaceLocalSkill => 'Replace with synced Skill';
+
+  @override
+  String get cloudKeepAndHide => 'Keep this Skill';
+
+  @override
+  String get cloudStopSyncingAction => 'Stop syncing';
+
+  @override
+  String get cloudUploadAsNew => 'Upload again';
+
+  @override
+  String get cloudAttentionActionFailed => 'Couldn\'t finish. Try again.';
+
+  @override
+  String get cloudConfirmRemoveDraft =>
+      'The Skill, its Draft, and its history are removed from this device. This can\'t be undone.';
+
+  @override
+  String get cloudConfirmReplacement =>
+      'This device\'s unsynced changes and previous history will be removed and replaced by the new source\'s history.';
+
+  @override
+  String get cloudConfirmReplaceSlot =>
+      'This Skill and its history are removed from this device, and the synced Skill takes its place.';
+
+  @override
+  String get cloudIncomingNoFileChanges => 'No file changes.';
+
+  @override
+  String get cloudIncomingBinaryFile => 'Binary file changed.';
+
+  @override
+  String get cloudConflictChooseVersion =>
+      'The same files were changed on two devices. Choose which version to keep.';
+
+  @override
+  String get cloudConflictReviewDraft =>
+      'Check the merged Draft, then publish it.';
+
+  @override
+  String get cloudPublishResolved => 'Publish';
+
+  @override
+  String get cloudConflictKeepThis => 'Keep this device\'s version';
+
+  @override
+  String get cloudConflictKeepOther => 'Keep the other device\'s version';
+
+  @override
+  String get cloudHiddenSkills => 'Hidden from this Mac';
+
+  @override
+  String get cloudHiddenUnnamedSkill => 'Hidden Skill';
+
+  @override
+  String get cloudShowAgain => 'Show again';
+
+  @override
+  String get cloudNewDeviceTitle => 'Your synced Skills are ready';
+
+  @override
+  String get cloudNewDeviceSubtitle =>
+      'Choose which Agents can use them on this device.';
+
+  @override
+  String get cloudActivationLoading => 'Loading Agents…';
+
+  @override
+  String get cloudActivateLater => 'Later';
+
+  @override
+  String get cloudActivateSelected => 'Activate selected Skills';
+
+  @override
   String get commonClose => 'Close';
 
   @override
@@ -2953,4 +3192,75 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get cloudSigningIn => 'Continue in the sign-in window.';
+
+  @override
+  String get cloudSignInNetworkFailed =>
+      'Couldn\'t reach SkillDeck Cloud. Check your connection and try again.';
+
+  @override
+  String get cloudSignInBusy =>
+      'SkillDeck Cloud is busy right now. Try again in a minute.';
+
+  @override
+  String get cloudSignInOtherFailed => 'Sign-in didn\'t finish. Try again.';
+
+  @override
+  String get cloudNoteReviewTitle => 'Choose which note to keep';
+
+  @override
+  String get cloudNoteEditorTooLarge =>
+      'This note is too long to sync. Shorten it, then save.';
+
+  @override
+  String cloudNoteFromDevice(String device) {
+    return 'From $device';
+  }
+
+  @override
+  String get cloudConfirmKeepTitle => 'Keep on this device only?';
+
+  @override
+  String get cloudConfirmKeep =>
+      'This Skill stops syncing on this device. If you turn sync on again later, it\'s uploaded as a separate Skill.';
+
+  @override
+  String get cloudConfirmRemoveTitle => 'Remove from this device?';
+
+  @override
+  String get cloudConfirmReplacementTitle => 'Use the new source?';
+
+  @override
+  String get cloudConfirmReplaceTitle => 'Replace with the synced Skill?';
+
+  @override
+  String get cloudConfirmStopTitle => 'Stop syncing this Skill?';
+
+  @override
+  String get cloudConfirmStop =>
+      'It stays on this device and your other devices, but changes no longer sync.';
+
+  @override
+  String get cloudConfirmRemoveAction => 'Remove';
+
+  @override
+  String get cloudConfirmReplaceAction => 'Replace';
+
+  @override
+  String get cloudConfirmNewSourceAction => 'Use new source';
+
+  @override
+  String get cloudIncomingReviewTitle => 'Update from another device';
+
+  @override
+  String get cloudIncomingDraftWarning =>
+      'Updating replaces your Draft with this version. Your Draft can\'t be recovered.';
+
+  @override
+  String get cloudDiscardDraftAndUpdate => 'Discard Draft and update';
+
+  @override
+  String get cloudConflictTitle => 'Resolve conflict';
 }

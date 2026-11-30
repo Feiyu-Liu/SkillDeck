@@ -233,6 +233,22 @@ external int skills_workspace_revision_diff(
   ffi.Pointer<ffi.IntPtr> required_capacity,
 );
 
+/// Writes a staged Revision Pack containing the full closure of its roots.
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Pointer<ffi.Char>>,
+    ffi.IntPtr,
+  )
+>()
+external int skills_workspace_revision_export_pack_create(
+  ffi.Pointer<ffi.Char> repository_path,
+  ffi.Pointer<ffi.Char> staging_path,
+  ffi.Pointer<ffi.Pointer<ffi.Char>> root_oid_hex,
+  int root_count,
+);
+
 /// Initializes the local-only Revision Engine and disables external Git config
 /// search paths. Calls are reference counted and must be balanced by shutdown.
 /// Retain an init reference until all of that caller's Revision calls finish.
@@ -282,6 +298,91 @@ external int skills_workspace_revision_merge(
   int conflict_output_capacity,
   ffi.Pointer<ffi.IntPtr> required_conflict_capacity,
   ffi.Pointer<ffi.IntPtr> conflict_count,
+);
+
+/// An empty output represents two commits with no common ancestor.
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.IntPtr,
+  )
+>()
+external int skills_workspace_revision_merge_base(
+  ffi.Pointer<ffi.Char> repository_path,
+  ffi.Pointer<ffi.Char> left_oid_hex,
+  ffi.Pointer<ffi.Char> right_oid_hex,
+  ffi.Pointer<ffi.Char> base_oid_hex,
+  int output_capacity,
+);
+
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.IntPtr,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.IntPtr,
+    ffi.Pointer<ffi.IntPtr>,
+    ffi.Pointer<ffi.IntPtr>,
+  )
+>()
+external int skills_workspace_revision_merge_sync(
+  ffi.Pointer<ffi.Char> repository_path,
+  ffi.Pointer<ffi.Char> base_oid_hex,
+  ffi.Pointer<ffi.Char> local_oid_hex,
+  ffi.Pointer<ffi.Char> remote_oid_hex,
+  ffi.Pointer<ffi.Char> tree_oid_hex,
+  int tree_oid_hex_capacity,
+  ffi.Pointer<ffi.Uint8> conflict_output,
+  int conflict_output_capacity,
+  ffi.Pointer<ffi.IntPtr> required_conflict_capacity,
+  ffi.Pointer<ffi.IntPtr> conflict_count,
+);
+
+/// Indexes a Revision Pack under staging_objects_path/pack and verifies the
+/// named closure using the live Store as a read-only alternate. Returns the
+/// pack name on success, or an empty name when all objects are already live.
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Pointer<ffi.Char>>,
+    ffi.IntPtr,
+    ffi.Pointer<ffi.Char>,
+    ffi.IntPtr,
+  )
+>()
+external int skills_workspace_revision_pack_import(
+  ffi.Pointer<ffi.Char> repository_path,
+  ffi.Pointer<ffi.Char> staging_objects_path,
+  ffi.Pointer<ffi.Char> pack_path,
+  ffi.Pointer<ffi.Pointer<ffi.Char>> revision_oid_hex,
+  int revision_count,
+  ffi.Pointer<ffi.Char> pack_name,
+  int pack_name_capacity,
+);
+
+/// An empty output represents a commit that does not have two parents.
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
+    ffi.IntPtr,
+  )
+>()
+external int skills_workspace_revision_read_merge_parent(
+  ffi.Pointer<ffi.Char> repository_path,
+  ffi.Pointer<ffi.Char> commit_oid_hex,
+  ffi.Pointer<ffi.Char> parent_oid_hex,
+  int output_capacity,
 );
 
 /// Creates the exact `objects.pack` and `objects.idx` payloads for a staged
@@ -535,7 +636,8 @@ enum skills_workspace_revision_commit_kind {
   SKILLS_WORKSPACE_REVISION_COMMIT_EFFECTIVE_UPDATE(2),
   SKILLS_WORKSPACE_REVISION_COMMIT_LOCAL_PUBLISH(3),
   SKILLS_WORKSPACE_REVISION_COMMIT_RESTORE_PUBLISH(4),
-  SKILLS_WORKSPACE_REVISION_COMMIT_UPDATE_CANDIDATE(5);
+  SKILLS_WORKSPACE_REVISION_COMMIT_UPDATE_CANDIDATE(5),
+  SKILLS_WORKSPACE_REVISION_COMMIT_SYNC_CANDIDATE(6);
 
   final int value;
   const skills_workspace_revision_commit_kind(this.value);
@@ -548,6 +650,7 @@ enum skills_workspace_revision_commit_kind {
         3 => SKILLS_WORKSPACE_REVISION_COMMIT_LOCAL_PUBLISH,
         4 => SKILLS_WORKSPACE_REVISION_COMMIT_RESTORE_PUBLISH,
         5 => SKILLS_WORKSPACE_REVISION_COMMIT_UPDATE_CANDIDATE,
+        6 => SKILLS_WORKSPACE_REVISION_COMMIT_SYNC_CANDIDATE,
         _ => throw ArgumentError(
           'Unknown value for skills_workspace_revision_commit_kind: $value',
         ),
@@ -562,7 +665,10 @@ enum skills_workspace_revision_status {
   SKILLS_WORKSPACE_REVISION_OBJECT_FAILURE(4),
   SKILLS_WORKSPACE_REVISION_VERIFICATION_FAILURE(5),
   SKILLS_WORKSPACE_REVISION_BUFFER_TOO_SMALL(6),
-  SKILLS_WORKSPACE_REVISION_BUNDLE_FAILURE(7);
+  SKILLS_WORKSPACE_REVISION_BUNDLE_FAILURE(7),
+  SKILLS_WORKSPACE_REVISION_PACK_MALFORMED(8),
+  SKILLS_WORKSPACE_REVISION_PACK_INCOMPLETE(9),
+  SKILLS_WORKSPACE_REVISION_PACK_UNREADABLE(10);
 
   final int value;
   const skills_workspace_revision_status(this.value);
@@ -577,6 +683,9 @@ enum skills_workspace_revision_status {
         5 => SKILLS_WORKSPACE_REVISION_VERIFICATION_FAILURE,
         6 => SKILLS_WORKSPACE_REVISION_BUFFER_TOO_SMALL,
         7 => SKILLS_WORKSPACE_REVISION_BUNDLE_FAILURE,
+        8 => SKILLS_WORKSPACE_REVISION_PACK_MALFORMED,
+        9 => SKILLS_WORKSPACE_REVISION_PACK_INCOMPLETE,
+        10 => SKILLS_WORKSPACE_REVISION_PACK_UNREADABLE,
         _ => throw ArgumentError(
           'Unknown value for skills_workspace_revision_status: $value',
         ),

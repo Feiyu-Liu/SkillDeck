@@ -451,14 +451,53 @@ final class RevisionWorker
     required RevisionObjectId previousUpstream,
     required RevisionObjectId currentEffective,
     required RevisionObjectId incomingUpstream,
-  }) {
+  }) => _merge(
+    RevisionWorkerMergeCommand(
+      repositoryPath: repositoryPath,
+      previousUpstreamOid: previousUpstream.value,
+      currentEffectiveOid: currentEffective.value,
+      incomingUpstreamOid: incomingUpstream.value,
+    ),
+  );
+
+  @override
+  Future<RevisionObjectId?> mergeBase(
+    String repositoryPath,
+    RevisionObjectId left,
+    RevisionObjectId right,
+  ) => _send(
+    RevisionWorkerMergeBaseCommand(repositoryPath, left.value, right.value),
+    _decodeNullableObjectId,
+  );
+
+  @override
+  Future<RevisionObjectId?> readMergeParent(
+    String repositoryPath,
+    RevisionObjectId commit,
+  ) => _send(
+    RevisionWorkerReadMergeParentCommand(repositoryPath, commit.value),
+    _decodeNullableObjectId,
+  );
+
+  @override
+  Future<RevisionMergeResult> mergeSync({
+    required String repositoryPath,
+    required RevisionObjectId base,
+    required RevisionObjectId local,
+    required RevisionObjectId remote,
+  }) => _merge(
+    RevisionWorkerMergeCommand(
+      repositoryPath: repositoryPath,
+      previousUpstreamOid: base.value,
+      currentEffectiveOid: local.value,
+      incomingUpstreamOid: remote.value,
+      sync: true,
+    ),
+  );
+
+  Future<RevisionMergeResult> _merge(RevisionWorkerMergeCommand command) {
     return _send<RevisionMergeResult>(
-      RevisionWorkerMergeCommand(
-        repositoryPath: repositoryPath,
-        previousUpstreamOid: previousUpstream.value,
-        currentEffectiveOid: currentEffective.value,
-        incomingUpstreamOid: incomingUpstream.value,
-      ),
+      command,
       (payload) => switch (payload) {
         RevisionWorkerMergeCleanPayload(:final treeOid) => RevisionMergeClean(
           RevisionObjectId(treeOid),
@@ -483,12 +522,14 @@ final class RevisionWorker
     required String repositoryPath,
     required String bundleStagingPath,
     required List<RevisionObjectId> retainedRoots,
+    bool includeHistory = false,
   }) {
     return _send<void>(
       RevisionWorkerCreateRecoveryPackCommand(
         repositoryPath: repositoryPath,
         bundleStagingPath: bundleStagingPath,
         retainedRootOids: retainedRoots.map((root) => root.value).toList(),
+        includeHistory: includeHistory,
       ),
       _decodeVoid,
     );
@@ -512,6 +553,26 @@ final class RevisionWorker
     );
   }
 
+  Future<RevisionPackStageResult> stageRevisionPack({
+    required String repositoryPath,
+    required String stagingObjectsPath,
+    required String packPath,
+    required List<RevisionObjectId> revisions,
+  }) => _send<RevisionPackStageResult>(
+    RevisionWorkerStageRevisionPackCommand(
+      repositoryPath: repositoryPath,
+      stagingObjectsPath: stagingObjectsPath,
+      packPath: packPath,
+      revisionOids: revisions.map((revision) => revision.value).toList(),
+    ),
+    (payload) {
+      if (payload is RevisionPackStageResult) return payload;
+      throw const RevisionWorkerException(
+        RevisionWorkerFailureCode.invalidResponse,
+      );
+    },
+  );
+
   @override
   Future<void> buildRevisionBundleArtifacts({
     required String repositoryPath,
@@ -520,6 +581,7 @@ final class RevisionWorker
     required RevisionObjectId currentUpstream,
     required RevisionObjectId currentEffective,
     required List<RevisionObjectId> retainedRoots,
+    bool includeHistory = false,
   }) => _send<void>(
     RevisionWorkerBuildBundleArtifactsCommand(
       repositoryPath: repositoryPath,
@@ -528,6 +590,7 @@ final class RevisionWorker
       currentUpstreamOid: currentUpstream.value,
       currentEffectiveOid: currentEffective.value,
       retainedRootOids: retainedRoots.map((root) => root.value).toList(),
+      includeHistory: includeHistory,
     ),
     _decodeVoid,
   );
@@ -824,6 +887,14 @@ void _decodeVoid(Object? payload) {
     );
   }
 }
+
+RevisionObjectId? _decodeNullableObjectId(Object? payload) => switch (payload) {
+  null => null,
+  final String value => RevisionObjectId(value),
+  _ => throw const RevisionWorkerException(
+    RevisionWorkerFailureCode.invalidResponse,
+  ),
+};
 
 SkillContentResult<NormalizedSkillTree> _decodeSkillContentResult(
   Object? payload,

@@ -203,6 +203,9 @@ void main() {
 }
 
 final class _RevisionEngine implements RevisionEnginePort {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
   var diffCalls = 0;
   var readCalls = 0;
   List<RevisionChange> changes = const <RevisionChange>[
@@ -260,6 +263,7 @@ final class _RevisionEngine implements RevisionEnginePort {
     required String repositoryPath,
     required String bundleStagingPath,
     required List<RevisionObjectId> retainedRoots,
+    bool includeHistory = false,
   }) => throw UnimplementedError();
   @override
   Future<void> createStore(String repositoryPath) => throw UnimplementedError();

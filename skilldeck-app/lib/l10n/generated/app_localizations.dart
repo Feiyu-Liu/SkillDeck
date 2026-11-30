@@ -160,6 +160,438 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get commonCancel;
 
+  /// No description provided for @cloudSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SkillDeck Cloud'**
+  String get cloudSettingsTitle;
+
+  /// No description provided for @cloudAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud account'**
+  String get cloudAccount;
+
+  /// No description provided for @cloudCheckingSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your session…'**
+  String get cloudCheckingSession;
+
+  /// No description provided for @cloudSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get cloudSignIn;
+
+  /// No description provided for @cloudSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to sync your Skills between your Macs.'**
+  String get cloudSignedOut;
+
+  /// No description provided for @cloudSessionCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read your saved session.'**
+  String get cloudSessionCheckFailed;
+
+  /// No description provided for @cloudTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get cloudTryAgain;
+
+  /// No description provided for @cloudOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline. Your session could not be checked.'**
+  String get cloudOffline;
+
+  /// No description provided for @cloudSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get cloudSignOut;
+
+  /// No description provided for @cloudSigningOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out…'**
+  String get cloudSigningOut;
+
+  /// No description provided for @cloudSignOutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove the saved session. Try again.'**
+  String get cloudSignOutFailed;
+
+  /// No description provided for @cloudSyncToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync to Cloud'**
+  String get cloudSyncToggle;
+
+  /// No description provided for @cloudSyncDeviceOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Only'**
+  String get cloudSyncDeviceOnly;
+
+  /// No description provided for @cloudSyncSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get cloudSyncSynced;
+
+  /// No description provided for @cloudSyncWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to Upload'**
+  String get cloudSyncWaiting;
+
+  /// No description provided for @cloudMetadataWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites, notes, or tags are waiting to sync.'**
+  String get cloudMetadataWaiting;
+
+  /// No description provided for @cloudMetadataUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites, notes, and tags don\'t sync with this server yet. Skills still sync.'**
+  String get cloudMetadataUnavailable;
+
+  /// No description provided for @cloudNoteConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This note was edited on two devices.'**
+  String get cloudNoteConflict;
+
+  /// No description provided for @cloudNoteReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose note'**
+  String get cloudNoteReview;
+
+  /// No description provided for @cloudNoteTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This note is too long to sync. Shorten it to sync it.'**
+  String get cloudNoteTooLarge;
+
+  /// No description provided for @cloudNoteEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get cloudNoteEdit;
+
+  /// No description provided for @cloudNoteFromAnotherDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'From another device'**
+  String get cloudNoteFromAnotherDevice;
+
+  /// No description provided for @cloudNoteCloudVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced note'**
+  String get cloudNoteCloudVersion;
+
+  /// No description provided for @cloudNoteLocalVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get cloudNoteLocalVersion;
+
+  /// No description provided for @cloudNoteEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No note'**
+  String get cloudNoteEmpty;
+
+  /// No description provided for @cloudNoteUseVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this'**
+  String get cloudNoteUseVersion;
+
+  /// No description provided for @cloudNoteResolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Note to save'**
+  String get cloudNoteResolution;
+
+  /// No description provided for @cloudNoteVersionsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This note changed on another device. The versions above are up to date, and your text is kept.'**
+  String get cloudNoteVersionsChanged;
+
+  /// No description provided for @cloudNoteConflictGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This conflict was resolved on another device.'**
+  String get cloudNoteConflictGone;
+
+  /// No description provided for @cloudNoteResolutionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the note. Check your connection and try again.'**
+  String get cloudNoteResolutionFailed;
+
+  /// No description provided for @cloudNoteSaveResolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get cloudNoteSaveResolution;
+
+  /// No description provided for @cloudTagNameTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This tag name is too long to sync. Shorten it to sync it.'**
+  String get cloudTagNameTooLarge;
+
+  /// No description provided for @cloudTagVocabularyFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account can sync up to 256 tags. Delete a synced tag to make room.'**
+  String get cloudTagVocabularyFull;
+
+  /// No description provided for @cloudSyncApplying.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying Cloud changes…'**
+  String get cloudSyncApplying;
+
+  /// No description provided for @cloudSyncIncomingDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device updated this Skill. You have a Draft here, so the update is waiting.'**
+  String get cloudSyncIncomingDraft;
+
+  /// No description provided for @cloudSyncMergeConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill was changed on two devices.'**
+  String get cloudSyncMergeConflict;
+
+  /// No description provided for @cloudSyncRemovedWithDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device removed this Skill. You have an unpublished Draft here.'**
+  String get cloudSyncRemovedWithDraft;
+
+  /// No description provided for @cloudSyncTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill is too large to sync. Make it smaller, or stop syncing it.'**
+  String get cloudSyncTooLarge;
+
+  /// No description provided for @cloudSyncSlotOccupied.
+  ///
+  /// In en, this message translates to:
+  /// **'A synced Skill has the same name as this Skill.'**
+  String get cloudSyncSlotOccupied;
+
+  /// No description provided for @cloudSyncMissingAfterReset.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill is no longer in your SkillDeck Cloud library.'**
+  String get cloudSyncMissingAfterReset;
+
+  /// No description provided for @cloudSyncSourceReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device switched this Skill to a new source. Changes on this device haven\'t synced.'**
+  String get cloudSyncSourceReplaced;
+
+  /// No description provided for @cloudSyncStorageLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Your SkillDeck Cloud storage is full. New changes stay on this device until there\'s room.'**
+  String get cloudSyncStorageLimit;
+
+  /// No description provided for @cloudSyncStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync stopped because of a problem on this device. Your Skills here are safe.'**
+  String get cloudSyncStopped;
+
+  /// No description provided for @cloudPublishDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish Draft'**
+  String get cloudPublishDraft;
+
+  /// No description provided for @cloudReviewIncoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Review update'**
+  String get cloudReviewIncoming;
+
+  /// No description provided for @cloudReviewConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve'**
+  String get cloudReviewConflict;
+
+  /// No description provided for @cloudRemoveHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from this device'**
+  String get cloudRemoveHere;
+
+  /// No description provided for @cloudKeepDeviceOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep on this device'**
+  String get cloudKeepDeviceOnly;
+
+  /// No description provided for @cloudAcceptReplacement.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the new source'**
+  String get cloudAcceptReplacement;
+
+  /// No description provided for @cloudReplaceLocalSkill.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with synced Skill'**
+  String get cloudReplaceLocalSkill;
+
+  /// No description provided for @cloudKeepAndHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this Skill'**
+  String get cloudKeepAndHide;
+
+  /// No description provided for @cloudStopSyncingAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing'**
+  String get cloudStopSyncingAction;
+
+  /// No description provided for @cloudUploadAsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload again'**
+  String get cloudUploadAsNew;
+
+  /// No description provided for @cloudAttentionActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t finish. Try again.'**
+  String get cloudAttentionActionFailed;
+
+  /// No description provided for @cloudConfirmRemoveDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'The Skill, its Draft, and its history are removed from this device. This can\'t be undone.'**
+  String get cloudConfirmRemoveDraft;
+
+  /// No description provided for @cloudConfirmReplacement.
+  ///
+  /// In en, this message translates to:
+  /// **'This device\'s unsynced changes and previous history will be removed and replaced by the new source\'s history.'**
+  String get cloudConfirmReplacement;
+
+  /// No description provided for @cloudConfirmReplaceSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill and its history are removed from this device, and the synced Skill takes its place.'**
+  String get cloudConfirmReplaceSlot;
+
+  /// No description provided for @cloudIncomingNoFileChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'No file changes.'**
+  String get cloudIncomingNoFileChanges;
+
+  /// No description provided for @cloudIncomingBinaryFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Binary file changed.'**
+  String get cloudIncomingBinaryFile;
+
+  /// No description provided for @cloudConflictChooseVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'The same files were changed on two devices. Choose which version to keep.'**
+  String get cloudConflictChooseVersion;
+
+  /// No description provided for @cloudConflictReviewDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the merged Draft, then publish it.'**
+  String get cloudConflictReviewDraft;
+
+  /// No description provided for @cloudPublishResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get cloudPublishResolved;
+
+  /// No description provided for @cloudConflictKeepThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this device\'s version'**
+  String get cloudConflictKeepThis;
+
+  /// No description provided for @cloudConflictKeepOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the other device\'s version'**
+  String get cloudConflictKeepOther;
+
+  /// No description provided for @cloudHiddenSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden from this Mac'**
+  String get cloudHiddenSkills;
+
+  /// No description provided for @cloudHiddenUnnamedSkill.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden Skill'**
+  String get cloudHiddenUnnamedSkill;
+
+  /// No description provided for @cloudShowAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Show again'**
+  String get cloudShowAgain;
+
+  /// No description provided for @cloudNewDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your synced Skills are ready'**
+  String get cloudNewDeviceTitle;
+
+  /// No description provided for @cloudNewDeviceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which Agents can use them on this device.'**
+  String get cloudNewDeviceSubtitle;
+
+  /// No description provided for @cloudActivationLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Agents…'**
+  String get cloudActivationLoading;
+
+  /// No description provided for @cloudActivateLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get cloudActivateLater;
+
+  /// No description provided for @cloudActivateSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Activate selected Skills'**
+  String get cloudActivateSelected;
+
   /// No description provided for @commonClose.
   ///
   /// In en, this message translates to:
@@ -4928,6 +5360,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 Skill} other{{count} Skills}}'**
   String browserGroupSkillCount(int count);
+
+  /// No description provided for @cloudSigningIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue in the sign-in window.'**
+  String get cloudSigningIn;
+
+  /// No description provided for @cloudSignInNetworkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach SkillDeck Cloud. Check your connection and try again.'**
+  String get cloudSignInNetworkFailed;
+
+  /// No description provided for @cloudSignInBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'SkillDeck Cloud is busy right now. Try again in a minute.'**
+  String get cloudSignInBusy;
+
+  /// No description provided for @cloudSignInOtherFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in didn\'t finish. Try again.'**
+  String get cloudSignInOtherFailed;
+
+  /// No description provided for @cloudNoteReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which note to keep'**
+  String get cloudNoteReviewTitle;
+
+  /// No description provided for @cloudNoteEditorTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This note is too long to sync. Shorten it, then save.'**
+  String get cloudNoteEditorTooLarge;
+
+  /// No description provided for @cloudNoteFromDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'From {device}'**
+  String cloudNoteFromDevice(String device);
+
+  /// No description provided for @cloudConfirmKeepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep on this device only?'**
+  String get cloudConfirmKeepTitle;
+
+  /// No description provided for @cloudConfirmKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill stops syncing on this device. If you turn sync on again later, it\'s uploaded as a separate Skill.'**
+  String get cloudConfirmKeep;
+
+  /// No description provided for @cloudConfirmRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from this device?'**
+  String get cloudConfirmRemoveTitle;
+
+  /// No description provided for @cloudConfirmReplacementTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the new source?'**
+  String get cloudConfirmReplacementTitle;
+
+  /// No description provided for @cloudConfirmReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with the synced Skill?'**
+  String get cloudConfirmReplaceTitle;
+
+  /// No description provided for @cloudConfirmStopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing this Skill?'**
+  String get cloudConfirmStopTitle;
+
+  /// No description provided for @cloudConfirmStop.
+  ///
+  /// In en, this message translates to:
+  /// **'It stays on this device and your other devices, but changes no longer sync.'**
+  String get cloudConfirmStop;
+
+  /// No description provided for @cloudConfirmRemoveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get cloudConfirmRemoveAction;
+
+  /// No description provided for @cloudConfirmReplaceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get cloudConfirmReplaceAction;
+
+  /// No description provided for @cloudConfirmNewSourceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Use new source'**
+  String get cloudConfirmNewSourceAction;
+
+  /// No description provided for @cloudIncomingReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update from another device'**
+  String get cloudIncomingReviewTitle;
+
+  /// No description provided for @cloudIncomingDraftWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating replaces your Draft with this version. Your Draft can\'t be recovered.'**
+  String get cloudIncomingDraftWarning;
+
+  /// No description provided for @cloudDiscardDraftAndUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Draft and update'**
+  String get cloudDiscardDraftAndUpdate;
+
+  /// No description provided for @cloudConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve conflict'**
+  String get cloudConflictTitle;
 }
 
 class _AppLocalizationsDelegate

@@ -36,12 +36,21 @@ import 'src/application/runtime/workspace_request_gate.dart';
 import 'src/application/runtime/workspace_snapshot_publisher.dart';
 import 'src/application/source/source_acquisition_coordinator.dart';
 import 'src/application/update/update_planner.dart';
+import 'src/composition/destructive_command_handlers.dart';
 import 'src/composition/destructive_recovery_entries.dart';
 import 'src/composition/destructive_recovery_maintenance.dart';
 import 'src/composition/materialization_inspection_worker_pool.dart';
+import 'src/composition/metadata_command_handlers.dart';
 import 'src/composition/operation_recovery_backup_maintenance.dart';
 import 'src/composition/operation_revision_reference_maintenance.dart';
+import 'src/composition/read_command_handlers.dart';
 import 'src/composition/repository_command_composition.dart';
+import 'src/composition/revision_pack_export_command.dart';
+import 'src/composition/revision_pack_import_command.dart';
+import 'src/composition/revision_pack_diff_command.dart';
+import 'src/composition/candidate_conflict_commands.dart';
+import 'src/composition/remote_content_command.dart';
+import 'src/composition/remote_source_replacement_command.dart';
 import 'src/composition/revision_operation_plans.dart';
 import 'src/composition/revision_preparation_service.dart';
 import 'src/composition/revision_worker_task_executor.dart';
@@ -59,6 +68,8 @@ import 'src/infrastructure/agents/file_system_agent_detection.dart';
 import 'src/infrastructure/agents/platform_agent_root_ownership_inspection.dart';
 import 'src/infrastructure/content/file_system_published_artifact_inspector.dart';
 import 'src/infrastructure/database/drift_activation_metadata_reader.dart';
+import 'src/infrastructure/database/drift_committed_change_feed.dart';
+import 'src/infrastructure/database/drift_committed_revision_roots.dart';
 import 'src/infrastructure/database/drift_destructive_planning_state.dart';
 import 'src/infrastructure/database/drift_draft_update_state.dart';
 import 'src/infrastructure/database/drift_operation_control_plane.dart';
@@ -367,11 +378,13 @@ SkillsRepository createSkillsRepository(
   final slotMigrations = FileSystemUpdateSlotMigrationInspector(
     repositoryCopyPathForSlot: layout.repositoryCopyPath,
   );
+  final committedRevisionRoots = DriftCommittedRevisionRoots(database);
   final revisionPreparation = WorkspaceRevisionPreparationService(
     revisions: revisionRuntime,
     layout: layout,
     filesystem: filesystem,
     drafts: draftSnapshots,
+    readCommittedRoots: committedRevisionRoots.readForBundle,
   );
   final revisionOperationPlans = WorkspaceRevisionOperationPlans(
     assembler: operationPlans,
@@ -431,12 +444,21 @@ SkillsRepository createSkillsRepository(
       revisions: revisionRuntime,
       layout: layout,
       filesystem: filesystem,
+      readCommittedRoots: committedRevisionRoots.readForBundle,
     ),
     recoveryEntries: destructiveEntries,
     operationPlans: operationPlans,
     clock: () => DateTime.now().toUtc().microsecondsSinceEpoch,
   );
 
+  final library = LibraryMutationPlanner(
+    tagIds: identities.allocateActivationId,
+  );
+  const clock = SystemWorkspaceClock();
+  final destructiveState = DriftDestructivePlanningState(
+    database: database,
+    draftInspection: draftInspection,
+  );
   final dispatcher = RepositoryCommandComposition(
     snapshots: snapshots,
     materializations: materializations,
@@ -445,8 +467,87 @@ SkillsRepository createSkillsRepository(
     finalizationRecovery: finalizationRecovery,
     sources: sources,
     effectiveContent: effectiveContent,
+    revisionPackExport: buildRevisionPackExportCommand(
+      readHeads: pointers.readCurrentPackHeads,
+      accessGate: revisionAccessGate,
+      layout: layout,
+      revisions: revisionRuntime,
+    ),
+    revisionPackImport: buildRevisionPackImportCommand(
+      readCurrentEffective: pointers.readCurrentEffective,
+      accessGate: revisionAccessGate,
+      layout: layout,
+      stagePack: revisionRuntime.stageRevisionPack,
+    ),
+    revisionPackDiff: buildRevisionPackDiffCommand(
+      readCurrentEffective: pointers.readCurrentEffective,
+      accessGate: revisionAccessGate,
+      layout: layout,
+      revisions: revisionRuntime,
+      compare: historyContent.compareRevisions,
+    ),
+    candidateConflictCommands: buildCandidateConflictCommands(
+      snapshots: snapshots,
+      states: draftUpdateState,
+      access: revisionAccessGate,
+      operations: operations,
+      preparation: revisionPreparation,
+      plans: revisionOperationPlans,
+      runtime: revisionRuntime,
+    ),
+    remoteApply: buildRemoteContentCommand(
+      snapshots: snapshots,
+      operations: operations,
+      states: draftUpdateState,
+      slotMigrations: slotMigrations,
+      preparation: revisionPreparation,
+      plans: revisionOperationPlans,
+      runtime: revisionRuntime,
+      access: revisionAccessGate,
+      identities: identities,
+      sourcePayloads: sourcePayloads,
+      readPackHeads: pointers.readCurrentPackHeadsWithEpoch,
+      handleLibrary: buildRemoteLibraryHandler(
+        snapshots: snapshots,
+        operations: operations,
+        plans: operationPlans,
+        library: library,
+        clock: clock,
+        states: draftUpdateState,
+      ),
+      handleReplacement: (request, context) => applyRemoteSourceReplacement(
+        request: request,
+        context: context,
+        snapshots: snapshots,
+        operations: operations,
+        operationPlans: operationPlans,
+        states: draftUpdateState,
+        state: destructiveState,
+        planner: destructivePlanner,
+        preparation: revisionPreparation,
+        identities: identities,
+        sourcePayloads: sourcePayloads,
+        readPackHeads: pointers.readCurrentPackHeadsWithEpoch,
+        runtime: revisionRuntime,
+      ),
+      handleRemoval: (request, context) => applyRemoteRemoval(
+        request: request,
+        context: context,
+        snapshots: snapshots,
+        operations: operations,
+        states: draftUpdateState,
+        state: destructiveState,
+        planner: destructivePlanner,
+      ),
+    ),
     externalSkills: externalSkills,
     historyPort: WorkspaceHistoryReader(database),
+    inspectCommittedChanges: buildCommittedChangesCommand(
+      DriftCommittedChangeFeed(database).inspect,
+    ),
+    inspectRevisionSelections: buildRevisionSelectionsCommand(
+      pointers.inspectRevisionSelections,
+    ),
     history: history,
     catalogs: catalogs,
     ownershipAuditor: ownershipAuditor,
@@ -472,8 +573,8 @@ SkillsRepository createSkillsRepository(
       idPort: const UuidProjectRootId(),
       clock: const SystemWorkspaceClock(),
     ),
-    library: LibraryMutationPlanner(tagIds: identities.allocateActivationId),
-    clock: const SystemWorkspaceClock(),
+    library: library,
+    clock: clock,
     initialImports: initialImports,
     initialImportPlans: revisionOperationPlans,
     drafts: DraftPlanner(
@@ -512,10 +613,7 @@ SkillsRepository createSkillsRepository(
     restoreAssembler: const RestorePlanAssembler(),
     restoreRevisions: revisionPreparation,
     restorePlans: revisionOperationPlans,
-    destructiveState: DriftDestructivePlanningState(
-      database: database,
-      draftInspection: draftInspection,
-    ),
+    destructiveState: destructiveState,
     destructivePlanner: destructivePlanner,
   ).buildDispatcher();
 

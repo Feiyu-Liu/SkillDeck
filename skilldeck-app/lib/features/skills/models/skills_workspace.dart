@@ -69,7 +69,13 @@ final class WorkspaceSkillDriftExport {
   final String exportedPath;
 }
 
-enum WorkspaceSourceKind { local, git, wellKnown, adoptedSnapshot }
+enum WorkspaceSourceKind {
+  local,
+  git,
+  wellKnown,
+  adoptedSnapshot,
+  syncedOrigin,
+}
 
 enum WorkspaceUpdateStatus {
   current,
@@ -222,11 +228,21 @@ enum WorkspaceOperationKind {
   deletePersonalTag,
   assignPersonalTag,
   unassignPersonalTag,
+  discardDraft,
+  publishDraft,
   abandonUpdateCandidate,
   validateWorkspace,
   inspectSkillDrift,
   exportSkillDriftArtifact,
   resolveSkillDrift,
+  inspectRevisionSelections,
+  inspectCommittedChanges,
+  exportRevisionPack,
+  applyRemoteState,
+  inspectRevisionPackDiff,
+  inspectUpdateCandidateResolution,
+  resolveUpdateCandidateConflicts,
+  publishUpdateCandidate,
 }
 
 enum WorkspaceOperationPhase {
@@ -551,6 +567,8 @@ final class SkillSourceProvenance {
     this.ref,
     this.repositorySubpath = '',
     this.skillPath = '',
+    this.syncedOrigin,
+    this.adoptedContentHash,
   });
 
   final WorkspaceSourceKind kind;
@@ -558,6 +576,14 @@ final class SkillSourceProvenance {
   final String? ref;
   final String repositorySubpath;
   final String skillPath;
+  final String? adoptedContentHash;
+  final ({
+    WorkspaceSourceKind originKind,
+    String deviceLabel,
+    String displayLabel,
+    String? sourceId,
+  })?
+  syncedOrigin;
 }
 
 final class SkillRevision {
@@ -580,13 +606,15 @@ final class WorkspacePersonalTag {
   const WorkspacePersonalTag({
     required this.id,
     required this.name,
+    String? normalizedName,
     this.color,
     required this.createdAt,
     required this.updatedAt,
-  });
+  }) : normalizedName = normalizedName ?? name;
 
   final String id;
   final String name;
+  final String normalizedName;
   final String? color;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -681,6 +709,7 @@ final class WorkspaceSkill {
     bool? isFavorite,
     Object? note = _workspaceUnset,
     List<String>? personalTagIds,
+    Object? draft = _workspaceUnset,
     Object? updateCandidate = _workspaceUnset,
   }) => WorkspaceSkill(
     id: id,
@@ -696,7 +725,9 @@ final class WorkspaceSkill {
     note: identical(note, _workspaceUnset) ? this.note : note as String?,
     personalTagIds: personalTagIds ?? this.personalTagIds,
     integrity: integrity,
-    draft: draft,
+    draft: identical(draft, _workspaceUnset)
+        ? this.draft
+        : draft as WorkspaceDraftSummary?,
     updateCandidate: identical(updateCandidate, _workspaceUnset)
         ? this.updateCandidate
         : updateCandidate as WorkspaceUpdateCandidateSummary?,

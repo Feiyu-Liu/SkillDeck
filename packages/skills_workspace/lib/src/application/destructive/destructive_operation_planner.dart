@@ -15,9 +15,9 @@ typedef DestructivePlanningClock = int Function();
 /// Plans identity-preserving Source Replacement and complete aggregate Removal
 /// from one authoritative lock-held projection.
 ///
-/// Stale destructive intent is intentionally the first branch. Source
-/// acquisition, identity allocation, recovery registration and every write are
-/// unreachable until the reviewed Repository Revision matches.
+/// Local commands validate the reviewed Repository Revision. Guarded Removal
+/// validates its Effective Revision before handing the projection to the same
+/// deletion planner.
 final class DestructiveOperationPlanner {
   const DestructiveOperationPlanner({
     required WorkspaceEntityIdentityPort identities,
@@ -113,6 +113,27 @@ final class DestructiveOperationPlanner {
         code: DestructivePlanningFailureCode.invalidReplacementCandidate,
       );
     }
+    return planPreparedSourceReplacement(
+      operationId: operationId,
+      snapshot: snapshot,
+      candidate: candidate,
+      cancellationToken: token,
+    );
+  }
+
+  /// Uses the existing replacement transaction after either local acquisition
+  /// or verified-pack preparation. The caller owns guards under the Writer Lock.
+  Future<DestructivePlanningResult<OperationPlan>>
+  planPreparedSourceReplacement({
+    required OperationId operationId,
+    required DestructivePlanningSnapshot snapshot,
+    required PreparedSourceReplacement candidate,
+    required CancellationToken cancellationToken,
+  }) async {
+    final token = cancellationToken;
+    final managedSkillId = candidate.managedSkillId;
+    final skill = snapshot.findSkill(managedSkillId)!;
+    final intendedLineage = candidate.sourceLineage;
     final occupied = snapshot.managedSkills.any(
       (other) =>
           other.managedSkillId != managedSkillId &&
@@ -156,6 +177,7 @@ final class DestructiveOperationPlanner {
         validationCode: null,
         createdAtMicros: now,
       ),
+      ...candidate.additionalRevisionMetadata,
       PutManagedSkill(
         managedSkillId: managedSkillId,
         slotKey: candidate.slotKey,
@@ -209,7 +231,10 @@ final class DestructiveOperationPlanner {
           managedSkillId: managedSkillId,
           previousUpstream: skill.currentUpstream,
           previousEffective: skill.currentEffective,
-          intendedUpstream: intendedAddress,
+          intendedUpstream: RevisionAddress(
+            sourceLineage: intendedLineage,
+            objectId: candidate.upstreamObjectId ?? candidate.objectId,
+          ),
           intendedEffective: intendedAddress,
         ),
       ],
@@ -239,6 +264,22 @@ final class DestructiveOperationPlanner {
       destructiveIntent,
     );
     if (stale != null) return stale;
+    return planRemovalAtSnapshot(
+      operationId: operationId,
+      snapshot: snapshot,
+      managedSkillIds: managedSkillIds,
+      cancellationToken: cancellationToken,
+    );
+  }
+
+  /// Plans aggregate deletion after the caller validates its guard under the
+  /// Workspace Writer Lock.
+  Future<DestructivePlanningResult<OperationPlan>> planRemovalAtSnapshot({
+    required OperationId operationId,
+    required DestructivePlanningSnapshot snapshot,
+    required Set<ManagedSkillId> managedSkillIds,
+    required CancellationToken cancellationToken,
+  }) async {
     if (cancellationToken.isCancelled) return _cancelled();
     if (managedSkillIds.isEmpty) {
       throw ArgumentError.value(
@@ -271,6 +312,10 @@ final class DestructiveOperationPlanner {
         operationId: operationId,
         intent: recoveryIntent,
         cancellationToken: cancellationToken,
+        draftCaptureVerifiers: {
+          for (final skill in skills)
+            skill.managedSkillId: ?skill.verifyCleanDraft,
+        },
       );
     } on Object {
       return DestructivePlanningFailure<OperationPlan>(

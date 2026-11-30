@@ -86,6 +86,7 @@ enum RevisionCommitKind {
   localPublish,
   restorePublish,
   updateCandidate,
+  syncCandidate,
 }
 
 /// Immutable commit topology requested from the Revision Engine.
@@ -104,7 +105,8 @@ final class RevisionCommitRequest {
       RevisionCommitKind.localPublish ||
       RevisionCommitKind.restorePublish ||
       RevisionCommitKind.updateCandidate => 1,
-      RevisionCommitKind.effectiveUpdate => 2,
+      RevisionCommitKind.effectiveUpdate ||
+      RevisionCommitKind.syncCandidate => 2,
     };
     if (parents.length != expectedParentCount) {
       throw ArgumentError.value(
@@ -187,6 +189,13 @@ enum RevisionEngineFailureCode {
   unexpectedFailure,
 }
 
+enum RevisionPackStageFailure { malformed, incomplete, unreadable }
+
+typedef RevisionPackStageResult = ({
+  RevisionPackStageFailure? failure,
+  String? packName,
+});
+
 /// Stable private failure crossing the Revision worker boundary.
 ///
 /// Native diagnostics and paths deliberately remain inside the worker.
@@ -238,6 +247,17 @@ abstract interface class RevisionEnginePort {
     required RevisionObjectId descendant,
   });
 
+  Future<RevisionObjectId?> mergeBase(
+    String repositoryPath,
+    RevisionObjectId left,
+    RevisionObjectId right,
+  );
+
+  Future<RevisionObjectId?> readMergeParent(
+    String repositoryPath,
+    RevisionObjectId commit,
+  );
+
   Future<List<RevisionChange>> diff({
     required String repositoryPath,
     required RevisionObjectId oldCommit,
@@ -251,6 +271,13 @@ abstract interface class RevisionEnginePort {
     required RevisionObjectId incomingUpstream,
   });
 
+  Future<RevisionMergeResult> mergeSync({
+    required String repositoryPath,
+    required RevisionObjectId base,
+    required RevisionObjectId local,
+    required RevisionObjectId remote,
+  });
+
   /// Writes `objects.pack` and `objects.idx` into an existing empty staging
   /// directory. Durability and atomic Bundle publication belong to the
   /// operation filesystem adapter.
@@ -258,6 +285,7 @@ abstract interface class RevisionEnginePort {
     required String repositoryPath,
     required String bundleStagingPath,
     required List<RevisionObjectId> retainedRoots,
+    bool includeHistory = false,
   });
 
   /// Reconstructs a new bare Store from a verified Bundle pack/index pair.

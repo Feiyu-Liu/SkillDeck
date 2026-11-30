@@ -65,8 +65,15 @@ final class RepositoryCommandComposition {
     required this.finalizationRecovery,
     required this.sources,
     required this.effectiveContent,
+    required this.revisionPackExport,
+    required this.revisionPackImport,
+    required this.revisionPackDiff,
+    required this.candidateConflictCommands,
+    required this.remoteApply,
     required this.externalSkills,
     required this.historyPort,
+    required this.inspectCommittedChanges,
+    required this.inspectRevisionSelections,
     required this.history,
     required this.catalogs,
     required this.ownershipAuditor,
@@ -109,8 +116,15 @@ final class RepositoryCommandComposition {
   final WorkspaceFinalizationRecoveryPort finalizationRecovery;
   final SourceAcquisitionCoordinator sources;
   final CurrentEffectiveRevisionContentPort effectiveContent;
+  final SkillsCommandHandler revisionPackExport;
+  final SkillsCommandHandler revisionPackImport;
+  final SkillsCommandHandler revisionPackDiff;
+  final List<SkillsCommandHandler> candidateConflictCommands;
+  final SkillsCommandHandler remoteApply;
   final ExternalSkillScannerFactory externalSkills;
   final WorkspaceHistoryPort historyPort;
+  final SkillsCommandHandler inspectCommittedChanges;
+  final SkillsCommandHandler inspectRevisionSelections;
   final WorkspaceHistoryService history;
   final AgentCatalogController catalogs;
   final AgentRootOwnershipAuditor ownershipAuditor;
@@ -156,6 +170,13 @@ final class RepositoryCommandComposition {
       writerLock: writerLock,
     );
     final handlers = <SkillsCommandHandler>[
+      revisionPackExport,
+      revisionPackImport,
+      revisionPackDiff,
+      ...candidateConflictCommands,
+      inspectCommittedChanges,
+      inspectRevisionSelections,
+      remoteApply,
       ...buildDriftCommandHandlers(
         snapshots: snapshots,
         materializations: materializations,
