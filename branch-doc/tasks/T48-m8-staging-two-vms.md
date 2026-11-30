@@ -155,9 +155,9 @@ network, and App install. This closes M8.
 
 ### Outcome
 
-Seventeen of nineteen scenarios passed (1–13 and 16–19). A repeat of
-scenario 1 on Device B with fresh App state captured the new-device chooser
-with all three Skills and all three Claude Code selections. Scenarios 14 and
-15 await a usable native sign-in form on B. The English form was observed
-with a system alert overlapping it. The [staging report](../validation/m8-staging-2026-11-29.md)
-records the individual results and the reviewed native screenshots.
+All 19 staging scenarios passed. On 2026-11-30, Device B used a fresh
+Workspace to receive three Skills and activate all three through the native
+new-device chooser. B then signed out, switched from the three-Skill account
+to the eight-Skill account, and returned to its starting account. Both native
+sign-in languages have reviewed screenshots. The [staging report](../validation/m8-staging-2026-11-29.md)
+records the results. M8 remains failed under T47’s isolation criterion.
