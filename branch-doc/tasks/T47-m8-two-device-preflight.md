@@ -153,7 +153,7 @@ The isolated entrypoint and its regression checks are in `f5faad7`.
 
 ### Follow-ups
 
-Account switching and returning to the first account require further acceptance.
+The isolated VM rerun passed S1–13. After both Apps exited, all four protected roots matched baseline. S14 verified that signing out preserved all eleven Skills. The guest input automation could not complete a fresh login after expiry. Resume with a working input path for the active native form, verify the second account, then return to the first account in S15.
 
 ### Outcome
 
