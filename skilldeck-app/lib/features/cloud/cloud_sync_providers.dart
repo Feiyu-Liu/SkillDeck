@@ -218,6 +218,7 @@ final class CloudSyncRuntimeController
       if (call.method == 'wake') _trigger((sync) => sync.onWake());
     });
 
+    final signIn = ref.read(cloudSignInViewModelProvider.notifier);
     Future<void>? closeFuture;
     Future<void> drain() async {
       _closing = true;
@@ -232,9 +233,16 @@ final class CloudSyncRuntimeController
 
     Future<void> close() => closeFuture ??= drain();
 
-    local.addBeforeClose(close);
+    Future<void> beforeClose() {
+      signIn.stopSessionChecks();
+      return close();
+    }
+
+    local.addBeforeClose(beforeClose);
     ref.onDispose(() {
-      unawaited(close().whenComplete(() => local.removeBeforeClose(close)));
+      unawaited(
+        close().whenComplete(() => local.removeBeforeClose(beforeClose)),
+      );
     });
     return _idle;
   }
@@ -258,7 +266,9 @@ final class CloudSyncRuntimeController
 
   Future<void> _refreshSession() {
     if (!ref.mounted || _closing) return Future.value();
-    return ref.read(cloudSignInViewModelProvider.notifier).refreshSession();
+    return ref
+        .read(cloudSignInViewModelProvider.notifier)
+        .refreshSession(automatic: true);
   }
 }
 

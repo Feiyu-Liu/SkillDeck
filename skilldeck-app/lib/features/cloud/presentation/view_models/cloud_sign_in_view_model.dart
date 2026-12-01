@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
@@ -38,22 +41,75 @@ final cloudSignInViewModelProvider =
     );
 
 final class CloudSignInViewModel extends AsyncNotifier<CloudSignInState> {
+  static const _retrySeconds = [15, 30, 60, 120, 300];
+
+  final _random = Random();
+  Timer? _retryTimer;
+  int _retryIndex = 0;
+  Future<CloudSignInState>? _sessionCheck;
+  bool _closing = false;
+
   @override
-  Future<CloudSignInState> build() async {
-    return _readSession(ref.watch(cloudSignInProvider));
+  Future<CloudSignInState> build() {
+    final signIn = ref.watch(cloudSignInProvider);
+    _closing = false;
+    listenSelf((_, next) {
+      if (next.isLoading || next.value?.phase != CloudSignInPhase.offline) {
+        _resetRetry();
+      } else if (_retryTimer == null) {
+        _scheduleRetry();
+      }
+    });
+    ref.onDispose(stopSessionChecks);
+    return _readSession(signIn);
   }
 
-  Future<void> refreshSession() async {
+  Future<void> refreshSession({bool automatic = false}) async {
     final status = state.value?.phase;
-    if (state.isLoading ||
+    if (_closing ||
+        state.isLoading ||
         status == CloudSignInPhase.signingIn ||
-        status == CloudSignInPhase.signingOut) {
+        status == CloudSignInPhase.signingOut ||
+        (automatic && status != CloudSignInPhase.offline)) {
       return;
     }
-    final signIn = ref.read(cloudSignInProvider);
-    state = const AsyncLoading();
-    final next = await _readSession(signIn);
-    if (ref.mounted) state = AsyncData(next);
+    final pending = _sessionCheck;
+    if (automatic && pending != null) return;
+    final check = pending ?? _readSession(ref.read(cloudSignInProvider));
+    _sessionCheck = check;
+    if (!automatic) state = const AsyncLoading();
+    final next = await check;
+    if (_sessionCheck != check ||
+        _closing ||
+        state.value?.phase == CloudSignInPhase.signingOut ||
+        (automatic && state.isLoading)) {
+      return;
+    }
+    _sessionCheck = null;
+    state = AsyncData(next);
+  }
+
+  void stopSessionChecks() {
+    _closing = true;
+    _sessionCheck = null;
+    _resetRetry();
+  }
+
+  void _resetRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retryIndex = 0;
+  }
+
+  void _scheduleRetry() {
+    if (_closing) return;
+    final milliseconds = _retrySeconds[_retryIndex] * 1000;
+    final jitter = _random.nextInt(milliseconds ~/ 10 + 1);
+    _retryIndex = min(_retryIndex + 1, _retrySeconds.length - 1);
+    _retryTimer = Timer(Duration(milliseconds: milliseconds + jitter), () {
+      _scheduleRetry();
+      unawaited(refreshSession(automatic: true));
+    });
   }
 
   Future<CloudSignInState> _readSession(CloudSignIn? signIn) async {
@@ -134,8 +190,12 @@ final class CloudSignInViewModel extends AsyncNotifier<CloudSignInState> {
     }
     final signIn = ref.read(cloudSignInProvider);
     if (signIn == null) return;
+    final pending = _sessionCheck;
+    _sessionCheck = null;
     _set(CloudSignInPhase.signingOut, account: previous.account);
     try {
+      // A session check can update the cached session in secure storage.
+      await pending;
       await signIn.signOut();
       _set(CloudSignInPhase.signedOut);
     } on Object {
