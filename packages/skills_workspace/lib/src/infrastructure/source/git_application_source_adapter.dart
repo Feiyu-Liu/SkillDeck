@@ -839,7 +839,12 @@ app.SourceAcquisitionFailure<app.AcquiredSource> _mapGitFailure(
           GitTransportFailureCode.invalidOutput =>
             app.SourceAcquisitionFailureCode.gitFailed,
         },
-  context: failure.context,
+  context: {
+    ...failure.context,
+    if (failure.code == GitTransportFailureCode.timedOut) 'timedOut': true,
+    if (failure.code == GitTransportFailureCode.invalidOutput)
+      'gitFailureKind': 'invalidOutput',
+  },
 );
 
 app.SourceAcquisitionFailure<app.AcquiredSource> _mapSourceFailure(

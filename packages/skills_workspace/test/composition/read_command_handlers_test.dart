@@ -183,7 +183,10 @@ void main() {
       fixture = await _Fixture.create(RepositorySnapshot.empty());
       fixture.sources.result = SourceAcquisitionFailure<AcquiredSource>(
         code: entry.key,
-        context: const <String, Object?>{'bounded': 'context'},
+        context: const <String, Object?>{
+          'bounded': 'context',
+          'timedOut': true,
+        },
         warnings: <SourceAcquisitionWarning>[
           SourceAcquisitionWarning(
             code: SourceAcquisitionWarningCode.sourceEntrySkipped,
@@ -197,7 +200,10 @@ void main() {
       );
 
       expect(result.failureOrNull?.code, entry.value);
-      expect(result.failureOrNull?.context, const {'bounded': 'context'});
+      expect(result.failureOrNull?.context, const {
+        'bounded': 'context',
+        'timedOut': true,
+      });
       expect(result.warnings.single.code, SkillsWarningCode.sourceEntrySkipped);
     });
   }
@@ -799,6 +805,7 @@ const _sourceFailureCodes = <SourceAcquisitionFailureCode, SkillsErrorCode>{
       SkillsErrorCode.sourceAuthenticationRequired,
   SourceAcquisitionFailureCode.gitUnavailable: SkillsErrorCode.gitUnavailable,
   SourceAcquisitionFailureCode.gitFailed: SkillsErrorCode.gitFailed,
+  SourceAcquisitionFailureCode.gitTimedOut: SkillsErrorCode.gitFailed,
   SourceAcquisitionFailureCode.developerToolsRequired:
       SkillsErrorCode.developerToolsRequired,
   SourceAcquisitionFailureCode.transportRejected:

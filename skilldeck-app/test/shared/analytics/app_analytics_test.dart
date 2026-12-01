@@ -7,6 +7,128 @@ void main() {
     expect(appAnalyticsErrorCode(null), isNull);
   });
 
+  test('source and startup diagnostics use a closed vocabulary', () {
+    final cases = [
+      (WorkspaceErrorCode.gitFailed, {'timedOut': true}, 'timeout'),
+      (WorkspaceErrorCode.gitFailed, {'reason': 'network'}, 'network'),
+      (WorkspaceErrorCode.gitFailed, {'reason': 'certificate'}, 'certificate'),
+      (WorkspaceErrorCode.gitFailed, {'reason': 'tls'}, 'tls'),
+      (WorkspaceErrorCode.gitFailed, {'reason': 'proxy'}, 'proxy'),
+      (WorkspaceErrorCode.gitFailed, {'reason': 'refNotFound'}, 'refNotFound'),
+      (
+        WorkspaceErrorCode.gitFailed,
+        {'gitFailureKind': 'invalidOutput'},
+        'invalidOutput',
+      ),
+      (
+        WorkspaceErrorCode.invalidSkill,
+        {'reason': 'missingName'},
+        'frontmatter',
+      ),
+      (
+        WorkspaceErrorCode.invalidSkill,
+        {'reason': 'symbolicLinkEscapesSkillRoot'},
+        'externalLink',
+      ),
+      (
+        WorkspaceErrorCode.invalidSkill,
+        {'reason': 'brokenOrCyclicSymbolicLink'},
+        'brokenOrCyclicLink',
+      ),
+      (
+        WorkspaceErrorCode.invalidSkill,
+        {'reason': 'filesystemReadFailed'},
+        'filesystem',
+      ),
+      (
+        WorkspaceErrorCode.invalidSkill,
+        {'reason': 'noRootSkill'},
+        'noRootSkill',
+      ),
+      (
+        WorkspaceErrorCode.migrationFailed,
+        {'reason': 'controlPlaneOpenFailed'},
+        'controlPlaneOpenFailed',
+      ),
+      (
+        WorkspaceErrorCode.recoveryFailed,
+        {'reason': 'journalRecoveryFailed'},
+        'journalRecoveryFailed',
+      ),
+      (
+        WorkspaceErrorCode.recoveryFailed,
+        {'reason': 'revisionReferenceReconciliationFailed'},
+        'revisionReferenceReconciliationFailed',
+      ),
+      (
+        WorkspaceErrorCode.recoveryFailed,
+        {'reason': 'materializationReconciliationFailed'},
+        'materializationReconciliationFailed',
+      ),
+    ];
+    for (final (code, context, detail) in cases) {
+      final failure = WorkspaceException(
+        code: code,
+        operation: WorkspaceOperationKind.adopt,
+        context: {...context, 'path': '/private/secret', 'stderr': 'secret'},
+      );
+      final value = appAnalyticsErrorCode(failure);
+      expect(value, '${code.name}:$detail');
+      final events = [
+        AppAnalyticsEvent.sourceInspection(
+          sourceKind: AppAnalyticsSourceKind.git,
+          outcome: SourceInspectionAnalyticsOutcome.failed,
+          duration: Duration.zero,
+          errorCode: value,
+        ),
+        AppAnalyticsEvent.externalAdoption(
+          outcome: ExternalAdoptionAnalyticsOutcome.partial,
+          duration: Duration.zero,
+          itemCount: 2,
+          adoptedCount: 1,
+          errorCode: value,
+        ),
+        AppAnalyticsEvent.workspaceBootstrap(
+          outcome: WorkspaceBootstrapAnalyticsOutcome.failed,
+          duration: Duration.zero,
+          errorCode: value,
+        ),
+      ];
+      for (final event in events) {
+        final dimensions = event.dimensions(
+          platform: 'windows',
+          appVersion: 'test',
+        );
+        expect(dimensions['dimension7'], value);
+        expect(dimensions.toString(), isNot(contains('secret')));
+      }
+    }
+    for (final code in [
+      WorkspaceErrorCode.gitFailed,
+      WorkspaceErrorCode.invalidSkill,
+      WorkspaceErrorCode.migrationFailed,
+      WorkspaceErrorCode.recoveryFailed,
+    ]) {
+      for (final reason in [
+        null,
+        42,
+        '/private/secret',
+        'https://user:password@host',
+      ]) {
+        expect(
+          appAnalyticsErrorCode(
+            WorkspaceException(
+              code: code,
+              operation: WorkspaceOperationKind.adopt,
+              context: {'reason': reason},
+            ),
+          ),
+          '${code.name}:other',
+        );
+      }
+    }
+  });
+
   group('operationFailed reason dimensions', () {
     final cases = <({String name, Map<String, Object?> context, String code})>[
       (

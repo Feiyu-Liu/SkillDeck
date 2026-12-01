@@ -171,6 +171,11 @@ String appAnalyticsCountBucket(int count) => switch (count) {
   _ => '11_plus',
 };
 
+/// Git failures retain only timeout, network, certificate, TLS, missing-ref,
+/// proxy and invalid-output categories. Direct invalid Skills use the same
+/// closed content categories as adoption occupants. Startup failures retain
+/// only the known control-plane/recovery stage. Unknown values become other.
+///
 /// Dimension 7 value: a stable code with one allowlisted reason sub-code for
 /// `operationFailed` and `activationUnavailable`.
 ///
@@ -189,6 +194,37 @@ String? appAnalyticsErrorCode(AppFailure? failure) {
   if (failure == null) return null;
   final code = failure.codeKey;
   final context = failure.context;
+  if (code == 'gitFailed') {
+    final reason = context['reason'];
+    final detail = context['timedOut'] == true
+        ? 'timeout'
+        : context['gitFailureKind'] == 'invalidOutput'
+        ? 'invalidOutput'
+        : const {
+            'network',
+            'certificate',
+            'tls',
+            'refNotFound',
+            'proxy',
+          }.contains(reason)
+        ? reason
+        : 'other';
+    return '$code:$detail';
+  }
+  if (code == 'invalidSkill') {
+    return '$code:${_adoptionFailureDetail({'occupantFailureReason': context['reason']})}';
+  }
+  if (code == 'migrationFailed' || code == 'recoveryFailed') {
+    final reason = context['reason'];
+    final allowed = code == 'migrationFailed'
+        ? const {'controlPlaneOpenFailed'}
+        : const {
+            'journalRecoveryFailed',
+            'revisionReferenceReconciliationFailed',
+            'materializationReconciliationFailed',
+          };
+    return '$code:${allowed.contains(reason) ? reason : 'other'}';
+  }
   if (code == 'activationUnavailable') {
     final reason = context['reason'];
     if (reason is! String || !_activationUnavailableReasons.contains(reason)) {
