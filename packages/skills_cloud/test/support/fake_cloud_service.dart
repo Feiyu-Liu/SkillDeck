@@ -78,6 +78,11 @@ final class FakeCloudService {
   Reply appToken = (_) => jsonResponse(tokenBody);
 
   Reply session = (_) => jsonResponse(sessionBody);
+  Reply billing = (_) => jsonResponse({
+    'plan': 'monthly',
+    'status': 'pastDue',
+    'entitlements': ['pro'],
+  });
   Reply signOut = (_) => jsonResponse({'success': true});
 
   late final http.Client client = MockClient((request) async {
@@ -96,6 +101,8 @@ final class FakeCloudService {
         return tokenReplies[index](request);
       case ('GET', '/api/auth/get-session'):
         return session(request);
+      case ('GET', '/v0/billing/account'):
+        return billing(request);
       case ('POST', '/api/auth/sign-out'):
         return signOut(request);
     }

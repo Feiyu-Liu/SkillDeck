@@ -34,6 +34,7 @@ final class FeedCheckResult {
 final class FeedCheckScheduler {
   FeedCheckScheduler({
     required this._check,
+    this.interval = const Duration(minutes: 2),
     Duration Function()? elapsed,
     Timer Function(Duration, void Function())? createTimer,
     double Function()? random,
@@ -41,7 +42,7 @@ final class FeedCheckScheduler {
        _createTimer = createTimer ?? Timer.new,
        _random = random ?? Random().nextDouble;
 
-  static const _interval = Duration(minutes: 2);
+  final Duration interval;
   static const _backoffBase = Duration(minutes: 4);
   static const _backoffCap = Duration(minutes: 30);
 
@@ -117,7 +118,7 @@ final class FeedCheckScheduler {
       _periodicNotBefore = now + retryAfter;
     }
 
-    var delay = _interval;
+    var delay = interval;
     if (result._succeeded) {
       _backoff = _backoffBase;
     } else {

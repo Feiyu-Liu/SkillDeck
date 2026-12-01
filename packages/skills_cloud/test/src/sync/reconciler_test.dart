@@ -51,6 +51,99 @@ device(
 }
 
 void main() {
+  test('an unreadable source leaves other Lineages reconciling', () async {
+    final service = FakeCloudService();
+    addTearDown(service.client.close);
+    final a = await device(service, 'A');
+    String? unreadable;
+    final client = MockClient((request) async {
+      final response = await http.Response.fromStream(
+        await service.client.send(
+          http.Request(request.method, request.url)
+            ..headers.addAll(request.headers)
+            ..bodyBytes = request.bodyBytes,
+        ),
+      );
+      if (request.url.path != '/v0/lineages/$unreadable') return response;
+      final lineage = jsonDecode(response.body) as Map<String, Object?>;
+      lineage['source'] = {'version': 1, 'type': 'future'};
+      return http.Response(jsonEncode(lineage), response.statusCode);
+    });
+    addTearDown(client.close);
+    final b = await device(service, 'B', client: client);
+    await b.sync.bootstrap();
+    final first = a.workspace.seed(source: git('future'), name: 'future');
+    final second = a.workspace.seed(
+      source: git('supported'),
+      name: 'supported',
+    );
+    expect(await a.sync.startSyncing(first.id), isA<SkillSynced>());
+    unreadable = (await a.state.links()).single.lineageId!;
+    expect(await a.sync.startSyncing(second.id), isA<SkillSynced>());
+
+    expect((await b.sync.feedCheck()).succeeded, isTrue);
+    expect(b.sync.outcomes[unreadable], isA<UnreadableLineage>());
+    expect((await b.workspace.listSkills()).single.source, git('supported'));
+    expect((await b.state.links()).single.lineageId, isNot(unreadable));
+    final cursor = await b.state.feedCursor();
+    expect(cursor, isNotNull);
+    service.requests.clear();
+    expect((await b.sync.feedCheck()).succeeded, isTrue);
+    expect(await b.state.feedCursor(), cursor);
+    expect(
+      service.requests.any((r) => r.path == '/v0/lineages/$unreadable'),
+      isFalse,
+    );
+  });
+
+  test(
+    'entitlements feed entries refresh billing and retry a failed read',
+    () async {
+      final service = FakeCloudService();
+      addTearDown(service.client.close);
+      final a = await device(service, 'A');
+      final read = <(FeedEntry, BillingAccount)>[];
+      final sync = Reconciler(
+        api: a.sync.api,
+        workspace: a.workspace,
+        state: a.state,
+        scratchDirectory: a.sync.scratchDirectory,
+        onEntitlementsChanged: (entry, account) => read.add((entry, account)),
+      );
+      await sync.bootstrap();
+      final cursor = await a.state.feedCursor();
+      final initial =
+          await sync.api.readEntitlements() as CloudApiSuccess<BillingAccount>;
+      expect(initial.value.status, BillingPlanStatus.none);
+      expect(initial.value.entitlements, isEmpty);
+      service.setBilling(
+        'owner',
+        status: 'active',
+        plan: 'monthly',
+        entitlements: ['pro'],
+      );
+      const retry = Duration(minutes: 10);
+      service.failNext(path: '/v0/billing/account', retryAfter: retry);
+      final failed = await sync.feedCheck();
+      expect(failed.succeeded, isFalse);
+      expect(failed.retryAfter, retry);
+      expect(await a.state.feedCursor(), cursor);
+      expect(read, isEmpty);
+      expect((await sync.feedCheck()).succeeded, isTrue);
+      expect(read.single.$1.isEntitlements, isTrue);
+      expect(read.single.$2.entitlements, ['pro']);
+      expect(read.single.$2.status, BillingPlanStatus.active);
+      expect(read.single.$2.plan, 'monthly');
+      expect(await a.state.feedCursor(), isNot(cursor));
+      expect((await sync.feedCheck()).succeeded, isTrue);
+      expect(read, hasLength(1));
+      service.setBilling('owner', status: 'canceled', entitlements: []);
+      expect((await sync.feedCheck()).succeeded, isTrue);
+      expect(read.last.$2.entitlements, isEmpty);
+      expect(read.last.$2.status, BillingPlanStatus.canceled);
+    },
+  );
+
   for (final label in ['originDeviceLabel', 'displayLabel']) {
     test(
       '$label changes neither upload nor replace a stable Device-Bound source',

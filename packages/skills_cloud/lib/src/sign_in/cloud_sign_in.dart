@@ -6,6 +6,9 @@ import 'package:crypto/crypto.dart';
 
 import 'package:http/http.dart' as http;
 
+import '../api/cloud_api.dart';
+import '../api/cloud_result.dart';
+import '../api/store_values.dart';
 import 'cloud_device.dart';
 import 'cloud_service_origin.dart';
 import 'cloud_session_store.dart';
@@ -79,9 +82,12 @@ sealed class CloudSignInResult {
 
 /// The Device is signed in, and its Cloud Session is stored.
 final class CloudSignInSucceeded extends CloudSignInResult {
-  const CloudSignInSucceeded(this.account);
+  const CloudSignInSucceeded(this.account, {this.entitlements});
 
   final CloudAccount account;
+
+  /// Billing read made immediately after storing the new session.
+  final CloudApiResult<BillingAccount>? entitlements;
 }
 
 /// The person denied this Device on the approval page.
@@ -494,7 +500,15 @@ final class CloudSignIn {
         await _store.write(
           StoredCloudSession(origin: origin, token: token, account: account),
         );
-        return CloudSignInSucceeded(account);
+        final entitlements = await CloudApi(
+          client: _client,
+          origin: origin,
+          sessions: _store,
+        ).readEntitlements();
+        if (entitlements is ApiSignInRequired) {
+          return const CloudSignInFailed(CloudFailureCode.protocol);
+        }
+        return CloudSignInSucceeded(account, entitlements: entitlements);
       case _SessionEnded():
         return const CloudSignInFailed(CloudFailureCode.protocol);
       case _AccountUnreadable(:final code):

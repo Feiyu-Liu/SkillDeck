@@ -2,6 +2,62 @@ import 'package:skills_cloud/skills_cloud.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('Cloud Release values round-trip and identify their Channel', () {
+    final source = PortableSource.cloudRelease(
+      origin: 'https://store.example.invalid:8443',
+      channelId: 'ch_A1',
+      releaseId: 'rel-1',
+      slug: 'launch-video',
+      displayLabel: 'Video: Launch / 发布',
+    );
+    final encoded = source.toJson();
+    expect(encoded, {
+      'version': 1,
+      'type': 'cloudRelease',
+      'origin': 'https://store.example.invalid:8443',
+      'channelId': 'ch_A1',
+      'releaseId': 'rel-1',
+      'slug': 'launch-video',
+      'displayLabel': 'Video: Launch / 发布',
+    });
+    expect(source.isDeviceBound, isFalse);
+    expect(PortableSource.fromJson(encoded), source);
+    final next = PortableSource.fromJson({...encoded, 'releaseId': 'rel-2'});
+    expect(source.sameSourceAs(next), isTrue);
+    expect(next, isNot(source));
+    expect(
+      source.sameSourceAs(
+        PortableSource.fromJson({...encoded, 'channelId': 'ch_A2'}),
+      ),
+      isFalse,
+    );
+
+    final invalid = {
+      'origin': [
+        'http://127.0.0.1',
+        'https://host/',
+        'https://host/path',
+        'https://host?',
+        'https://host#',
+        'https://person@host',
+        'https://:password@host',
+      ],
+      'channelId': ['', '../ch', 'a' * 65, 'a\n'],
+      'releaseId': ['', 'a' * 65, 'rel space'],
+      'slug': ['ab', 'ABC', '3abcd', 'a.b', 'a' * 65],
+      'displayLabel': [' ', 'a' * 257, 'skill\u009f'],
+    };
+    for (final field in invalid.entries) {
+      for (final value in field.value) {
+        expect(
+          () => PortableSource.fromJson({...encoded, field.key: value}),
+          throwsArgumentError,
+          reason: field.key,
+        );
+      }
+    }
+  });
+
   test(
     'source identity ignores only labelled device-bound values with IDs',
     () {

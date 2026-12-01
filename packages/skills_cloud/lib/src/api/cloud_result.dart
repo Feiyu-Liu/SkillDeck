@@ -30,6 +30,18 @@ final class ApiUnavailable extends CloudApiError {
   final Duration? retryAfter;
 }
 
+final class ApiEntitlementRequired extends CloudApiError {
+  const ApiEntitlementRequired();
+}
+
+final class ApiReleaseWithdrawn extends CloudApiError {
+  const ApiReleaseWithdrawn();
+}
+
+final class ApiDigestMismatch extends CloudApiError {
+  const ApiDigestMismatch();
+}
+
 final class ApiInvalidRequest extends CloudApiError {
   const ApiInvalidRequest();
 }
