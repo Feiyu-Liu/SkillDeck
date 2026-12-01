@@ -103,6 +103,14 @@ class SkillBrowserScreen extends ConsumerWidget {
           (left, right) => compareInstalledSkills(left, right, sortMode),
         );
 
+    final inactiveCount =
+        !favoritesOnly &&
+            scopeFilter == InstalledScopeFilter.global &&
+            locationFilter.kind == InstalledLocationFilterKind.all
+        ? catalog.skills
+              .where((skill) => skillScopeState(skill).isInactive)
+              .length
+        : 0;
     return switch (catalog.status) {
       CatalogStatus.loading => _LoadingBody(
         layout: layout,
@@ -142,6 +150,7 @@ class SkillBrowserScreen extends ConsumerWidget {
         ),
       _ => _ReadyBody(
         viewModel: viewModel,
+        inactiveCount: inactiveCount,
         filteredSkills: filteredSkills,
         searchQuery: searchQuery,
         sortMode: sortMode,
@@ -210,6 +219,7 @@ class SkillBrowserScreen extends ConsumerWidget {
 class _ReadyBody extends StatefulWidget {
   const _ReadyBody({
     required this.viewModel,
+    required this.inactiveCount,
     required this.filteredSkills,
     required this.searchQuery,
     required this.sortMode,
@@ -230,6 +240,7 @@ class _ReadyBody extends StatefulWidget {
   });
 
   final SkillBrowserViewModel viewModel;
+  final int inactiveCount;
   final List<InstalledSkill> filteredSkills;
   final String searchQuery;
   final SkillListSortMode sortMode;
@@ -338,6 +349,36 @@ class _ReadyBodyState extends State<_ReadyBody> {
             ),
           ),
         ),
+        if (widget.inactiveCount > 0)
+          AppPageSliverContent(
+            sliver: SliverToBoxAdapter(
+              child: Consumer(
+                builder: (context, ref, _) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          l10n.installedInactiveHint(widget.inactiveCount),
+                          style: AppTypography.of(context).bodyMuted,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      AppButton(
+                        key: const Key('installed-inactive-show'),
+                        label: l10n.installedInactiveShow,
+                        style: NeoButtonVariant.ghost,
+                        size: NeoButtonSize.small,
+                        onPressed: () => ref
+                            .read(installedScopeFilterProvider.notifier)
+                            .select(InstalledScopeFilter.inactive),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (filteredSkills.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,

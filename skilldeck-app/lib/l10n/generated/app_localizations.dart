@@ -5486,6 +5486,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resolve conflict'**
   String get cloudConflictTitle;
+
+  /// No description provided for @cloudSyncAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync all Skills'**
+  String get cloudSyncAllTitle;
+
+  /// No description provided for @cloudSyncAllOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Every Skill on this Mac syncs, including ones you add later. You can still turn off sync for a single Skill.'**
+  String get cloudSyncAllOn;
+
+  /// No description provided for @cloudSyncAllOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the Skills you turn on sync.'**
+  String get cloudSyncAllOff;
+
+  /// No description provided for @cloudSyncAllConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Sync 1 Skill?} other{Sync {count} Skills?}}'**
+  String cloudSyncAllConfirmTitle(int count);
+
+  /// No description provided for @cloudSyncAllConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'They upload to SkillDeck Cloud and appear on your other Macs.'**
+  String get cloudSyncAllConfirm;
+
+  /// No description provided for @cloudSyncAllConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get cloudSyncAllConfirmAction;
+
+  /// No description provided for @installedInactiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more Skill isn\'t active for any Agent.} other{{count} more Skills aren\'t active for any Agent.}}'**
+  String installedInactiveHint(int count);
+
+  /// No description provided for @installedInactiveShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get installedInactiveShow;
 }
 
 class _AppLocalizationsDelegate

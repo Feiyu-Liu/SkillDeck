@@ -2984,4 +2984,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudConflictTitle => '解决冲突';
+
+  @override
+  String get cloudSyncAllTitle => '同步所有 Skill';
+
+  @override
+  String get cloudSyncAllOn =>
+      '这台 Mac 上的所有 Skill 都会同步，包括之后添加的。你仍可以单独关闭某个 Skill 的同步。';
+
+  @override
+  String get cloudSyncAllOff => '只同步你单独打开的 Skill。';
+
+  @override
+  String cloudSyncAllConfirmTitle(int count) {
+    return '要同步 $count 个 Skill 吗？';
+  }
+
+  @override
+  String get cloudSyncAllConfirm => '它们会上传到 SkillDeck Cloud，并出现在你的其他 Mac 上。';
+
+  @override
+  String get cloudSyncAllConfirmAction => '同步';
+
+  @override
+  String installedInactiveHint(int count) {
+    return '另有 $count 个 Skill 未在任何 Agent 中启用。';
+  }
+
+  @override
+  String get installedInactiveShow => '查看';
 }

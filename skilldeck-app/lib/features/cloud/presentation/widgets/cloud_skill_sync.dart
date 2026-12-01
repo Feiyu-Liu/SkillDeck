@@ -154,6 +154,7 @@ final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
                   widget.enabled &&
                       state.bootstrapCompleted &&
                       !_changing &&
+                      !state.starting.contains(id) &&
                       status.status != CloudSkillSyncStatus.applying &&
                       state.notice != CloudSyncNotice.stopped
                   ? (enabled) => unawaited(_toggle(runtime, id, enabled))
