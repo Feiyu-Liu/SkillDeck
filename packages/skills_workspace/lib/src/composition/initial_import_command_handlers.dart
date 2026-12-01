@@ -15,6 +15,7 @@ import '../application/source/source_acquisition_coordinator.dart';
 import '../application/source/source_acquisition_models.dart';
 import '../domain/identifiers.dart';
 import '../domain/public_models.dart';
+import '../domain/source_descriptor.dart';
 
 /// Builds initial Install and Adoption commands around the two-stage Journal.
 ///
@@ -36,7 +37,14 @@ List<SkillsCommandHandler> buildInitialImportCommandHandlers({
     handle: (request, context) async {
       context.reportProgress(OperationProgressPhase.inspecting);
       final snapshot = snapshots.current;
+      final releasePack = request.releasePack;
+      final fromRelease = request.source is CloudReleaseSourceDescriptor;
+      if ((releasePack != null && !fromRelease) ||
+          (fromRelease && hasReleaseSelectionOptions(request))) {
+        return SkillsFailure(code: SkillsErrorCode.updateUnsupported);
+      }
       final acquiredResult = await sources.acquire(
+        releasePack: releasePack,
         source: request.source,
         selectedSkillNames: request.selectedSkillNames ?? const <String>{},
         options: SourceAcquisitionOptions(
@@ -572,6 +580,9 @@ SkillsFailure<T> _sourceFailure<T>(
   SourceAcquisitionFailure<Object?> failure,
 ) => SkillsFailure<T>(
   code: switch (failure.code) {
+    SourceAcquisitionFailureCode.sourceUnavailable
+        when failure.context['reason'] == 'packIncomplete' =>
+      SkillsErrorCode.revisionStoreCorrupt,
     SourceAcquisitionFailureCode.sourceUnavailable =>
       SkillsErrorCode.sourceUnavailable,
     SourceAcquisitionFailureCode.sourceAuthenticationRequired =>

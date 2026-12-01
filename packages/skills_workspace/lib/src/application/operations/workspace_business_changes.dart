@@ -8,6 +8,7 @@ enum WorkspaceSourceKind {
   wellKnown,
   adoptedSnapshot,
   syncedOrigin,
+  cloudRelease,
 }
 
 enum WorkspaceRevisionValidationState { valid, invalid }
@@ -429,6 +430,7 @@ final class PutUpdateCandidateSession extends WorkspaceBusinessMutation {
     required this.previousEffectiveObjectId,
     required this.incomingUpstreamObjectId,
     required this.candidateObjectId,
+    this.incomingReleaseSourceJson,
     required this.status,
     required this.validationCode,
     required List<WorkspaceUpdateCandidateItem> items,
@@ -459,6 +461,7 @@ final class PutUpdateCandidateSession extends WorkspaceBusinessMutation {
   final String previousEffectiveObjectId;
   final String incomingUpstreamObjectId;
   final String candidateObjectId;
+  final String? incomingReleaseSourceJson;
   final WorkspaceUpdateCandidateStatus status;
   final String? validationCode;
   final List<WorkspaceUpdateCandidateItem> items;

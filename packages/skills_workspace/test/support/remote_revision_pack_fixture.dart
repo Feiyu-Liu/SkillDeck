@@ -42,6 +42,7 @@ final class RemoteRevisionPackFixture {
     required Map<String, String> files,
     Set<String> deletedFiles = const {},
     Set<String> executableFiles = const {},
+    bool omitParentClosure = false,
   }) async {
     final anchor = parent ?? base.effective;
     await _gitText(_donorStore, ['read-tree', anchor.value]);
@@ -82,7 +83,7 @@ final class RemoteRevisionPackFixture {
         'pack-objects',
         '--revs',
         '--stdout',
-      ], '${revision.value}\n'),
+      ], '${revision.value}\n${omitParentClosure ? '^${anchor.value}\n' : ''}'),
     );
     return (revision: revision, packPath: pack.path);
   }

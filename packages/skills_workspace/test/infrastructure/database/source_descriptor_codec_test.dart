@@ -102,6 +102,78 @@ void main() {
     },
   );
 
+  test('validates Cloud Release identity and the versioned payload', () {
+    const payload = <String, Object?>{
+      'encoding': 1,
+      'origin': 'https://example.invalid',
+      'channelId': 'ch_ABC-123',
+      'releaseId': 'rel_1',
+      'slug': 'example-skill',
+      'displayLabel': 'Example',
+    };
+    SourceDescriptor decode(Map<String, Object?> fields) => codec.decode(
+      kind: 'cloudRelease',
+      payloadSchemaVersion: 1,
+      payloadJson: jsonEncode(fields),
+    );
+    final first = decode(payload);
+    expect(first.canCheckForUpdates, isFalse);
+    expect(codec.encode(first).kind, 'cloudRelease');
+    expect(jsonDecode(codec.encode(first).payloadJson), payload);
+    expect(first, decode(payload));
+    for (final change in [
+      ('releaseId', 'rel_2'),
+      ('slug', 'new-name'),
+      ('displayLabel', 'New title'),
+    ]) {
+      final other = decode({...payload, change.$1: change.$2});
+      expect(first.hasSameIdentity(other), isTrue);
+      expect(first, isNot(other));
+    }
+    expect(
+      first.hasSameIdentity(decode({...payload, 'channelId': 'ch_2'})),
+      isFalse,
+    );
+    expect(
+      first.hasSameIdentity(
+        decode({...payload, 'origin': 'https://other.invalid'}),
+      ),
+      isFalse,
+    );
+    for (final value in [null, 0, 2, 1.0, '1']) {
+      expect(
+        () => decode({...payload, 'encoding': value}),
+        throwsA(_reason('unsupportedEncoding')),
+      );
+    }
+    for (final (field, value) in [
+      ('origin', 'http://example.invalid'),
+      ('origin', 'https://user@example.invalid'),
+      ('origin', 'https://@example.invalid'),
+      ('origin', 'https://example.invalid/'),
+      ('origin', 'https://example.invalid?q=1'),
+      ('origin', 'https://example.invalid#fragment'),
+      ('channelId', 'with space'),
+      ('channelId', 'a' * 65),
+      ('releaseId', 'r.1'),
+      ('releaseId', 'r\n1'),
+      ('slug', '2abc'),
+      ('slug', 'Abc'),
+      ('slug', 'ab'),
+      ('displayLabel', 'Line\nBreak'),
+    ]) {
+      expect(
+        () => decode({...payload, field: value}),
+        throwsA(_reason('invalidPayloadValue')),
+        reason: field,
+      );
+    }
+    expect(
+      () => decode({...payload, 'token': 'extra'}),
+      throwsA(_reason('unexpectedField')),
+    );
+  });
+
   test('normal reads reject unknown versions and kinds', () {
     expect(
       () =>

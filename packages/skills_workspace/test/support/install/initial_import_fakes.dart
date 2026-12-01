@@ -42,6 +42,7 @@ final class FakeSourcePayloadEncoding implements SourcePayloadEncodingPort {
           SourceType.wellKnown => WorkspaceSourceKind.wellKnown,
           SourceType.adoptedSnapshot => WorkspaceSourceKind.adoptedSnapshot,
           SourceType.syncedOrigin => WorkspaceSourceKind.syncedOrigin,
+          SourceType.cloudRelease => WorkspaceSourceKind.cloudRelease,
         },
         payloadSchemaVersion: 1,
         payloadJson: '{}',

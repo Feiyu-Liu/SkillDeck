@@ -1882,6 +1882,11 @@ SkillSourceProvenance _sourceProvenance(workspace.SourceDescriptor source) =>
         locator: source.authoritativeLocation,
         adoptedContentHash: source.contentHash,
       ),
+      // The Store adapter will provide portable Cloud Release provenance.
+      workspace.CloudReleaseSourceDescriptor() => const SkillSourceProvenance(
+        kind: WorkspaceSourceKind.syncedOrigin,
+        locator: '',
+      ),
       workspace.SyncedOriginSourceDescriptor() => SkillSourceProvenance(
         kind: WorkspaceSourceKind.syncedOrigin,
         locator: '',

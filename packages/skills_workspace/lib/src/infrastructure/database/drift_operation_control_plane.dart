@@ -869,6 +869,9 @@ final class DriftOperationControlPlane implements OperationControlPlanePort {
             previousEffectiveObjectId: mutation.previousEffectiveObjectId,
             incomingUpstreamObjectId: mutation.incomingUpstreamObjectId,
             candidateObjectId: mutation.candidateObjectId,
+            incomingReleaseSourceJson: Value(
+              mutation.incomingReleaseSourceJson,
+            ),
             status: mutation.status.name,
             validationCode: Value(mutation.validationCode),
             createdAtMicros: mutation.createdAtMicros,

@@ -9,7 +9,7 @@ import 'workspace_database_open_retry.dart';
 
 part 'workspace_database.g.dart';
 
-const int workspaceDatabaseSchemaVersion = 5;
+const int workspaceDatabaseSchemaVersion = 6;
 const int minimumSupportedWorkspaceDatabaseSchemaVersion = 2;
 const int currentSourcePayloadSchemaVersion = 1;
 
@@ -126,7 +126,7 @@ class SkillSources extends Table {
   @override
   List<String> get customConstraints => const [
     "CHECK (kind IN ('local', 'git', 'wellKnown', 'adoptedSnapshot', "
-        "'syncedOrigin'))",
+        "'syncedOrigin', 'cloudRelease'))",
     'CHECK (payload_schema_version = 1)',
     'CHECK (json_valid(payload_json))',
   ];
@@ -223,6 +223,7 @@ class UpdateCandidateSessions extends Table {
   TextColumn get previousEffectiveObjectId => text()();
   TextColumn get incomingUpstreamObjectId => text()();
   TextColumn get candidateObjectId => text()();
+  TextColumn get incomingReleaseSourceJson => text().nullable()();
   TextColumn get status => text()();
   TextColumn get validationCode => text().nullable()();
   IntColumn get createdAtMicros => integer()();
@@ -697,7 +698,7 @@ class WorkspaceDatabase extends _$WorkspaceDatabase
             );
           },
           onUpgrade: (migrator, from, to) async {
-            if (from == 2 && to >= 3 && to <= 5) {
+            if (from == 2 && to >= 3 && to <= 6) {
               await migrator.createTable(skillUpdateCheckRecords);
               await migrator.createTable(skillUpdateCheckMetadata);
               await into(skillUpdateCheckMetadata).insert(
@@ -707,12 +708,20 @@ class WorkspaceDatabase extends _$WorkspaceDatabase
               );
               if (to == 3) return;
             }
-            if ((from == 2 || from == 3) && (to == 4 || to == 5)) {
+            if ((from >= 2 && from <= 3 && to >= 4 && to <= 6) ||
+                (from >= 4 && from <= 5 && to == 6)) {
               await migrator.alterTable(TableMigration(skillSources));
               if (to == 4) return;
             }
-            if (from >= 2 && from <= 4 && to == 5) {
+            if (from >= 2 && from <= 4 && (to == 5 || to == 6)) {
               await migrator.createTable(committedChangeStamps);
+              if (to == 5) return;
+            }
+            if (from >= 2 && from <= 5 && to == 6) {
+              await migrator.addColumn(
+                updateCandidateSessions,
+                updateCandidateSessions.incomingReleaseSourceJson,
+              );
               return;
             }
             throw StateError(

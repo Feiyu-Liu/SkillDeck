@@ -1,9 +1,28 @@
 import '../domain/git_environment.dart';
 import '../domain/identifiers.dart';
+import '../domain/lock_wait_policy.dart';
+import '../domain/source_descriptor.dart';
 import '../domain/public_models.dart';
 import 'requests.dart';
 import 'result.dart';
 import 'update_check_store.dart';
+
+/// Release Pack updates use the same transaction and outcomes as Update.
+extension CloudReleaseUpdates on SkillsRepository {
+  SkillsOperation<MutationReport> updateFromRelease({
+    required ManagedSkillId managedSkillId,
+    required CloudReleaseSourceDescriptor source,
+    required ReleasePack releasePack,
+    LockWaitPolicy? lockWaitPolicy,
+  }) => update(
+    ReleaseUpdateRequest(
+      managedSkillId: managedSkillId,
+      source: source,
+      releasePack: releasePack,
+      lockWaitPolicy: lockWaitPolicy,
+    ),
+  );
+}
 
 abstract interface class SkillsOperation<T> {
   /// Stable identity shared by progress, Journal, and history projections.

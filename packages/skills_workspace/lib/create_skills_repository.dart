@@ -285,6 +285,13 @@ SkillsRepository createSkillsRepository(
     contentWorker: revisionRuntime,
   );
   final sources = SourceAcquisitionCoordinator(
+    cloudRelease: (source, pack, token) => acquireReleasePack(
+      source,
+      pack,
+      token,
+      layout: layout,
+      revisions: revisionRuntime,
+    ),
     local: LocalApplicationSourceAdapter(adapter: localSource),
     git: GitApplicationSourceAdapter(
       // Public HTTPS Sources use the embedded libgit2; system Git serves SSH

@@ -25,6 +25,7 @@ final class ApplicationSourcePayloadAdapter
             'wellKnown' => WorkspaceSourceKind.wellKnown,
             'adoptedSnapshot' => WorkspaceSourceKind.adoptedSnapshot,
             'syncedOrigin' => WorkspaceSourceKind.syncedOrigin,
+            'cloudRelease' => WorkspaceSourceKind.cloudRelease,
             _ => throw const SourceDescriptorCodecException('unsupportedKind'),
           },
           payloadSchemaVersion: encoded.payloadSchemaVersion,

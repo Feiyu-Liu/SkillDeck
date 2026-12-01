@@ -3482,6 +3482,17 @@ class $UpdateCandidateSessionsTable extends UpdateCandidateSessions
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       );
+  static const VerificationMeta _incomingReleaseSourceJsonMeta =
+      const VerificationMeta('incomingReleaseSourceJson');
+  @override
+  late final GeneratedColumn<String> incomingReleaseSourceJson =
+      GeneratedColumn<String>(
+        'incoming_release_source_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
@@ -3532,6 +3543,7 @@ class $UpdateCandidateSessionsTable extends UpdateCandidateSessions
     previousEffectiveObjectId,
     incomingUpstreamObjectId,
     candidateObjectId,
+    incomingReleaseSourceJson,
     status,
     validationCode,
     createdAtMicros,
@@ -3615,6 +3627,15 @@ class $UpdateCandidateSessionsTable extends UpdateCandidateSessions
     } else if (isInserting) {
       context.missing(_candidateObjectIdMeta);
     }
+    if (data.containsKey('incoming_release_source_json')) {
+      context.handle(
+        _incomingReleaseSourceJsonMeta,
+        incomingReleaseSourceJson.isAcceptableOrUnknown(
+          data['incoming_release_source_json']!,
+          _incomingReleaseSourceJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('status')) {
       context.handle(
         _statusMeta,
@@ -3687,6 +3708,10 @@ class $UpdateCandidateSessionsTable extends UpdateCandidateSessions
         DriftSqlType.string,
         data['${effectivePrefix}candidate_object_id'],
       )!,
+      incomingReleaseSourceJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}incoming_release_source_json'],
+      ),
       status: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}status'],
@@ -3720,6 +3745,7 @@ class UpdateCandidateSession extends DataClass
   final String previousEffectiveObjectId;
   final String incomingUpstreamObjectId;
   final String candidateObjectId;
+  final String? incomingReleaseSourceJson;
   final String status;
   final String? validationCode;
   final int createdAtMicros;
@@ -3731,6 +3757,7 @@ class UpdateCandidateSession extends DataClass
     required this.previousEffectiveObjectId,
     required this.incomingUpstreamObjectId,
     required this.candidateObjectId,
+    this.incomingReleaseSourceJson,
     required this.status,
     this.validationCode,
     required this.createdAtMicros,
@@ -3751,6 +3778,11 @@ class UpdateCandidateSession extends DataClass
       incomingUpstreamObjectId,
     );
     map['candidate_object_id'] = Variable<String>(candidateObjectId);
+    if (!nullToAbsent || incomingReleaseSourceJson != null) {
+      map['incoming_release_source_json'] = Variable<String>(
+        incomingReleaseSourceJson,
+      );
+    }
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || validationCode != null) {
       map['validation_code'] = Variable<String>(validationCode);
@@ -3768,6 +3800,10 @@ class UpdateCandidateSession extends DataClass
       previousEffectiveObjectId: Value(previousEffectiveObjectId),
       incomingUpstreamObjectId: Value(incomingUpstreamObjectId),
       candidateObjectId: Value(candidateObjectId),
+      incomingReleaseSourceJson:
+          incomingReleaseSourceJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(incomingReleaseSourceJson),
       status: Value(status),
       validationCode: validationCode == null && nullToAbsent
           ? const Value.absent()
@@ -3795,6 +3831,9 @@ class UpdateCandidateSession extends DataClass
         json['incomingUpstreamObjectId'],
       ),
       candidateObjectId: serializer.fromJson<String>(json['candidateObjectId']),
+      incomingReleaseSourceJson: serializer.fromJson<String?>(
+        json['incomingReleaseSourceJson'],
+      ),
       status: serializer.fromJson<String>(json['status']),
       validationCode: serializer.fromJson<String?>(json['validationCode']),
       createdAtMicros: serializer.fromJson<int>(json['createdAtMicros']),
@@ -3817,6 +3856,9 @@ class UpdateCandidateSession extends DataClass
         incomingUpstreamObjectId,
       ),
       'candidateObjectId': serializer.toJson<String>(candidateObjectId),
+      'incomingReleaseSourceJson': serializer.toJson<String?>(
+        incomingReleaseSourceJson,
+      ),
       'status': serializer.toJson<String>(status),
       'validationCode': serializer.toJson<String?>(validationCode),
       'createdAtMicros': serializer.toJson<int>(createdAtMicros),
@@ -3831,6 +3873,7 @@ class UpdateCandidateSession extends DataClass
     String? previousEffectiveObjectId,
     String? incomingUpstreamObjectId,
     String? candidateObjectId,
+    Value<String?> incomingReleaseSourceJson = const Value.absent(),
     String? status,
     Value<String?> validationCode = const Value.absent(),
     int? createdAtMicros,
@@ -3845,6 +3888,9 @@ class UpdateCandidateSession extends DataClass
     incomingUpstreamObjectId:
         incomingUpstreamObjectId ?? this.incomingUpstreamObjectId,
     candidateObjectId: candidateObjectId ?? this.candidateObjectId,
+    incomingReleaseSourceJson: incomingReleaseSourceJson.present
+        ? incomingReleaseSourceJson.value
+        : this.incomingReleaseSourceJson,
     status: status ?? this.status,
     validationCode: validationCode.present
         ? validationCode.value
@@ -3874,6 +3920,9 @@ class UpdateCandidateSession extends DataClass
       candidateObjectId: data.candidateObjectId.present
           ? data.candidateObjectId.value
           : this.candidateObjectId,
+      incomingReleaseSourceJson: data.incomingReleaseSourceJson.present
+          ? data.incomingReleaseSourceJson.value
+          : this.incomingReleaseSourceJson,
       status: data.status.present ? data.status.value : this.status,
       validationCode: data.validationCode.present
           ? data.validationCode.value
@@ -3896,6 +3945,7 @@ class UpdateCandidateSession extends DataClass
           ..write('previousEffectiveObjectId: $previousEffectiveObjectId, ')
           ..write('incomingUpstreamObjectId: $incomingUpstreamObjectId, ')
           ..write('candidateObjectId: $candidateObjectId, ')
+          ..write('incomingReleaseSourceJson: $incomingReleaseSourceJson, ')
           ..write('status: $status, ')
           ..write('validationCode: $validationCode, ')
           ..write('createdAtMicros: $createdAtMicros, ')
@@ -3912,6 +3962,7 @@ class UpdateCandidateSession extends DataClass
     previousEffectiveObjectId,
     incomingUpstreamObjectId,
     candidateObjectId,
+    incomingReleaseSourceJson,
     status,
     validationCode,
     createdAtMicros,
@@ -3927,6 +3978,7 @@ class UpdateCandidateSession extends DataClass
           other.previousEffectiveObjectId == this.previousEffectiveObjectId &&
           other.incomingUpstreamObjectId == this.incomingUpstreamObjectId &&
           other.candidateObjectId == this.candidateObjectId &&
+          other.incomingReleaseSourceJson == this.incomingReleaseSourceJson &&
           other.status == this.status &&
           other.validationCode == this.validationCode &&
           other.createdAtMicros == this.createdAtMicros &&
@@ -3941,6 +3993,7 @@ class UpdateCandidateSessionsCompanion
   final Value<String> previousEffectiveObjectId;
   final Value<String> incomingUpstreamObjectId;
   final Value<String> candidateObjectId;
+  final Value<String?> incomingReleaseSourceJson;
   final Value<String> status;
   final Value<String?> validationCode;
   final Value<int> createdAtMicros;
@@ -3953,6 +4006,7 @@ class UpdateCandidateSessionsCompanion
     this.previousEffectiveObjectId = const Value.absent(),
     this.incomingUpstreamObjectId = const Value.absent(),
     this.candidateObjectId = const Value.absent(),
+    this.incomingReleaseSourceJson = const Value.absent(),
     this.status = const Value.absent(),
     this.validationCode = const Value.absent(),
     this.createdAtMicros = const Value.absent(),
@@ -3966,6 +4020,7 @@ class UpdateCandidateSessionsCompanion
     required String previousEffectiveObjectId,
     required String incomingUpstreamObjectId,
     required String candidateObjectId,
+    this.incomingReleaseSourceJson = const Value.absent(),
     required String status,
     this.validationCode = const Value.absent(),
     required int createdAtMicros,
@@ -3987,6 +4042,7 @@ class UpdateCandidateSessionsCompanion
     Expression<String>? previousEffectiveObjectId,
     Expression<String>? incomingUpstreamObjectId,
     Expression<String>? candidateObjectId,
+    Expression<String>? incomingReleaseSourceJson,
     Expression<String>? status,
     Expression<String>? validationCode,
     Expression<int>? createdAtMicros,
@@ -4003,6 +4059,8 @@ class UpdateCandidateSessionsCompanion
       if (incomingUpstreamObjectId != null)
         'incoming_upstream_object_id': incomingUpstreamObjectId,
       if (candidateObjectId != null) 'candidate_object_id': candidateObjectId,
+      if (incomingReleaseSourceJson != null)
+        'incoming_release_source_json': incomingReleaseSourceJson,
       if (status != null) 'status': status,
       if (validationCode != null) 'validation_code': validationCode,
       if (createdAtMicros != null) 'created_at_micros': createdAtMicros,
@@ -4018,6 +4076,7 @@ class UpdateCandidateSessionsCompanion
     Value<String>? previousEffectiveObjectId,
     Value<String>? incomingUpstreamObjectId,
     Value<String>? candidateObjectId,
+    Value<String?>? incomingReleaseSourceJson,
     Value<String>? status,
     Value<String?>? validationCode,
     Value<int>? createdAtMicros,
@@ -4034,6 +4093,8 @@ class UpdateCandidateSessionsCompanion
       incomingUpstreamObjectId:
           incomingUpstreamObjectId ?? this.incomingUpstreamObjectId,
       candidateObjectId: candidateObjectId ?? this.candidateObjectId,
+      incomingReleaseSourceJson:
+          incomingReleaseSourceJson ?? this.incomingReleaseSourceJson,
       status: status ?? this.status,
       validationCode: validationCode ?? this.validationCode,
       createdAtMicros: createdAtMicros ?? this.createdAtMicros,
@@ -4069,6 +4130,11 @@ class UpdateCandidateSessionsCompanion
     if (candidateObjectId.present) {
       map['candidate_object_id'] = Variable<String>(candidateObjectId.value);
     }
+    if (incomingReleaseSourceJson.present) {
+      map['incoming_release_source_json'] = Variable<String>(
+        incomingReleaseSourceJson.value,
+      );
+    }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
@@ -4096,6 +4162,7 @@ class UpdateCandidateSessionsCompanion
           ..write('previousEffectiveObjectId: $previousEffectiveObjectId, ')
           ..write('incomingUpstreamObjectId: $incomingUpstreamObjectId, ')
           ..write('candidateObjectId: $candidateObjectId, ')
+          ..write('incomingReleaseSourceJson: $incomingReleaseSourceJson, ')
           ..write('status: $status, ')
           ..write('validationCode: $validationCode, ')
           ..write('createdAtMicros: $createdAtMicros, ')
@@ -13605,6 +13672,7 @@ typedef $$UpdateCandidateSessionsTableCreateCompanionBuilder =
       required String previousEffectiveObjectId,
       required String incomingUpstreamObjectId,
       required String candidateObjectId,
+      Value<String?> incomingReleaseSourceJson,
       required String status,
       Value<String?> validationCode,
       required int createdAtMicros,
@@ -13619,6 +13687,7 @@ typedef $$UpdateCandidateSessionsTableUpdateCompanionBuilder =
       Value<String> previousEffectiveObjectId,
       Value<String> incomingUpstreamObjectId,
       Value<String> candidateObjectId,
+      Value<String?> incomingReleaseSourceJson,
       Value<String> status,
       Value<String?> validationCode,
       Value<int> createdAtMicros,
@@ -13690,6 +13759,11 @@ class $$UpdateCandidateSessionsTableFilterComposer
 
   ColumnFilters<String> get candidateObjectId => $composableBuilder(
     column: $table.candidateObjectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get incomingReleaseSourceJson => $composableBuilder(
+    column: $table.incomingReleaseSourceJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13771,6 +13845,11 @@ class $$UpdateCandidateSessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get incomingReleaseSourceJson => $composableBuilder(
+    column: $table.incomingReleaseSourceJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
@@ -13846,6 +13925,11 @@ class $$UpdateCandidateSessionsTableAnnotationComposer
 
   GeneratedColumn<String> get candidateObjectId => $composableBuilder(
     column: $table.candidateObjectId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get incomingReleaseSourceJson => $composableBuilder(
+    column: $table.incomingReleaseSourceJson,
     builder: (column) => column,
   );
 
@@ -13936,6 +14020,7 @@ class $$UpdateCandidateSessionsTableTableManager
                 Value<String> previousEffectiveObjectId = const Value.absent(),
                 Value<String> incomingUpstreamObjectId = const Value.absent(),
                 Value<String> candidateObjectId = const Value.absent(),
+                Value<String?> incomingReleaseSourceJson = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String?> validationCode = const Value.absent(),
                 Value<int> createdAtMicros = const Value.absent(),
@@ -13948,6 +14033,7 @@ class $$UpdateCandidateSessionsTableTableManager
                 previousEffectiveObjectId: previousEffectiveObjectId,
                 incomingUpstreamObjectId: incomingUpstreamObjectId,
                 candidateObjectId: candidateObjectId,
+                incomingReleaseSourceJson: incomingReleaseSourceJson,
                 status: status,
                 validationCode: validationCode,
                 createdAtMicros: createdAtMicros,
@@ -13962,6 +14048,7 @@ class $$UpdateCandidateSessionsTableTableManager
                 required String previousEffectiveObjectId,
                 required String incomingUpstreamObjectId,
                 required String candidateObjectId,
+                Value<String?> incomingReleaseSourceJson = const Value.absent(),
                 required String status,
                 Value<String?> validationCode = const Value.absent(),
                 required int createdAtMicros,
@@ -13974,6 +14061,7 @@ class $$UpdateCandidateSessionsTableTableManager
                 previousEffectiveObjectId: previousEffectiveObjectId,
                 incomingUpstreamObjectId: incomingUpstreamObjectId,
                 candidateObjectId: candidateObjectId,
+                incomingReleaseSourceJson: incomingReleaseSourceJson,
                 status: status,
                 validationCode: validationCode,
                 createdAtMicros: createdAtMicros,

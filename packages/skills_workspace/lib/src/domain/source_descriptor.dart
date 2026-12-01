@@ -1,5 +1,22 @@
+import 'identifiers.dart';
+
+/// Local input for installing or updating from a Release.
+final class ReleasePack {
+  const ReleasePack({required this.packPath, required this.revision});
+
+  final String packPath;
+  final RevisionId revision;
+}
+
 /// Stable discriminator for supported Skill source provenance.
-enum SourceType { local, git, wellKnown, adoptedSnapshot, syncedOrigin }
+enum SourceType {
+  local,
+  git,
+  wellKnown,
+  adoptedSnapshot,
+  syncedOrigin,
+  cloudRelease,
+}
 
 /// Credential-free provenance needed to reacquire or explain a Skill source.
 sealed class SourceDescriptor {
@@ -241,6 +258,74 @@ final class SyncedOriginSourceDescriptor extends SourceDescriptor {
     displayLabel,
     originSourceId,
   );
+}
+
+/// Portable provenance for a Skill installed from a Release Pack.
+final class CloudReleaseSourceDescriptor extends SourceDescriptor {
+  CloudReleaseSourceDescriptor({
+    required this.origin,
+    required this.channelId,
+    required this.releaseId,
+    required this.slug,
+    required this.displayLabel,
+  }) {
+    final uri = Uri.tryParse(origin);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        origin != uri.origin) {
+      throw ArgumentError('Invalid origin');
+    }
+    if (!_idPattern.hasMatch(channelId)) {
+      throw ArgumentError('Invalid channelId');
+    }
+    if (!_idPattern.hasMatch(releaseId)) {
+      throw ArgumentError('Invalid releaseId');
+    }
+    if (!_slugPattern.hasMatch(slug)) {
+      throw ArgumentError('Invalid slug');
+    }
+    _requirePortableDisplayLabel(displayLabel, 'displayLabel');
+  }
+
+  static final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+  static final _slugPattern = RegExp(r'^[a-z][a-z0-9-]{2,63}$');
+
+  /// HTTPS service origin used only as provenance.
+  final String origin;
+
+  /// Opaque identity of the source channel.
+  final String channelId;
+
+  /// Opaque identity of the current Upstream Release.
+  final String releaseId;
+
+  final String slug;
+  final String displayLabel;
+
+  @override
+  SourceType get type => SourceType.cloudRelease;
+
+  @override
+  bool get canCheckForUpdates => false;
+
+  @override
+  bool hasSameIdentity(SourceDescriptor other) =>
+      other is CloudReleaseSourceDescriptor &&
+      origin == other.origin &&
+      channelId == other.channelId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CloudReleaseSourceDescriptor &&
+      hasSameIdentity(other) &&
+      releaseId == other.releaseId &&
+      slug == other.slug &&
+      displayLabel == other.displayLabel;
+
+  @override
+  int get hashCode =>
+      Object.hash(type, origin, channelId, releaseId, slug, displayLabel);
 }
 
 void _requirePortableDisplayLabel(String value, String name) {
