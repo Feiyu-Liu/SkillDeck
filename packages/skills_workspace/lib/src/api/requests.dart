@@ -55,12 +55,19 @@ final class InstallRequest {
   InstallRequest({
     required this.source,
     Set<String>? selectedSkillNames,
-    this.includeInternal = false,
-    this.fullDepth = false,
+    this.releasePack,
+    bool? includeInternal,
+    bool? fullDepth,
     this.activationSelection = const ActivationSelection.automatic(),
     this.activationMode = RequestedActivationMode.automatic,
     this.lockWaitPolicy,
-  }) : selectedSkillNames = selectedSkillNames == null
+  }) : _hasReleaseSelectionOptions =
+           selectedSkillNames != null ||
+           includeInternal != null ||
+           fullDepth != null,
+       includeInternal = includeInternal ?? false,
+       fullDepth = fullDepth ?? false,
+       selectedSkillNames = selectedSkillNames == null
            ? null
            : Set.unmodifiable(selectedSkillNames) {
     _requireOptionalStringSet(this.selectedSkillNames, 'selectedSkillNames');
@@ -68,12 +75,17 @@ final class InstallRequest {
 
   final SourceDescriptor source;
   final Set<String>? selectedSkillNames;
+  final ReleasePack? releasePack;
+  final bool _hasReleaseSelectionOptions;
   final bool includeInternal;
   final bool fullDepth;
   final ActivationSelection activationSelection;
   final RequestedActivationMode activationMode;
   final LockWaitPolicy? lockWaitPolicy;
 }
+
+bool hasReleaseSelectionOptions(InstallRequest request) =>
+    request._hasReleaseSelectionOptions;
 
 final class ConfirmInstallTakeoverRequest {
   const ConfirmInstallTakeoverRequest({
@@ -118,6 +130,19 @@ final class UpdateRequest {
 
   final Set<ManagedSkillId> managedSkillIds;
   final LockWaitPolicy? lockWaitPolicy;
+}
+
+/// Internal carrier used by the public repository extension.
+final class ReleaseUpdateRequest extends UpdateRequest {
+  ReleaseUpdateRequest({
+    required ManagedSkillId managedSkillId,
+    required this.source,
+    required this.releasePack,
+    super.lockWaitPolicy,
+  }) : super(managedSkillIds: {managedSkillId});
+
+  final CloudReleaseSourceDescriptor source;
+  final ReleasePack releasePack;
 }
 
 final class ReplaceSourceRequest {
@@ -666,7 +691,9 @@ final class RemoteSkillInstall extends ApplyRemoteStateRequest {
     required this.source,
   }) {
     final expectsUpstream = switch (source) {
-      GitSourceDescriptor() || WellKnownSourceDescriptor() => true,
+      GitSourceDescriptor() ||
+      WellKnownSourceDescriptor() ||
+      CloudReleaseSourceDescriptor() => true,
       SyncedOriginSourceDescriptor(:final originSourceType) =>
         originSourceType != SyncedOriginSourceType.adoptedSnapshot,
       LocalSourceDescriptor() || AdoptedSnapshotSourceDescriptor() =>

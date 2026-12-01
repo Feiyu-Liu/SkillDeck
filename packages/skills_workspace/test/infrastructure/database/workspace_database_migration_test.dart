@@ -75,7 +75,7 @@ void main() {
     reopened.close();
   });
 
-  test('committed schema v5 matches the current Drift declaration', () async {
+  test('committed schema v6 matches the current Drift declaration', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final schema = await verifier.schemaAt(workspaceDatabaseSchemaVersion);
     final database = WorkspaceDatabase.forTesting(schema.newConnection());
@@ -144,7 +144,7 @@ void main() {
       final database = WorkspaceDatabase.forTesting(schema.newConnection());
       addTearDown(database.close);
 
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, 6);
 
       expect(raw.select(readSources).map(Map.of).toList(), equals(before));
       expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
@@ -180,6 +180,57 @@ void main() {
       );
     },
   );
+
+  test('v5 widens source kinds without changing existing provenance', () async {
+    final verifier = SchemaVerifier(GeneratedHelper());
+    final schema = await verifier.schemaAt(5);
+    addTearDown(schema.close);
+    final raw = schema.rawDatabase;
+    const skillId = '123e4567-e89b-42d3-a456-426614174000';
+    const lineage = '123e4567-e89b-42d3-a456-426614174001';
+    raw
+      ..execute('PRAGMA foreign_keys = ON')
+      ..execute('BEGIN')
+      ..execute('INSERT INTO managed_skills VALUES (?, ?, ?, ?, ?, ?, 0, 0)', [
+        skillId,
+        'example',
+        'example',
+        'Example',
+        'Description',
+        lineage,
+      ])
+      ..execute("INSERT INTO source_lineages VALUES (?, ?, 'sha1', 0)", [
+        lineage,
+        skillId,
+      ])
+      ..execute("INSERT INTO skill_sources VALUES (?, 'local', 1, ?)", [
+        lineage,
+        '{"locator":"/example","skillPath":""}',
+      ])
+      ..execute('COMMIT');
+    final existing = raw.select('SELECT * FROM skill_sources').single;
+    final database = WorkspaceDatabase.forTesting(schema.newConnection());
+    addTearDown(database.close);
+    await verifier.migrateAndValidate(database, 6);
+    expect(raw.select('SELECT * FROM skill_sources').single, existing);
+    final source = CloudReleaseSourceDescriptor(
+      origin: 'https://example.invalid',
+      channelId: 'channel',
+      releaseId: 'release',
+      slug: 'example',
+      displayLabel: 'Example',
+    );
+    final encoded = const SourceDescriptorCodec().encode(source);
+    raw.execute('UPDATE skill_sources SET kind = ?, payload_json = ?', [
+      encoded.kind,
+      encoded.payloadJson,
+    ]);
+    expect(
+      raw.select('SELECT kind FROM skill_sources').single['kind'],
+      'cloudRelease',
+    );
+    expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
+  });
 
   test('migrates schema v2 by adding the update cache tables', () async {
     final verifier = SchemaVerifier(GeneratedHelper());

@@ -197,6 +197,7 @@ final class UpdateNoChange extends PlannedUpdate {
   UpdateNoChange({
     required super.managedSkillId,
     required this.contentHash,
+    this.sourceLineage,
     List<SourceAcquisitionWarning> sourceWarnings =
         const <SourceAcquisitionWarning>[],
   }) : sourceWarnings = List<SourceAcquisitionWarning>.unmodifiable(
@@ -206,6 +207,7 @@ final class UpdateNoChange extends PlannedUpdate {
   }
 
   final String contentHash;
+  final SourceLineageReference? sourceLineage;
   final List<SourceAcquisitionWarning> sourceWarnings;
 }
 
@@ -484,6 +486,7 @@ final class UpdateCandidateState {
     required this.previousEffective,
     required this.incomingUpstream,
     required this.candidateObjectId,
+    this.incomingReleaseSourceJson,
     required this.incomingDeclaredName,
     required this.incomingSlotKey,
     required this.incomingDescription,
@@ -511,6 +514,7 @@ final class UpdateCandidateState {
   final RevisionObjectId previousEffective;
   final RevisionObjectId incomingUpstream;
   final RevisionObjectId candidateObjectId;
+  final String? incomingReleaseSourceJson;
   final String incomingDeclaredName;
   final String incomingSlotKey;
   final String incomingDescription;

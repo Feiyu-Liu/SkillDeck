@@ -3,6 +3,7 @@ import '../api/requests.dart';
 import '../api/result.dart';
 import '../application/operations/operation_coordinator.dart';
 import '../application/operations/operation_models.dart';
+import '../application/operations/workspace_business_changes.dart';
 import '../application/ports/update_ports.dart';
 import '../application/runtime/revision_engine_port.dart';
 import '../application/runtime/workspace_snapshot_publisher.dart';
@@ -12,6 +13,8 @@ import '../application/update/update_models.dart';
 import '../application/update/update_planner.dart';
 import '../domain/identifiers.dart';
 import '../domain/public_models.dart';
+import '../domain/source_descriptor.dart';
+import '../infrastructure/database/source_descriptor_codec.dart';
 import 'mutation_command_support.dart';
 
 List<SkillsCommandHandler> buildUpdateCommandHandlers({
@@ -165,6 +168,7 @@ Future<SkillsResult<MutationReport>> _update({
 }) async {
   context.reportProgress(OperationProgressPhase.inspecting);
   final snapshot = snapshots.current;
+  final release = request is ReleaseUpdateRequest ? request : null;
   final ids = request.managedSkillIds.toList()
     ..sort((left, right) => left.value.compareTo(right.value));
   final preflights = <UpdatePreparationRequired>[];
@@ -176,6 +180,7 @@ Future<SkillsResult<MutationReport>> _update({
     final barrier = await updates.validateUpdateBarrier(
       snapshot: snapshot,
       managedSkillId: id,
+      releaseSource: release?.source,
       cancellationToken: context.cancellationToken,
     );
     if (barrier.failureOrNull case final failure?) {
@@ -193,14 +198,78 @@ Future<SkillsResult<MutationReport>> _update({
     final planned = await updates.planUpdate(
       snapshot: snapshot,
       managedSkillId: id,
+      releaseSource: release?.source,
+      releasePack: release?.releasePack,
       cancellationToken: context.cancellationToken,
     );
     final failure = planned.failureOrNull;
     if (failure != null) {
+      if (release != null &&
+          failure.code == UpdatePlanningFailureCode.sourceAcquisitionFailed) {
+        return SkillsFailure(
+          code: switch (failure.context['sourceCode']) {
+            'operationCancelled' => SkillsErrorCode.operationCancelled,
+            'archiveInvalid' => SkillsErrorCode.archiveInvalid,
+            'sourceUnavailable' => SkillsErrorCode.revisionStoreCorrupt,
+            'invalidSkill' => SkillsErrorCode.invalidSkill,
+            'unsupportedSkillName' => SkillsErrorCode.unsupportedSkillName,
+            _ => SkillsErrorCode.ioFailure,
+          },
+          context: failure.context,
+        );
+      }
       return _updateFailure<MutationReport>(failure, extraWarnings: warnings);
     }
     final value = planned.valueOrNull!;
-    if (value case UpdateNoChange(:final sourceWarnings)) {
+    if (value case UpdateNoChange(
+      :final sourceWarnings,
+      :final sourceLineage,
+    )) {
+      if (release != null && sourceLineage != null) {
+        final current =
+            snapshot.findSkill(id)!.source as CloudReleaseSourceDescriptor;
+        if (current.releaseId != release.source.releaseId) {
+          final updated = CloudReleaseSourceDescriptor(
+            origin: current.origin,
+            channelId: current.channelId,
+            releaseId: release.source.releaseId,
+            slug: current.slug,
+            displayLabel: current.displayLabel,
+          );
+          return executeMutation(
+            context: context,
+            planningSnapshot: snapshot,
+            operations: operations,
+            snapshots: snapshots,
+            buildPlan: (operationId, revision) => OperationPlan(
+              operationId: operationId,
+              expectedRepositoryRevision: revision,
+              committedRepositoryRevision: revision.next(),
+              operationGeneration: revision.next().value,
+              preparationSteps: const [],
+              applyingSteps: const [],
+              finalizationSteps: const [],
+              revisionSelectionChanges: const [],
+              businessChanges: WorkspaceBusinessChangeSet(
+                mutations: [
+                  cloudReleaseSourceMutation(
+                    sourceLineage,
+                    const SourceDescriptorCodec().encode(updated).payloadJson,
+                  ),
+                ],
+              ),
+              record: OperationRecordPlan(
+                operationId: operationId,
+                kind: WorkspaceOperationKind.update.name,
+                subjects: const [],
+                retainWithoutSubjects: true,
+              ),
+            ),
+            valueFromSnapshot: (committed) =>
+                MutationReport(snapshot: committed, affectedSkillIds: {id}),
+          );
+        }
+      }
       warnings.addAll(_sourceWarnings(sourceWarnings));
       continue;
     }
@@ -247,6 +316,11 @@ Future<SkillsResult<MutationReport>> _update({
         final result = assembler.assembleUpdate(
           preflight: preflight,
           prepared: (prepared as UpdateRevisionPreparationSuccess).prepared,
+          releaseSourceJson: release == null
+              ? null
+              : const SourceDescriptorCodec()
+                    .encode(release.source)
+                    .payloadJson,
         );
         if (result.failureOrNull case final failure?) {
           preparationFailure = failure;

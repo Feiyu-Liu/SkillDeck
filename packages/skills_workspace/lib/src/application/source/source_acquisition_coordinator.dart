@@ -13,13 +13,26 @@ final class SourceAcquisitionCoordinator {
     required LocalSourceAcquisitionPort local,
     required GitSourceAcquisitionPort git,
     required WellKnownSourceAcquisitionPort wellKnown,
+    Future<SourceAcquisitionResult<AcquiredSource>> Function(
+      CloudReleaseSourceDescriptor,
+      ReleasePack,
+      CancellationToken,
+    )?
+    cloudRelease,
   }) : _local = local,
        _git = git,
-       _wellKnown = wellKnown;
+       _wellKnown = wellKnown,
+       _cloudRelease = cloudRelease;
 
   final LocalSourceAcquisitionPort _local;
   final GitSourceAcquisitionPort _git;
   final WellKnownSourceAcquisitionPort _wellKnown;
+  final Future<SourceAcquisitionResult<AcquiredSource>> Function(
+    CloudReleaseSourceDescriptor,
+    ReleasePack,
+    CancellationToken,
+  )?
+  _cloudRelease;
 
   Future<SourceAcquisitionResult<SourceInspection>> inspect({
     required SourceDescriptor source,
@@ -62,6 +75,7 @@ final class SourceAcquisitionCoordinator {
     required SourceDescriptor source,
     required Set<String> selectedSkillNames,
     required SourceAcquisitionOptions options,
+    ReleasePack? releasePack,
     CancellationToken? cancellationToken,
   }) async {
     final token = cancellationToken ?? CancellationToken.none();
@@ -90,7 +104,12 @@ final class SourceAcquisitionCoordinator {
         options: options,
         cancellationToken: token,
       ),
-      AdoptedSnapshotSourceDescriptor() || SyncedOriginSourceDescriptor() =>
+      CloudReleaseSourceDescriptor()
+          when releasePack != null && _cloudRelease != null =>
+        _cloudRelease(source, releasePack, token),
+      AdoptedSnapshotSourceDescriptor() ||
+      SyncedOriginSourceDescriptor() ||
+      CloudReleaseSourceDescriptor() =>
         Future<SourceAcquisitionResult<AcquiredSource>>.value(
           SourceAcquisitionFailure<AcquiredSource>(
             code: SourceAcquisitionFailureCode.updateUnsupported,

@@ -178,6 +178,7 @@ extension WorkspaceCandidateConflictPreparation
             previousEffectiveObjectId: state.previousEffective.value,
             incomingUpstreamObjectId: state.incomingUpstream.value,
             candidateObjectId: candidate.value,
+            incomingReleaseSourceJson: state.incomingReleaseSourceJson,
             status: WorkspaceUpdateCandidateStatus.conflicted,
             validationCode: null,
             items: [

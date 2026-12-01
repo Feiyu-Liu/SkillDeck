@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as path;
+
 import '../api/requests.dart';
 import '../api/result.dart';
 import '../application/drift/drift_models.dart';
@@ -18,13 +20,15 @@ import '../application/ports/draft_snapshot_ports.dart';
 import '../application/ports/update_ports.dart';
 import '../application/runtime/revision_engine_port.dart';
 import '../application/update/update_models.dart';
+import '../application/source/source_acquisition_models.dart';
 import '../domain/cancellation.dart';
 import '../domain/draft_snapshot.dart';
 import '../domain/identifiers.dart';
 import '../domain/public_models.dart';
 import '../domain/slot_key.dart';
+import '../domain/source_descriptor.dart';
 import '../infrastructure/source/frontmatter_parser.dart';
-import '../infrastructure/source/source_models.dart';
+import '../infrastructure/source/source_models.dart' show SkillFrontmatter;
 import '../infrastructure/content/normalized_skill_tree.dart';
 import '../infrastructure/content/content_result.dart';
 import '../infrastructure/workspace_layout.dart';
@@ -37,6 +41,7 @@ import 'remote_revision_store.dart';
 
 part 'remote_content_preparation.dart';
 part 'remote_install_preparation.dart';
+part 'release_pack_acquisition.dart';
 part 'remote_source_replacement_preparation.dart';
 part 'candidate_conflict_preparation.dart';
 

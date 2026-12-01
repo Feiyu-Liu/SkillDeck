@@ -163,6 +163,7 @@ final class DriftDraftUpdateState
       previousEffective: RevisionObjectId(session.previousEffectiveObjectId),
       incomingUpstream: RevisionObjectId(session.incomingUpstreamObjectId),
       candidateObjectId: RevisionObjectId(session.candidateObjectId),
+      incomingReleaseSourceJson: session.incomingReleaseSourceJson,
       incomingDeclaredName: content.declaredName,
       incomingSlotKey: content.slotKey,
       incomingDescription: content.description,

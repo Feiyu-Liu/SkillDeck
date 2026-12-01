@@ -3,6 +3,7 @@ import '../../domain/identifiers.dart';
 import '../../domain/public_models.dart';
 import '../../domain/revision_content.dart';
 import '../../domain/slot_key.dart';
+import '../../domain/source_descriptor.dart';
 import '../drafts/draft_models.dart';
 import '../operations/operation_models.dart';
 import '../operations/workspace_business_changes.dart';
@@ -43,6 +44,7 @@ final class UpdatePlanner {
   Future<UpdatePlanningResult<void>> validateUpdateBarrier({
     required RepositorySnapshot snapshot,
     required ManagedSkillId managedSkillId,
+    CloudReleaseSourceDescriptor? releaseSource,
     CancellationToken? cancellationToken,
   }) async {
     final token = cancellationToken ?? CancellationToken.none();
@@ -55,7 +57,7 @@ final class UpdatePlanner {
         UpdatePlanningFailureCode.updateCandidateResolutionRequired,
       );
     }
-    if (!skill.source.canCheckForUpdates) {
+    if (!_supportsUpdate(skill.source, releaseSource)) {
       return _failure(UpdatePlanningFailureCode.updateUnsupported);
     }
     if (token.isCancelled) return _cancelled();
@@ -242,6 +244,8 @@ final class UpdatePlanner {
   Future<UpdatePlanningResult<PlannedUpdate>> planUpdate({
     required RepositorySnapshot snapshot,
     required ManagedSkillId managedSkillId,
+    CloudReleaseSourceDescriptor? releaseSource,
+    ReleasePack? releasePack,
     CancellationToken? cancellationToken,
   }) async {
     final token = cancellationToken ?? CancellationToken.none();
@@ -254,7 +258,7 @@ final class UpdatePlanner {
         UpdatePlanningFailureCode.updateCandidateResolutionRequired,
       );
     }
-    if (!skill.source.canCheckForUpdates) {
+    if (!_supportsUpdate(skill.source, releaseSource)) {
       return _failure(UpdatePlanningFailureCode.updateUnsupported);
     }
     if (token.isCancelled) return _cancelled();
@@ -283,7 +287,8 @@ final class UpdatePlanner {
       return _failure(UpdatePlanningFailureCode.revisionStateUnavailable);
     }
     final acquiredResult = await _sourceAcquisition.acquire(
-      source: skill.source,
+      source: releaseSource ?? skill.source,
+      releasePack: releasePack,
       selectedSkillNames: const <String>{},
       options: const SourceAcquisitionOptions(),
       cancellationToken: token,
@@ -291,6 +296,15 @@ final class UpdatePlanner {
     final acquired = acquiredResult.valueOrNull;
     if (acquired == null) {
       final sourceFailure = acquiredResult.failureOrNull!;
+      if (releaseSource != null) {
+        return _failure(
+          UpdatePlanningFailureCode.sourceAcquisitionFailed,
+          context: {
+            'sourceCode': sourceFailure.code.name,
+            ...sourceFailure.context,
+          },
+        );
+      }
       return _failure(
         sourceFailure.code == SourceAcquisitionFailureCode.operationCancelled
             ? UpdatePlanningFailureCode.operationCancelled
@@ -332,6 +346,7 @@ final class UpdatePlanner {
         UpdateNoChange(
           managedSkillId: managedSkillId,
           contentHash: selected.tree.contentHash,
+          sourceLineage: releaseSource == null ? null : state.sourceLineage,
           sourceWarnings: acquiredResult.warnings,
         ),
       );
@@ -407,6 +422,13 @@ final class UpdatePlanner {
     );
   }
 }
+
+bool _supportsUpdate(
+  SourceDescriptor current,
+  CloudReleaseSourceDescriptor? release,
+) => release == null
+    ? current.canCheckForUpdates
+    : current.hasSameIdentity(release);
 
 final class _PreparedUpdateCheck {
   const _PreparedUpdateCheck({
@@ -636,6 +658,7 @@ final class UpdatePlanAssembler {
   UpdatePlanningResult<PreparedUpdatePlan> assembleUpdate({
     required UpdatePreparationRequired preflight,
     required PreparedUpdateRevision prepared,
+    String? releaseSourceJson,
   }) {
     final intent = preflight.intent;
     if (!_samePreparedIdentity(intent, prepared) ||
@@ -679,7 +702,11 @@ final class UpdatePlanAssembler {
         preflight: preflight,
         prepared: prepared,
         outcome: prepared.outcome as PreparedUpdateClean,
-        commonMutations: commonMutations,
+        commonMutations: [
+          ...commonMutations,
+          if (releaseSourceJson != null)
+            cloudReleaseSourceMutation(intent.sourceLineage, releaseSourceJson),
+        ],
         previousUpstream: previousUpstream,
         previousEffective: previousEffective,
         incomingAddress: incomingAddress,
@@ -695,6 +722,7 @@ final class UpdatePlanAssembler {
         validationCode: null,
         items: (prepared.outcome as PreparedUpdateConflict).conflicts,
         commonMutations: commonMutations,
+        releaseSourceJson: releaseSourceJson,
       ),
       PreparedUpdateValidationFailure() => _assembleSession(
         preflight: preflight,
@@ -708,6 +736,7 @@ final class UpdatePlanAssembler {
             .validationCode,
         items: const <WorkspaceUpdateCandidateItem>[],
         commonMutations: commonMutations,
+        releaseSourceJson: releaseSourceJson,
       ),
     };
   }
@@ -762,6 +791,8 @@ final class UpdatePlanAssembler {
         updatedAtMicros: preflight.plannedAtMicros,
       ),
       DeleteUpdateCandidateSession(state.managedSkillId),
+      if (state.incomingReleaseSourceJson case final json?)
+        cloudReleaseSourceMutation(state.sourceLineage, json),
       ..._draftMutations(
         disposition: prepared.draftDisposition,
         managedSkillId: state.managedSkillId,
@@ -933,6 +964,7 @@ final class UpdatePlanAssembler {
     required String? validationCode,
     required List<WorkspaceUpdateCandidateItem> items,
     required List<WorkspaceBusinessMutation> commonMutations,
+    required String? releaseSourceJson,
   }) {
     final intent = preflight.intent;
     final candidateAddress = RevisionAddress(
@@ -964,6 +996,7 @@ final class UpdatePlanAssembler {
               previousEffectiveObjectId: intent.currentEffective.value,
               incomingUpstreamObjectId: prepared.incomingUpstreamObjectId.value,
               candidateObjectId: candidateObjectId.value,
+              incomingReleaseSourceJson: releaseSourceJson,
               status: status,
               validationCode: validationCode,
               items: items,
@@ -1120,4 +1153,14 @@ UpdatePlanningFailure<T> _failure<T>(
   code: code,
   context: context,
   sourceWarnings: sourceWarnings,
+);
+
+PutSkillSource cloudReleaseSourceMutation(
+  SourceLineageReference lineage,
+  String json,
+) => PutSkillSource(
+  sourceLineageId: lineage.encoded,
+  kind: WorkspaceSourceKind.cloudRelease,
+  payloadSchemaVersion: 1,
+  payloadJson: json,
 );

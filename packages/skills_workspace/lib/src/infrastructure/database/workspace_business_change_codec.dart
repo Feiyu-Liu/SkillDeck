@@ -168,6 +168,7 @@ Map<String, Object?> _encodeMutation(WorkspaceBusinessMutation mutation) =>
         'previousEffectiveObjectId': mutation.previousEffectiveObjectId,
         'incomingUpstreamObjectId': mutation.incomingUpstreamObjectId,
         'candidateObjectId': mutation.candidateObjectId,
+        'incomingReleaseSourceJson': ?mutation.incomingReleaseSourceJson,
         'status': mutation.status.name,
         'validationCode': mutation.validationCode,
         'items': mutation.items.map(_encodeCandidateItem).toList(),
@@ -310,6 +311,10 @@ WorkspaceBusinessMutation _decodeMutation(Object? value) {
       previousEffectiveObjectId: _string(map, 'previousEffectiveObjectId'),
       incomingUpstreamObjectId: _string(map, 'incomingUpstreamObjectId'),
       candidateObjectId: _string(map, 'candidateObjectId'),
+      incomingReleaseSourceJson: _optionalString(
+        map,
+        'incomingReleaseSourceJson',
+      ),
       status: _enumByName(
         WorkspaceUpdateCandidateStatus.values,
         _string(map, 'status'),

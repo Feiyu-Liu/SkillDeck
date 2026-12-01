@@ -74,6 +74,14 @@ final class SourceDescriptorCodec {
           'displayLabel': displayLabel,
           'originSourceId': ?originSourceId,
         },
+      CloudReleaseSourceDescriptor() => {
+        'encoding': 1,
+        'origin': source.origin,
+        'channelId': source.channelId,
+        'releaseId': source.releaseId,
+        'slug': source.slug,
+        'displayLabel': source.displayLabel,
+      },
     };
     return EncodedSourceDescriptor(
       kind: source.type.name,
@@ -129,6 +137,7 @@ final class SourceDescriptorCodec {
           contentHash: _requiredString(decoded, 'contentHash'),
         ),
         'syncedOrigin' => _decodeSyncedOrigin(decoded),
+        'cloudRelease' => _decodeCloudRelease(decoded),
         _ => throw const SourceDescriptorCodecException('unsupportedKind'),
       };
     } on SourceDescriptorCodecException {
@@ -158,6 +167,31 @@ SyncedOriginSourceDescriptor _decodeSyncedOrigin(Map<String, Object?> payload) {
     displayLabel: _requiredString(payload, 'displayLabel'),
     originSourceId: _optionalString(payload, 'originSourceId'),
   );
+}
+
+CloudReleaseSourceDescriptor _decodeCloudRelease(Map<String, Object?> payload) {
+  if (payload.keys.any(
+    (key) => !const {
+      'encoding',
+      'origin',
+      'channelId',
+      'releaseId',
+      'slug',
+      'displayLabel',
+    }.contains(key),
+  )) {
+    throw const SourceDescriptorCodecException('unexpectedField');
+  }
+  if (payload['encoding'] case int version when version == 1) {
+    return CloudReleaseSourceDescriptor(
+      origin: _requiredString(payload, 'origin'),
+      channelId: _requiredString(payload, 'channelId'),
+      releaseId: _requiredString(payload, 'releaseId'),
+      slug: _requiredString(payload, 'slug'),
+      displayLabel: _requiredString(payload, 'displayLabel'),
+    );
+  }
+  throw const SourceDescriptorCodecException('unsupportedEncoding');
 }
 
 String _requiredString(Map<String, Object?> payload, String key) {
