@@ -32,6 +32,10 @@ lockfiles are release input because generated Drift, ffigen, Native Assets,
 SQLite, and native-link output are version sensitive. Resolve with
 `--enforce-lockfile`.
 
+`.fvmrc` pins that Flutter version for [FVM](https://fvm.app): with FVM
+installed, run `fvm flutter …` and `fvm dart …` from anywhere in the
+repository.
+
 The App uses standalone `material_ui` and `cupertino_ui`. Keep the Cupertino
 compatibility bridge while dependencies still use SDK design widgets.
 

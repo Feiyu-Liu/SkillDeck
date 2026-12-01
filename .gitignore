@@ -42,3 +42,6 @@ marketing/
 # Local build and release artifacts (Flutter bundles, notarization zips).
 dist/
 landing_page/
+
+# FVM: the pinned SDK link is machine-local
+.fvm/
