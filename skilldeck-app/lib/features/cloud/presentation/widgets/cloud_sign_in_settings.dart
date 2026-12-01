@@ -1,6 +1,13 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:next_ui/next_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:skills_manager/features/cloud/cloud_sync_all.dart';
+import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
+import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
+import 'package:skills_manager/shared/widgets/app_dialog.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
@@ -126,10 +133,94 @@ class CloudSignInSettings extends ConsumerWidget {
                       children: [action!, additionalAction],
                     ),
             ),
+            if (state?.verifiedAccount case final account?)
+              _SyncAllSettings(
+                key: ValueKey(account.id),
+                accountId: account.id,
+              ),
           ],
         ),
         if (state?.verifiedAccount != null) const CloudDeviceExclusions(),
       ],
     );
+  }
+}
+
+class _SyncAllSettings extends ConsumerStatefulWidget {
+  const _SyncAllSettings({required this.accountId, super.key});
+
+  final String accountId;
+
+  @override
+  ConsumerState<_SyncAllSettings> createState() => _SyncAllSettingsState();
+}
+
+class _SyncAllSettingsState extends ConsumerState<_SyncAllSettings> {
+  bool _changing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final preference = ref.watch(cloudSyncAllProvider);
+    final runtime = ref.watch(cloudSyncRuntimeProvider);
+    final sync = ref.watch(cloudSyncStateProvider).value;
+    final workspace = ref.watch(workspaceSnapshotProvider).value;
+    final l10n = context.l10n;
+    final enabled = !preference.isLoading && preference.value == true;
+    final canEnable =
+        runtime?.accountId == widget.accountId &&
+        sync?.accountId == widget.accountId &&
+        sync?.bootstrapCompleted == true &&
+        sync?.notice != CloudSyncNotice.stopped &&
+        workspace != null;
+    return SettingsRow(
+      title: l10n.cloudSyncAllTitle,
+      description: enabled ? l10n.cloudSyncAllOn : l10n.cloudSyncAllOff,
+      trailing: Semantics(
+        label: l10n.cloudSyncAllTitle,
+        child: CupertinoSwitch(
+          key: const Key('cloud-sync-all'),
+          value: enabled,
+          onChanged:
+              _changing || preference.isLoading || !(enabled || canEnable)
+              ? null
+              : (value) {
+                  final candidates = value
+                      ? [
+                          for (final skill in workspace!.skills)
+                            if (sync!.skill(skill.id.value).status ==
+                                CloudSkillSyncStatus.deviceOnly)
+                              skill.id.value,
+                        ]
+                      : const <String>[];
+                  unawaited(_toggle(value, candidates));
+                },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggle(bool enabled, List<String> candidates) async {
+    setState(() => _changing = true);
+    try {
+      final l10n = context.l10n;
+      if (candidates.isNotEmpty &&
+          !await showAppConfirmDialog(
+            context: context,
+            icon: LucideIcons.cloudUpload,
+            title: l10n.cloudSyncAllConfirmTitle(candidates.length),
+            message: l10n.cloudSyncAllConfirm,
+            confirmLabel: l10n.cloudSyncAllConfirmAction,
+            confirmKey: const Key('cloud-sync-all-confirm'),
+            cancelKey: const Key('cloud-sync-all-cancel'),
+          )) {
+        return;
+      }
+      if (!mounted) return;
+      await ref
+          .read(cloudSyncAllProvider.notifier)
+          .setEnabled(widget.accountId, enabled, confirmed: candidates);
+    } finally {
+      if (mounted) setState(() => _changing = false);
+    }
   }
 }

@@ -3263,4 +3263,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudConflictTitle => 'Resolve conflict';
+
+  @override
+  String get cloudSyncAllTitle => 'Sync all Skills';
+
+  @override
+  String get cloudSyncAllOn =>
+      'Every Skill on this Mac syncs, including ones you add later. You can still turn off sync for a single Skill.';
+
+  @override
+  String get cloudSyncAllOff => 'Only the Skills you turn on sync.';
+
+  @override
+  String cloudSyncAllConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sync $count Skills?',
+      one: 'Sync 1 Skill?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudSyncAllConfirm =>
+      'They upload to SkillDeck Cloud and appear on your other Macs.';
+
+  @override
+  String get cloudSyncAllConfirmAction => 'Sync';
+
+  @override
+  String installedInactiveHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more Skills aren\'t active for any Agent.',
+      one: '1 more Skill isn\'t active for any Agent.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get installedInactiveShow => 'Show';
 }

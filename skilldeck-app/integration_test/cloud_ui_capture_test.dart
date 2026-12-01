@@ -15,6 +15,8 @@ import 'package:http/testing.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:skills_cloud/skills_cloud.dart' as cloud;
 import 'package:skills_cloud/testing.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
@@ -111,6 +113,9 @@ void main() {
       );
       await output.create(recursive: true);
       const captureItem = String.fromEnvironment('SKILLDECK_CAPTURE_ITEM');
+      const captureVariant = String.fromEnvironment(
+        'SKILLDECK_CAPTURE_VARIANT',
+      );
       final manifest = File('${output.path}/capture-inventory.json');
       final inventory = <Map<String, Object?>>[
         if (captureItem.isNotEmpty && await manifest.exists())
@@ -150,6 +155,15 @@ void main() {
           'note-too-large',
         ])
           ('skill-detail', state),
+        for (final name in [
+          'switch-off',
+          'switch-on',
+          'confirm-one',
+          'confirm-twelve',
+          'inactive-with-skills',
+          'inactive-empty',
+        ])
+          ('sync-all-and-inactive', name),
         ('notices', 'storage-limit'),
         ('notices', 'stopped'),
         ('new-device', 'three-skills'),
@@ -180,7 +194,20 @@ void main() {
           for (final (item, state) in scenarios.where(
             (entry) => captureItem.isEmpty || entry.$1 == captureItem,
           )) {
+            if (captureVariant.isNotEmpty &&
+                !captureVariant
+                    .split(',')
+                    .contains('$state-$locale-${mode.name}')) {
+              continue;
+            }
             debugPrint('CLOUD_CAPTURE: $item/$state $locale ${mode.name}');
+            final syncAllCapture = item == 'sync-all-and-inactive';
+            final inactiveListCapture =
+                syncAllCapture && state.startsWith('inactive-');
+            if (syncAllCapture) {
+              SharedPreferencesAsyncPlatform.instance =
+                  InMemorySharedPreferencesAsync.empty();
+            }
             final service = FakeCloudService();
             final workspace = FakeSyncWorkspace();
             final local = workspace.seed(
@@ -234,7 +261,9 @@ void main() {
                       ? {
                           'user': {
                             'id': _account,
-                            'email': 'review@example.test',
+                            'email': syncAllCapture
+                                ? 'Test account'
+                                : 'review@example.test',
                           },
                           'session': {'expiresAt': '2027-12-01T00:00:00Z'},
                         }
@@ -243,7 +272,18 @@ void main() {
                 200,
               );
             });
-            final skills = ['Review', 'Release', 'Research']
+            final names = !syncAllCapture
+                ? ['Review', 'Release', 'Research']
+                : switch (state) {
+                    'switch-on' => const <String>[],
+                    'confirm-one' => ['Review'],
+                    'confirm-twelve' => [
+                      for (var index = 1; index <= 12; index++) 'Skill $index',
+                    ],
+                    'inactive-with-skills' => ['Review', 'Release'],
+                    _ => ['Release'],
+                  };
+            final skills = names
                 .map(_skill)
                 .map(
                   (skill) =>
@@ -402,7 +442,7 @@ void main() {
             final snapshot = CloudSyncState(
               accountId: _account,
               bootstrapCompleted: true,
-              links: state == 'device-only'
+              links: state == 'device-only' || syncAllCapture
                   ? const {}
                   : {
                       'skill-0': cloud.SyncLink(
@@ -477,8 +517,16 @@ void main() {
                       description: skill.description,
                       contentHash: skill.currentRevision.contentHash,
                       currentRevision: skill.currentRevision,
-                      activationCount: item == 'skill-row' ? 1 : 0,
-                      activations: item == 'skill-row'
+                      activationCount:
+                          item == 'skill-row' ||
+                              (state == 'inactive-with-skills' &&
+                                  skill.slotKey == 'Review')
+                          ? 1
+                          : 0,
+                      activations:
+                          item == 'skill-row' ||
+                              (state == 'inactive-with-skills' &&
+                                  skill.slotKey == 'Review')
                           ? globalActivation()
                           : const [],
                       source: skill.source,
@@ -491,7 +539,8 @@ void main() {
                       '# ${skill.displayName}\n\nReview changes carefully.',
               },
             );
-            final route = item == 'settings'
+            final route =
+                item == 'settings' || (syncAllCapture && !inactiveListCapture)
                 ? '/settings?section=cloud'
                 : (item == 'skill-detail' ||
                       item == 'note-review' ||
@@ -542,6 +591,27 @@ void main() {
               ),
             );
             await tester.pumpAndSettle();
+            if (syncAllCapture) {
+              if (inactiveListCapture) {
+                expect(
+                  find.byKey(const Key('installed-inactive-show')),
+                  findsOneWidget,
+                );
+              } else {
+                final toggle = find.byKey(const Key('cloud-sync-all'));
+                expect(toggle, findsOneWidget);
+                if (state != 'switch-off') {
+                  await tester.tap(toggle);
+                  await tester.pumpAndSettle();
+                }
+                if (state.startsWith('confirm-')) {
+                  expect(
+                    find.byKey(const Key('cloud-sync-all-confirm')),
+                    findsOneWidget,
+                  );
+                }
+              }
+            }
             if (item == 'skill-row') expect(find.text('Review'), findsWidgets);
             if (state == 'signing-out' || state == 'sign-out-failed') {
               await tester.tap(find.text(locale == 'en' ? 'Sign out' : '退出登录'));

@@ -18,6 +18,7 @@ final class CloudSyncState {
     this.metadataUnavailable = false,
     this.exclusions = const {},
     this.applying = const {},
+    this.starting = const {},
     this.installedSkillIds = const {},
     this.bootstrapCompleted = false,
     this.notice,
@@ -30,7 +31,7 @@ final class CloudSyncState {
   final Set<String> metadataWaitingSkillIds;
   final Map<String, MetadataLimit> vocabularyAttention;
   final bool metadataUnavailable;
-  final Set<String> exclusions, applying, installedSkillIds;
+  final Set<String> exclusions, applying, starting, installedSkillIds;
   final bool bootstrapCompleted;
   final CloudSyncNotice? notice;
 
@@ -80,7 +81,9 @@ final class CloudSyncState {
         attention: null,
       ),
       _ when link == null => (
-        status: CloudSkillSyncStatus.deviceOnly,
+        status: starting.contains(skillId)
+            ? CloudSkillSyncStatus.waiting
+            : CloudSkillSyncStatus.deviceOnly,
         attention: null,
       ),
       _ when link.clientKey != null => (
@@ -129,6 +132,7 @@ final class CloudSyncRuntime {
   late final FeedCheckScheduler _scheduler;
   final _updates = StreamController<CloudSyncState>.broadcast();
   final _applying = <String>{};
+  final _starting = <String>{};
   final _installed = <String>{};
   Future<void> _tail = Future.value();
   Future<void>? _closeFuture;
@@ -169,6 +173,38 @@ final class CloudSyncRuntime {
       _applying.remove(skillId);
     }
     _publish(_snapshot.links, _snapshot.exclusions);
+  }
+
+  Future<Set<String>> startDeviceOnlySkills(Iterable<String> ids) async {
+    if (_stopped) return ids.toSet();
+    final pending = ids.where((id) {
+      return !_snapshot.links.containsKey(id) &&
+          _snapshot.skill(id).status == CloudSkillSyncStatus.deviceOnly &&
+          _starting.add(id);
+    }).toList();
+    if (pending.isEmpty) return {};
+    final unstarted = <String>{};
+    _publish(_snapshot.links, _snapshot.exclusions);
+    try {
+      for (final id in pending) {
+        try {
+          await runAction((reconciler) async {
+            // A Feed Check can link a Skill after the Workspace publishes it.
+            if (_snapshot.links.containsKey(id) ||
+                _snapshot.skill(id).status != CloudSkillSyncStatus.waiting) {
+              return const SkillDeviceOnly();
+            }
+            return reconciler.startSyncing(id);
+          });
+        } on Object {
+          unstarted.add(id);
+        }
+      }
+    } finally {
+      _starting.removeAll(pending);
+      _publish(_snapshot.links, _snapshot.exclusions);
+    }
+    return unstarted;
   }
 
   Future<SyncOutcome> reconcileSkill(String skillId) =>
@@ -325,6 +361,7 @@ final class CloudSyncRuntime {
       metadataUnavailable: _reconciler.metadataUnavailable,
       exclusions: Set.unmodifiable(exclusions),
       applying: Set.unmodifiable(_applying),
+      starting: Set.unmodifiable(_starting),
       bootstrapCompleted: _bootstrapped,
       installedSkillIds: Set.unmodifiable(_installed),
       notice: _notice,

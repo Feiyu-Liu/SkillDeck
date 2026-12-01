@@ -1030,5 +1030,27 @@
   "cloudIncomingReviewTitle": "Update from another device",
   "cloudIncomingDraftWarning": "Updating replaces your Draft with this version. Your Draft can't be recovered.",
   "cloudDiscardDraftAndUpdate": "Discard Draft and update",
-  "cloudConflictTitle": "Resolve conflict"
+  "cloudConflictTitle": "Resolve conflict",
+  "cloudSyncAllTitle": "Sync all Skills",
+  "cloudSyncAllOn": "Every Skill on this Mac syncs, including ones you add later. You can still turn off sync for a single Skill.",
+  "cloudSyncAllOff": "Only the Skills you turn on sync.",
+  "cloudSyncAllConfirmTitle": "{count, plural, =1{Sync 1 Skill?} other{Sync {count} Skills?}}",
+  "@cloudSyncAllConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudSyncAllConfirm": "They upload to SkillDeck Cloud and appear on your other Macs.",
+  "cloudSyncAllConfirmAction": "Sync",
+  "installedInactiveHint": "{count, plural, =1{1 more Skill isn't active for any Agent.} other{{count} more Skills aren't active for any Agent.}}",
+  "@installedInactiveHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "installedInactiveShow": "Show"
 }
