@@ -390,6 +390,37 @@ void main() {
     }
   }
 
+  testWidgets('automatic session check keeps the offline row visible', (
+    tester,
+  ) async {
+    final store = InMemoryCloudSessionStore();
+    await store.write(StoredCloudSession(origin: _originValue, token: _token));
+    final check = Completer<http.Response>();
+    var requests = 0;
+    await _pumpSettings(
+      tester,
+      store,
+      MockClient((_) async {
+        requests++;
+        return requests == 1 ? http.Response('', 503) : check.future;
+      }),
+    );
+    const offline = 'Offline. Your session could not be checked.';
+    expect(find.text(offline), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 17));
+    expect(requests, 2);
+    expect(find.text('Checking your session…'), findsNothing);
+    expect(find.text(offline), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(_signOutButton, findsOneWidget);
+
+    check.complete(http.Response('null', 200));
+    await tester.pumpAndSettle();
+    expect(_signInButton, findsOneWidget);
+    expect(find.text(offline), findsNothing);
+  });
+
   testWidgets(
     'displays the cached account at offline launch and can sign out',
     (tester) async {
