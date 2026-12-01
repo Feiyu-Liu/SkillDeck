@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../api/cloud_values.dart';
+import '../api/store_values.dart';
 
 /// Versioned, credential-free provenance with portable source identity.
 final class PortableSource {
@@ -31,6 +32,35 @@ final class PortableSource {
     _remote(locator);
     _relative(skillPath);
   }
+  PortableSource.cloudRelease({
+    required String origin,
+    required String channelId,
+    required String releaseId,
+    required String slug,
+    required String displayLabel,
+  }) : _json = {
+         'version': 1,
+         'type': 'cloudRelease',
+         'origin': origin,
+         'channelId': storeId(channelId),
+         'releaseId': storeId(releaseId),
+         'slug': storeSlug(slug),
+         'displayLabel': displayLabel,
+       } {
+    final uri = Uri.tryParse(origin);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.authority.contains('@') ||
+        uri.path.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        origin.trim() != origin) {
+      throw ArgumentError('Invalid Store origin');
+    }
+    _displayLabel(displayLabel);
+  }
+
   PortableSource.deviceBound({
     required String originSourceType,
     required String originDeviceLabel,
@@ -71,6 +101,13 @@ final class PortableSource {
         locator: jsonString(m['locator']),
         skillPath: jsonString(m['skillPath']),
       ),
+      'cloudRelease' => PortableSource.cloudRelease(
+        origin: jsonString(m['origin']),
+        channelId: jsonString(m['channelId']),
+        releaseId: jsonString(m['releaseId']),
+        slug: jsonString(m['slug']),
+        displayLabel: jsonString(m['displayLabel']),
+      ),
       'deviceBound' => PortableSource.deviceBound(
         originSourceType: jsonString(m['originSourceType']),
         originDeviceLabel: jsonString(m['originDeviceLabel']),
@@ -84,6 +121,12 @@ final class PortableSource {
   /// Compares source identity without treating display labels as replacement.
   /// Legacy device-bound values without an ID retain full-value comparison.
   bool sameSourceAs(PortableSource other) {
+    if (_json['type'] == 'cloudRelease' &&
+        other._json['type'] == 'cloudRelease') {
+      return Uri.parse(_json['origin'] as String) ==
+              Uri.parse(other._json['origin'] as String) &&
+          _json['channelId'] == other._json['channelId'];
+    }
     if (isDeviceBound &&
         other.isDeviceBound &&
         _json['originSourceId'] != null &&
@@ -102,11 +145,15 @@ final class PortableSource {
 }
 
 void _label(String value) {
+  _displayLabel(value);
+  if (value.contains('/') || value.contains(r'\') || value.contains(':')) {
+    throw ArgumentError('Invalid portable source label');
+  }
+}
+
+void _displayLabel(String value) {
   if (value.trim().isEmpty ||
       value.runes.length > 256 ||
-      value.contains('/') ||
-      value.contains(r'\') ||
-      value.contains(':') ||
       RegExp(r'[\x00-\x1f\x7f-\x9f]').hasMatch(value)) {
     throw ArgumentError('Invalid portable source label');
   }

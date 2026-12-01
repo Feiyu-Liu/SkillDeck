@@ -8,6 +8,7 @@ import '../api/cloud_result.dart';
 import '../api/cloud_values.dart';
 import '../api/metadata_values.dart';
 import '../feed_check_scheduler.dart';
+import '../api/store_values.dart';
 import '../sign_in/cloud_sign_in.dart';
 import 'portable_source.dart';
 import 'metadata_reconciler.dart';
@@ -47,11 +48,16 @@ final class Reconciler {
     required this.workspace,
     required this.state,
     required this.scratchDirectory,
+    this.onEntitlementsChanged,
   });
   final CloudApi api;
   final SyncWorkspace workspace;
   final SyncStateStore state;
   final String scratchDirectory;
+
+  /// Receives the Account Change Feed entry and freshly read billing state.
+  final void Function(FeedEntry entry, BillingAccount account)?
+  onEntitlementsChanged;
   late final _metadata = MetadataReconciler(api, workspace, state, _failure);
   Map<String, SyncMetadataAttention> get metadataAttention =>
       Map.unmodifiable(_metadata.attention);
@@ -254,6 +260,22 @@ final class Reconciler {
       var pageSettled = true;
       final newLinks = <String>{};
       for (final entry in page.entries) {
+        if (entry.isEntitlements) {
+          final billing = await api.readEntitlements();
+          if (billing is CloudApiSuccess<BillingAccount>) {
+            onEntitlementsChanged?.call(entry, billing.value);
+            _retryAfter = billing.retryAfter ?? _retryAfter;
+          } else if (billing is ApiSignInRequired) {
+            _failure(billing);
+            return FeedCheckResult.success(retryAfter: _retryAfter);
+          } else {
+            if (billing is ApiUnavailable) {
+              _retryAfter = billing.retryAfter ?? _retryAfter;
+            }
+            pageSettled = false;
+          }
+          continue;
+        }
         if (!entry.isLineage || (await state.exclusions()).contains(entry.id)) {
           continue;
         }
@@ -458,6 +480,8 @@ final class Reconciler {
         await _unlink(link.managedSkillId, link.lineageId);
         return const SkillRemoved();
       }
+      final source = _readPortableSource(remote);
+      if (source == null) return const UnreadableLineage();
       if (local == null) {
         final removed = await api.remove(remote.id);
         if (removed is! CloudApiSuccess<Lineage> && removed is! ApiNotFound) {
@@ -466,7 +490,7 @@ final class Reconciler {
         await _unlink(link.managedSkillId, link.lineageId);
         return const SkillRemoved();
       }
-      final source = PortableSource.fromJson(remote.source), head = remote.head;
+      final head = remote.head;
       final newerGeneration = remote.generation > link.generation;
       // A new remote Generation with our changed local epoch and matching
       // bytes can acknowledge a Generation change whose response was lost.
@@ -915,7 +939,14 @@ final class Reconciler {
         managedSkillId: linked.managedSkillId,
       );
     }
-    final source = PortableSource.fromJson(remote.source), head = remote.head!;
+    final source = _readPortableSource(remote), head = remote.head!;
+    if (source == null) {
+      return (
+        outcome: const UnreadableLineage(),
+        installed: null,
+        managedSkillId: null,
+      );
+    }
     final existing = (await workspace.listSkills())
         .where(
           (s) =>
@@ -1115,6 +1146,8 @@ final class Reconciler {
     if (remote.state != LineageState.live || remote.head == null) {
       return _reconcile(link, remote: remote);
     }
+    final source = _readPortableSource(remote);
+    if (source == null) return const UnreadableLineage();
     final head = remote.head!,
         applied = await _download(
           remote,
@@ -1124,7 +1157,7 @@ final class Reconciler {
             packPath: path,
             effective: head.effective,
             upstream: head.upstream,
-            source: PortableSource.fromJson(remote.source),
+            source: source,
             expectedSourceEpoch:
                 remote.generation > link.generation && link.effective != null
                 ? local.sourceEpoch
@@ -1161,4 +1194,14 @@ String _uuid() {
   bytes[8] = (bytes[8] & 63) | 128;
   final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+PortableSource? _readPortableSource(Lineage lineage) {
+  try {
+    return PortableSource.fromJson(lineage.source);
+  } on FormatException {
+    return null;
+  } on ArgumentError {
+    return null;
+  }
 }

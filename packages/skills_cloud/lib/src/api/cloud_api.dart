@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +12,9 @@ import '../sign_in/cloud_sign_in.dart';
 import 'cloud_result.dart';
 import 'cloud_values.dart';
 import 'metadata_values.dart';
+import 'store_values.dart';
+
+part 'store_api.dart';
 
 /// Cloud API over the App's injected platform client. Owns no HTTP client.
 final class CloudApi {
@@ -25,6 +29,9 @@ final class CloudApi {
   static const maxPackBytes = 16 * 1024 * 1024;
   static const _maxJsonBytes = 4 * 1024 * 1024;
   static final _opaqueId = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+  Future<CloudApiResult<BillingAccount>> readEntitlements() =>
+      _json('GET', '/v0/billing/account', BillingAccount.fromJson);
 
   Future<CloudApiResult<LibraryPage>> listLibrary({
     String? cursor,
@@ -252,14 +259,17 @@ final class CloudApi {
     T Function(Object?) decode, {
     Map<String, String>? query,
     Map<String, Object?>? body,
+    bool authenticated = true,
   }) async {
-    final session = await _session();
-    if (session == null) return const ApiSignInRequired();
+    final session = authenticated ? await _session() : null;
+    if (authenticated && session == null) return const ApiSignInRequired();
     final request = http.AbortableRequest(
       method,
       origin.resolve(path).replace(queryParameters: query),
     )..followRedirects = false;
-    request.headers['authorization'] = 'Bearer ${session.token}';
+    if (session != null) {
+      request.headers['authorization'] = 'Bearer ${session.token}';
+    }
     if (body != null) {
       request.headers['content-type'] = 'application/json';
       request.body = jsonEncode(body);
@@ -293,7 +303,13 @@ final class CloudApi {
     final delay = _retryAfter(response.headers['retry-after']);
     if (response.statusCode == 401) {
       await response.stream.listen((_) {}).cancel();
-      await _sessions.delete(origin);
+      if (request.headers.containsKey('authorization')) {
+        final current = await _session();
+        if (current != null &&
+            request.headers['authorization'] == 'Bearer ${current.token}') {
+          await _sessions.delete(origin);
+        }
+      }
       return const ApiSignInRequired();
     }
     if (response.statusCode == 429 || response.statusCode >= 500) {
@@ -329,6 +345,8 @@ final class CloudApi {
       (400, 'invalidRequest') => const ApiInvalidRequest(),
       (403, 'storageLimitReached') => const ApiStorageLimitReached(),
       (404, 'notFound') => const ApiNotFound(),
+      (403, 'entitlementRequired') => const ApiEntitlementRequired(),
+      (410, 'releaseWithdrawn') => const ApiReleaseWithdrawn(),
       (410, 'cursorExpired') => const ApiCursorExpired(),
       (409, 'staleHead') => ApiStaleHead(Lineage.fromJson(error['lineage'])),
       (409, 'wrongGeneration') =>
@@ -419,10 +437,22 @@ final class CloudApi {
     required int generation,
     required PackDigest digest,
     required String path,
+  }) => _downloadPack(
+    _packPath(id, generation, digest),
+    path: path,
+    digest: digest,
+    authenticated: true,
+  );
+
+  Future<CloudApiResult<String>> _downloadPack(
+    String endpoint, {
+    required PackDigest digest,
+    required String path,
+    required bool authenticated,
+    bool store = false,
   }) async {
-    final packUri = origin.resolve(_packPath(id, generation, digest));
-    final session = await _session();
-    if (session == null) return const ApiSignInRequired();
+    final session = authenticated ? await _session() : null;
+    if (authenticated && session == null) return const ApiSignInRequired();
     final file = File(path), abort = Completer<void>();
     RandomAccessFile? output;
     var created = false, complete = false;
@@ -432,10 +462,12 @@ final class CloudApi {
       output = await file.open(mode: FileMode.writeOnly);
       final request = http.AbortableRequest(
         'GET',
-        packUri,
+        origin.resolve(endpoint),
         abortTrigger: abort.future,
       )..followRedirects = false;
-      request.headers['authorization'] = 'Bearer ${session.token}';
+      if (session != null) {
+        request.headers['authorization'] = 'Bearer ${session.token}';
+      }
       final response = await _client.send(request);
       if (response.statusCode != 200) {
         return await _jsonResponse(
@@ -445,6 +477,9 @@ final class CloudApi {
         );
       }
       final declared = int.tryParse(response.headers['content-length'] ?? '');
+      if (store && declared != null && declared > maxPackBytes) {
+        return const ApiPackTooLarge(PackSizeLimit.packed);
+      }
       if (declared == null ||
           declared < 0 ||
           declared > maxPackBytes ||
@@ -458,6 +493,9 @@ final class CloudApi {
             response.stream
                 .map((chunk) {
                   size += chunk.length;
+                  if (store && size > maxPackBytes) {
+                    throw const _PackOverBound();
+                  }
                   if (size > declared) {
                     throw const FormatException('cloud_protocol');
                   }
@@ -469,13 +507,20 @@ final class CloudApi {
                 }),
           )
           .single;
-      if (size != declared || hash.toString() != digest.value) {
+      if (size != declared) {
         return const ApiUnavailable(CloudFailureCode.protocol);
+      }
+      if (hash.toString() != digest.value) {
+        return store
+            ? const ApiDigestMismatch()
+            : const ApiUnavailable(CloudFailureCode.protocol);
       }
       await output.close();
       output = null;
       complete = true;
       return CloudApiSuccess(path);
+    } on _PackOverBound {
+      return const ApiPackTooLarge(PackSizeLimit.packed);
     } on FormatException {
       return const ApiUnavailable(CloudFailureCode.protocol);
     } on ArgumentError {
@@ -486,10 +531,17 @@ final class CloudApi {
       return const ApiUnavailable(CloudFailureCode.network);
     } finally {
       if (!abort.isCompleted) abort.complete();
-      await output?.close();
-      if (created && !complete) await file.delete();
+      try {
+        await output?.close();
+      } finally {
+        if (created && !complete) await file.delete();
+      }
     }
   }
+}
+
+final class _PackOverBound implements Exception {
+  const _PackOverBound();
 }
 
 /// File.openRead is consumed only after the client finalizes the request. This
@@ -545,6 +597,19 @@ Duration? _retryAfter(String? value) {
 
 Set<String> _allowedErrors(http.BaseRequest request) {
   final path = request.url.path;
+  if (path == '/v0/store/changes') {
+    return {'invalidRequest', 'cursorExpired'};
+  }
+  if (path.startsWith('/v0/store/')) {
+    return {
+      'invalidRequest',
+      'notFound',
+      if (path.endsWith('/pack')) ...[
+        'entitlementRequired',
+        'releaseWithdrawn',
+      ],
+    };
+  }
   if (path == '/v0/library' || path == '/v0/feed') {
     return {'invalidRequest', 'cursorExpired'};
   }

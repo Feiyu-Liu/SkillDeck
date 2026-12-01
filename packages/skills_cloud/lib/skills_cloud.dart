@@ -5,6 +5,8 @@ export 'src/sign_in/cloud_session_store.dart';
 export 'src/sign_in/cloud_sign_in.dart';
 export 'src/api/cloud_api.dart';
 export 'src/api/cloud_result.dart';
+export 'src/api/store_values.dart' hide storeId, storeSlug;
+export 'src/store_check.dart';
 export 'src/api/cloud_values.dart'
     show
         PackDigest,

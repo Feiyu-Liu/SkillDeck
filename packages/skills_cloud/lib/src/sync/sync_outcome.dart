@@ -13,6 +13,11 @@ final class SkillDeviceOnly extends SyncOutcome {
   const SkillDeviceOnly();
 }
 
+/// This client cannot decode the Lineage's Portable Source.
+final class UnreadableLineage extends SyncOutcome {
+  const UnreadableLineage();
+}
+
 final class SkillRemoved extends SyncOutcome {
   const SkillRemoved();
 }

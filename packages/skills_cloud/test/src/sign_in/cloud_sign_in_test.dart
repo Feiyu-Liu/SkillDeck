@@ -126,6 +126,13 @@ void main() {
         expect(read.headers['authorization'], 'Bearer $sessionToken');
 
         final account = (result.value! as CloudSignInSucceeded).account;
+        final billing = service.on('/v0/billing/account').single;
+        expect(billing.headers['authorization'], 'Bearer $sessionToken');
+        final entitlements =
+            (result.value as CloudSignInSucceeded).entitlements
+                as CloudApiSuccess<BillingAccount>;
+        expect(entitlements.value.status, BillingPlanStatus.pastDue);
+        expect(entitlements.value.entitlements, ['pro']);
         expect(account.id, 'account-1');
         expect(account.email, accountEmail);
         expect(account.sessionExpiresAt, DateTime.utc(2026, 12, 26));

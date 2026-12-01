@@ -10,6 +10,7 @@ import '../api/metadata_values.dart';
 import 'fake_pack.dart';
 
 part 'fake_metadata_service.dart';
+part 'fake_store_service.dart';
 
 /// Contract fake behind a real package:http client, with explicit fault controls.
 final class FakeCloudService {
@@ -41,6 +42,31 @@ final class FakeCloudService {
         })
       >[];
   final requests = <({String method, String path})>[];
+  final storeChannels = <String, Map<String, Object?>>{};
+  final storeReleases = <(String, String), Map<String, Object?>>{};
+  final storePacks = <(String, String), List<int>>{};
+  final storeMedia = <String, ({List<int> bytes, String contentType})>{};
+  final storeChanges = <Map<String, Object?>>[];
+  int storeFeedFloor = 0;
+  int storeFeedPageSize = 1000;
+
+  void setBilling(
+    String account, {
+    required String status,
+    String? plan,
+    required List<String> entitlements,
+  }) {
+    final a = _accounts.putIfAbsent(account, _Account.new);
+    final previous = a.entitlements;
+    a.entitlements = List.unmodifiable(entitlements);
+    a.plan = plan;
+    a.planStatus = status;
+    if (jsonEncode(previous) != jsonEncode(entitlements)) {
+      a.entitlementsVersion++;
+      a.feed['entitlements:account'] = ++a.sequence;
+    }
+  }
+
   int _nextId = 0;
   String session(String account, {String deviceName = 'Test device'}) {
     final token = 'fake-session-${_nextId++}';
@@ -132,12 +158,20 @@ final class FakeCloudService {
     final session = token == null
         ? null
         : _sessions[token.replaceFirst('Bearer ', '')];
+    final path = r.url.path, parts = r.url.pathSegments;
+    if (path.startsWith('/v0/store/')) return _store(r, session);
     if (session == null || !token!.startsWith('Bearer ')) {
       return _json({'error': 'unauthorized'}, 401);
     }
     final a = _accounts.putIfAbsent(session.account, _Account.new);
     _sweep(a);
-    final path = r.url.path, parts = r.url.pathSegments;
+    if (path == '/v0/billing/account' && r.method == 'GET') {
+      return _json({
+        'status': a.planStatus,
+        'plan': a.plan,
+        'entitlements': a.entitlements,
+      });
+    }
     final allowed = path == '/v0/library'
         ? {'cursor', 'limit', if (supportsMetadata) 'include'}
         : path == '/v0/feed'
@@ -212,6 +246,13 @@ final class FakeCloudService {
       final page = rows.take(limit).toList();
       return _json({
         'entries': page.map((e) {
+          if (e.key == 'entitlements:account') {
+            return {
+              'kind': 'entitlements',
+              'id': 'account',
+              'version': a.entitlementsVersion,
+            };
+          }
           if (e.key == 'tagVocabulary:vocabulary') {
             return {
               'kind': 'tagVocabulary',
@@ -551,6 +592,10 @@ final class _Account {
   final keys = <String, String>{};
   final feed = <String, int>{};
   int sequence = 0, floor = 0;
+  int entitlementsVersion = 0;
+  String? plan;
+  String planStatus = 'none';
+  List<String> entitlements = const [];
   final tags = <String, CloudTag>{};
   final tagAliases = <String, String>{};
   final endedTags = <String, String?>{};

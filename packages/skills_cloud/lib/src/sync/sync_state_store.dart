@@ -45,7 +45,7 @@ final class SyncLink {
 final class InMemorySyncStateStore implements SyncStateStore {
   final _links = <String, SyncLink>{};
   final _excluded = <String>{};
-  String? _feed, _workspace;
+  String? _feed, _workspace, _store;
   SyncMetadataState _metadata = const SyncMetadataState();
   @override
   Future<SyncMetadataState> metadataState() async => _metadata;
@@ -71,6 +71,12 @@ final class InMemorySyncStateStore implements SyncStateStore {
   @override
   Future<void> setFeedCursor(String? cursor) async {
     _feed = cursor;
+  }
+
+  Future<String?> storeCursor() async => _store;
+
+  Future<void> setStoreCursor(String cursor) async {
+    _store = cursor;
   }
 
   @override

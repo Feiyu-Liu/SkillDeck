@@ -157,6 +157,7 @@ final class FeedEntry {
   final String kind;
   final String id;
   final int version;
+  bool get isEntitlements => kind == 'entitlements' && id == 'account';
   bool get isLineage => kind == 'lineage';
   bool get isMetadata => kind == 'metadata';
   bool get isTagVocabulary => kind == 'tagVocabulary';
