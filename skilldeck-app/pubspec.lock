@@ -1093,6 +1093,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  skills_resources:
+    dependency: "direct main"
+    description:
+      path: "../packages/skills_resources"
+      relative: true
+    source: path
+    version: "0.0.1"
   skills_translation:
     dependency: "direct main"
     description:
@@ -1417,5 +1424,5 @@ packages:
     source: hosted
     version: "3.1.4"
 sdks:
-  dart: ">=3.13.0 <4.0.0"
+  dart: ">=3.14.0 <4.0.0"
   flutter: ">=3.50.0"

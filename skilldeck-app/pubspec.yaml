@@ -66,6 +66,8 @@ dependencies:
     path: ../packages/skilldeck_cli
   skills_cloud:
     path: ../packages/skills_cloud
+  skills_resources:
+    path: ../packages/skills_resources
   skills_workspace:
     path: ../packages/skills_workspace
   skills_translation:

@@ -16,6 +16,7 @@ import 'package:skills_manager/shared/platform/mac_app_menu.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 import 'package:skills_manager/shared/widgets/app_notification_host.dart';
 import 'package:skills_manager/shared/widgets/app_notification_scope.dart';
+import 'package:skills_manager/features/resources/resource_providers.dart';
 import 'package:skills_manager/features/settings/models/app_settings.dart';
 import 'package:skills_manager/features/settings/presentation/view_models/appearance_mode.dart';
 import 'package:skills_manager/features/settings/settings_providers.dart';
@@ -137,6 +138,7 @@ class _SkillsManagerAppState extends ConsumerState<SkillsManagerApp>
   Widget build(BuildContext context) {
     ref.watch(appUpdateCoordinatorProvider);
     ref.watch(workspaceSnapshotProvider);
+    ref.watch(resourceRepositoryProvider);
     ref.watch(commandHostProvider);
     ref.watch(cloudSyncRuntimeProvider);
     ref.watch(storeCheckRuntimeProvider);

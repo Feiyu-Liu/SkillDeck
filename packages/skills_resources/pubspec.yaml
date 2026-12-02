@@ -1,0 +1,21 @@
+name: skills_resources
+description: Transactional local Resource Library for SkillDeck.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  archive: 4.1.0
+  crypto: ^3.0.7
+  drift: 2.34.3
+  path: ^1.9.1
+  sqlite3: 3.5.2
+  uuid: ^4.6.0
+
+dev_dependencies:
+  build_runner: ^2.4.15
+  drift_dev: 2.34.5
+  flutter_lints: ^6.0.0
+  test: ^1.28.0
