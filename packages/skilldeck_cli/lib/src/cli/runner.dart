@@ -38,7 +38,8 @@ Future<int> runSkilldeck(
       );
     } else if (!result.ok) {
       if (result.results.isNotEmpty ||
-          result.error?.code == 'ambiguousSource') {
+          result.error?.code == 'ambiguousSource' ||
+          result.error?.code == 'waitTimedOut') {
         out.writeln(renderHumanResult(result, arguments: requestArguments));
       }
       err.writeln(result.error!.message);
@@ -98,15 +99,33 @@ Future<int> runSkilldeck(
       // Best effort on platforms without signal support.
     }
     requestArguments = parsed.requestArguments;
-    final executing = (appLauncher ?? AppLauncher(runDirectory: runDirectory))
-        .execute(
-          CommandRequest(command: command, arguments: parsed.requestArguments),
-          noLaunch: parsed.noLaunch,
-          cancelled: interrupted.future,
-          onStarting: json
-              ? null
-              : () => err.writeln('Starting SkillDeck in the background…'),
-        );
+    final launcher = appLauncher ?? AppLauncher(runDirectory: runDirectory);
+    Future<CommandResult> execute() async {
+      final submitted = await launcher.execute(
+        CommandRequest(command: command, arguments: parsed.requestArguments),
+        noLaunch: parsed.noLaunch,
+        cancelled: interrupted.future,
+        onStarting: json
+            ? null
+            : () => err.writeln('Starting SkillDeck in the background…'),
+      );
+      final wait = parsed.gatewayWait;
+      if (wait == null ||
+          !submitted.ok ||
+          submitted.data['jobId'] is! String ||
+          interrupted.isCompleted) {
+        return submitted;
+      }
+      return _waitForGatewayJob(
+        launcher,
+        submitted,
+        wait,
+        parsed.gatewayOut,
+        interrupted.future,
+      );
+    }
+
+    final executing = execute();
     final result = await Future.any([
       executing,
       interrupted.future.then(
@@ -131,11 +150,13 @@ Future<int> runSkilldeck(
       final code = gatewayFailureMessages.containsKey(result.error!.code)
           ? result.error!.code
           : 'gatewayUnavailable';
-      final safe = CommandResult.failure(
-        result.command,
-        code,
-        gatewayFailureMessages[code]!,
-      );
+      final safe = code == 'waitTimedOut'
+          ? result
+          : CommandResult.failure(
+              result.command,
+              code,
+              gatewayFailureMessages[code]!,
+            );
       emit(safe);
       return commandExitCode(safe);
     }
@@ -191,5 +212,82 @@ Future<int> runSkilldeck(
     return CliExitCode.failed.value;
   } finally {
     await signalSubscription?.cancel();
+  }
+}
+
+Future<CommandResult> _waitForGatewayJob(
+  AppLauncher launcher,
+  CommandResult submitted,
+  Duration budget,
+  String? out,
+  Future<void> interrupted,
+) async {
+  const interval = Duration(seconds: 10);
+  final elapsed = Stopwatch()..start();
+  final id = submitted.data['jobId'] as String;
+  final stop = Completer<void>();
+  final deadline = Timer(budget, () {
+    if (!stop.isCompleted) stop.complete();
+  });
+  unawaited(
+    interrupted.then((_) {
+      if (!stop.isCompleted) stop.complete();
+    }),
+  );
+  var latest = submitted;
+  try {
+    while (!stop.isCompleted && elapsed.elapsed < budget) {
+      final next = await Future.any([
+        launcher
+            .execute(
+              CommandRequest(command: 'tool.job', arguments: {'jobId': id}),
+              noLaunch: true,
+              cancelled: stop.future,
+            )
+            .then<CommandResult?>(
+              (result) => result,
+              onError: (Object error, StackTrace stack) {
+                if (stop.isCompleted) return null;
+                Error.throwWithStackTrace(error, stack);
+              },
+            ),
+        stop.future.then((_) => null),
+      ]);
+      if (next == null) break;
+      if (!next.ok) return next;
+      latest = next;
+      switch (latest.data['status']) {
+        case 'succeeded':
+          return out == null
+              ? latest
+              : await launcher.execute(
+                  CommandRequest(
+                    command: 'tool.job',
+                    arguments: {'jobId': id, 'out': out},
+                  ),
+                  noLaunch: true,
+                  cancelled: interrupted,
+                );
+        case 'refunded':
+          return latest;
+      }
+      final delay = Completer<void>();
+      final timer = Timer(interval, delay.complete);
+      await Future.any([delay.future, stop.future]);
+      timer.cancel();
+    }
+    if (elapsed.elapsed < budget && !stop.isCompleted) await stop.future;
+    return CommandResult(
+      ok: false,
+      command: 'tool.job',
+      data: {'jobId': id, 'status': latest.data['status']},
+      error: CommandError(
+        code: 'waitTimedOut',
+        message: gatewayFailureMessages['waitTimedOut']!,
+      ),
+    );
+  } finally {
+    deadline.cancel();
+    if (!stop.isCompleted) stop.complete();
   }
 }

@@ -54,6 +54,10 @@ final class FakeCloudService {
         String,
         (int, Map<String, Object?>) Function(String, Map<String, Object?>)
       >{};
+  final gatewayJobTools = <String>{};
+  final gatewayJobs = <String, Map<String, Object?> Function()>{};
+  final gatewayUploads = <List<int>>[];
+  final gatewayFiles = <String, ({List<int> bytes, String contentType})>{};
   int storeFeedFloor = 0;
   int storeFeedPageSize = 1000;
 
@@ -167,6 +171,7 @@ final class FakeCloudService {
         : _sessions[token.replaceFirst('Bearer ', '')];
     final path = r.url.path, parts = r.url.pathSegments;
     if (path.startsWith('/v0/store/')) return _store(r, session);
+    if (path.startsWith('/v0/gateway/files/')) return _gateway(r);
     if (session == null || !token!.startsWith('Bearer ')) {
       return _json({'error': 'unauthorized'}, 401);
     }

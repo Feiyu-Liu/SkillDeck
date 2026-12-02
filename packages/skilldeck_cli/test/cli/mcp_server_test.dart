@@ -78,7 +78,7 @@ void main() {
         final tools = (await response(2))['result']['tools'] as List;
         expect(tools.map((tool) => tool['name']), [
           'list_skills',
-          if (signedIn) 'fixture_echo',
+          if (signedIn) ...['job_status', 'fixture_echo', 'fixture_job'],
         ]);
         expect(tools.first['annotations']['readOnlyHint'], isTrue);
         expect(
@@ -123,8 +123,11 @@ void main() {
         }
         expect(connects, 2);
         if (signedIn) {
-          expect(tools.last['inputSchema'], _schema);
-          expect(tools.last['description'], 'Echo a fixture. Costs 1 credit.');
+          final echo = tools.firstWhere(
+            (tool) => tool['name'] == 'fixture_echo',
+          );
+          expect(echo['inputSchema'], _schema);
+          expect(echo['description'], 'Echo a fixture. Costs 1 credit.');
           for (final (id, text) in [(5, 'hello'), (6, 'reject')]) {
             send({
               'jsonrpc': '2.0',
@@ -154,6 +157,28 @@ void main() {
                 gatewayFailureMessages['invalidInput'],
               );
             }
+          }
+        }
+        if (signedIn) {
+          for (final (id, name, arguments, command) in [
+            (7, 'fixture_job', <String, Object?>{}, 'tool.call'),
+            (
+              8,
+              'job_status',
+              <String, Object?>{'jobId': 'job_fixture'},
+              'tool.job',
+            ),
+          ]) {
+            send({
+              'jsonrpc': '2.0',
+              'id': id,
+              'method': 'tools/call',
+              'params': {'name': name, 'arguments': arguments},
+            });
+            final result = (await response(id))['result'] as Map;
+            expect(result['structuredContent']['jobId'], 'job_fixture');
+            expect(host.requests.last.command, command);
+            expect(host.requests.last.arguments.containsKey('out'), isFalse);
           }
         }
         expect(out.toString(), isNot(contains('/private')));
@@ -196,7 +221,25 @@ final class _Host implements CommandHostConnection {
               'description': 'Echo a fixture. Costs 1 credit.',
               'inputSchema': _schema,
             },
+            {
+              'name': 'fixture_job',
+              'kind': 'job',
+              'description': 'Submit a fixture.',
+              'inputSchema': _schema,
+            },
           ],
+        },
+      );
+    }
+    if (request.command == 'tool.job' ||
+        request.arguments['name'] == 'fixture_job') {
+      return CommandResult(
+        ok: true,
+        command: request.command,
+        data: {
+          'jobId': 'job_fixture',
+          'status': request.command == 'tool.job' ? 'succeeded' : 'queued',
+          'credits': 2,
         },
       );
     }

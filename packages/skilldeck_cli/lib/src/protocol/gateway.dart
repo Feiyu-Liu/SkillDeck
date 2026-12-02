@@ -10,5 +10,9 @@ const gatewayFailureMessages = <String, String>{
   'toolUnavailable': 'The tool did not finish. Your credits were returned.',
   'toolFailed':
       'The tool did not finish. Your credits will be returned shortly.',
+  'tooManyJobs': 'Too many jobs are running. Wait for one to finish.',
+  'jobNotFound': 'No job has this id.',
+  'waitTimedOut':
+      'The job is still running. Run skilldeck tool job <jobId> later.',
   'gatewayUnavailable': 'Could not reach SkillDeck. Try again later.',
 };

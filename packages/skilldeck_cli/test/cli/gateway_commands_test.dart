@@ -50,7 +50,7 @@ void main() {
       <String>[],
       ['--input', '!'],
       ['--input', '[1]'],
-      ['--input', '{"text":"${'é' * 33000}"}'],
+      ['--input', '{"text":"${'é' * 8200}"}'],
       ['--input', '{}', '--input-file', '/never-read'],
       ['--input-file', '/does-not-exist'],
       ['--input', '{}', '--out', 'renders'],
@@ -113,6 +113,92 @@ void main() {
     expect(jsonDecode(json.out), {'result': 'hello', 'credits': 3});
   });
 
+  test('resolves upload and output paths and enforces 16 KiB', () async {
+    final temp = await Directory.systemTemp.createTemp('jobs-');
+    addTearDown(() => temp.delete(recursive: true));
+    await File('${temp.path}/photo.png').writeAsString('fixture');
+    final parsed = parse([
+      'tool',
+      'fixture_job',
+      '--input',
+      '{}',
+      '--file',
+      'uploadId=photo.png',
+      '--wait',
+      '600',
+      '--out',
+      'renders',
+    ], cwd: temp.path);
+    expect(parsed.gatewayWait, const Duration(seconds: 600));
+    expect(parsed.gatewayOut, '${temp.path}/renders');
+    expect(parsed.requestArguments['files'], {
+      'uploadId': '${temp.path}/photo.png',
+    });
+    expect(parse([...args, '--input', '{}']).gatewayWait, isNull);
+    expect(
+      parse(['tool', 'job', 'example', '--out', 'renders']).requestArguments,
+      {'jobId': 'example', 'out': '/work/renders'},
+    );
+    final atLimit = '{"text":"${'x' * (16 * 1024 - '{"text":""}'.length)}"}';
+    expect(parse([...args, '--input', atLimit]).command, 'tool.call');
+    expect(
+      () => parse([...args, '--input', '$atLimit ']),
+      throwsFormatException,
+    );
+  }, skip: Platform.isWindows);
+
+  test(
+    'job submission returns immediately unless --wait is supplied',
+    () async {
+      final requests = <CommandRequest>[];
+      CommandResult reply(CommandRequest request) {
+        requests.add(request);
+        return CommandResult(
+          ok: true,
+          command: request.command,
+          data: {
+            'jobId': 'job_fixture',
+            'status': request.command == 'tool.call' ? 'queued' : 'succeeded',
+            'credits': 2,
+            if (request.arguments['out'] != null)
+              'savedFiles': ['/tmp/test.png'],
+          },
+        );
+      }
+
+      const call = ['tool', 'fixture_job', '--input', '{}'];
+      expect((await run(call, reply)).out, 'job_fixture queued\n');
+      expect(requests.map((r) => r.command), ['tool.call']);
+      requests.clear();
+      expect(
+        (await run([...call, '--wait', '600', '--out', '/tmp'], reply)).out,
+        'job_fixture succeeded\n/tmp/test.png\n',
+      );
+      expect(requests.map((r) => r.command), [
+        'tool.call',
+        'tool.job',
+        'tool.job',
+      ]);
+      expect(requests[1].arguments, {'jobId': 'job_fixture'});
+      expect(requests[2].arguments, {'jobId': 'job_fixture', 'out': '/tmp'});
+    },
+  );
+
+  test('a pending job returns waitTimedOut with the job ID', () async {
+    final result = await run(
+      ['tool', 'fixture_job', '--input', '{}', '--wait', '1', '--json'],
+      (request) => CommandResult(
+        ok: true,
+        command: request.command,
+        data: {'jobId': 'job_fixture', 'status': 'queued', 'credits': 2},
+      ),
+    );
+    expect(result.exit, 1);
+    final document = jsonDecode(result.out) as Map;
+    expect(document['error']['code'], 'waitTimedOut');
+    expect(document['data']['jobId'], 'job_fixture');
+  });
+
   const exitCodes = {
     'signInRequired': 5,
     'notAllowed': 5,
@@ -120,6 +206,8 @@ void main() {
     'spendingLimitReached': 5,
     'invalidInput': 2,
     'toolNotFound': 2,
+    'jobNotFound': 2,
+    'tooManyJobs': 1,
     'rateLimited': 1,
     'toolUnavailable': 1,
     'toolFailed': 1,

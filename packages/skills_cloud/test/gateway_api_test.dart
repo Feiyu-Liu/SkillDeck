@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_cloud/testing.dart';
 import 'package:test/test.dart';
@@ -42,7 +44,7 @@ void main() {
     };
     final reply = await api.call('fixture_echo', {'text': nested});
     final result =
-        (reply as GatewaySuccess<({Object? result, int credits})>).value;
+        (reply as GatewaySuccess<GatewayCall>).value as GatewayInstant;
     expect(result.result, nested);
     expect(result.credits, 1);
     expect(service.requests.map((r) => r.path), [
@@ -86,7 +88,7 @@ void main() {
       );
       for (final input in [
         [],
-        {'text': '字' * 22000},
+        {'text': '字' * 5500},
         {'value': Object()},
       ]) {
         expect(
@@ -95,7 +97,7 @@ void main() {
         );
       }
       expect(service.requests, isEmpty);
-      final atLimit = 'x' * (64 * 1024 - '{"text":""}'.length);
+      final atLimit = 'x' * (16 * 1024 - '{"text":""}'.length);
       expect(
         await api.quote('fixture_echo', {'text': atLimit}),
         isA<GatewaySuccess<int>>(),
@@ -107,6 +109,97 @@ void main() {
         GatewayError.invalidInput,
       );
       expect(service.requests, hasLength(1));
+    },
+  );
+
+  test(
+    'upload, submit, read and stream output with the expected credentials',
+    () async {
+      const jobId = 'job_00000000-0000-4000-8000-000000000002';
+      final signature = 'opaque.${'a' * 43}';
+      final url = '$origin/v0/gateway/files/$signature';
+      final directory = await Directory.systemTemp.createTemp('t76b-cloud-');
+      addTearDown(() => directory.delete(recursive: true));
+      final bytes = [137, 80, 78, 71, 13, 10, 26, 10];
+      final source = await File('${directory.path}/input.png')
+          .writeAsBytes(bytes);
+      service.gatewayTools['fixture_job'] = (_, input) {
+        expect(
+          input['uploadId'],
+          'upload_00000000-0000-4000-8000-000000000001',
+        );
+        return (202, {'jobId': jobId, 'status': 'queued', 'credits': 2});
+      };
+      service.gatewayJobTools.add('fixture_job');
+      service.gatewayJobs[jobId] = () => {
+        'jobId': jobId,
+        'tool': 'fixture_job',
+        'status': 'succeeded',
+        'credits': 2,
+        'createdAt': '2026-12-03T00:00:00Z',
+        'files': [
+          {'url': url, 'contentType': 'image/png', 'bytes': bytes.length},
+        ],
+      };
+      service.gatewayFiles[signature] = (
+        contentType: 'image/png',
+        bytes: bytes,
+      );
+      service.beforeRequest = (request) async {
+        expect(request.followRedirects, isFalse);
+        expect(
+          request.headers['authorization'],
+          request.url.path.contains('/files/') ? isNull : 'Bearer $token',
+        );
+      };
+
+      final upload = await api.upload(source, 'image/png', bytes.length);
+      final uploadId = (upload as GatewaySuccess<String>).value;
+      expect(service.gatewayUploads.single, bytes);
+      final submitted = await api.call('fixture_job', {'uploadId': uploadId});
+      final submission =
+          (submitted as GatewaySuccess<GatewayCall>).value as GatewaySubmission;
+      expect(submission.jobId, jobId);
+      expect(submission.status, 'queued');
+      expect(submission.credits, 2);
+      final result = await api.readJob(jobId) as GatewaySuccess<GatewayJob>;
+      final file = result.value.files.single;
+      final target = File('${directory.path}/out.png');
+      final handle = await target.open(mode: FileMode.write);
+      try {
+        expect(
+          await api.downloadOutput(file, handle),
+          isA<GatewaySuccess<void>>(),
+        );
+        for (final badUrl in [
+          Uri.parse(
+            url.replaceFirst('gateway.example.test', 'different.example.test'),
+          ),
+          Uri.parse('$url?token=extra'),
+        ]) {
+          expect(
+            await api.downloadOutput((
+              url: badUrl,
+              contentType: file.contentType,
+              bytes: file.bytes,
+            ), handle),
+            isA<GatewayFailure<void>>(),
+          );
+        }
+      } finally {
+        await handle.close();
+      }
+      expect(await target.readAsBytes(), bytes);
+      expect(
+        service.requests.where((r) => r.path.contains('/files/')),
+        hasLength(1),
+      );
+      expect(
+        (await api.readJob(
+          'job_00000000-0000-4000-8000-000000000099',
+        ) as GatewayFailure).code,
+        GatewayError.jobNotFound,
+      );
     },
   );
 
@@ -124,7 +217,7 @@ void main() {
     (403, 'spendingLimitReached', GatewayError.spendingLimitReached),
     (404, 'toolNotFound', GatewayError.toolNotFound),
     (404, 'jobNotFound', GatewayError.jobNotFound),
-    (409, 'tooManyJobs', GatewayError.tooManyJobs),
+    (429, 'tooManyJobs', GatewayError.tooManyJobs),
     (429, 'rateLimited', GatewayError.rateLimited),
     (502, 'toolUnavailable', GatewayError.toolUnavailable),
     (503, 'toolFailed', GatewayError.toolFailed),
