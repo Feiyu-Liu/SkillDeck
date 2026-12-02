@@ -226,13 +226,11 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
     setState(() => _adding = true);
     widget.onAdding(true);
     final workspace = store.workspace;
-    WorkspaceSkillId? installed() {
+    WorkspaceSkill? installed() {
       final name = channel.latest?.manifest.name;
       if (name == null) return null;
       final slot = workspace.deriveSlotKey(name);
-      return slot == null
-          ? null
-          : workspace.current?.findSkillBySlotKey(slot)?.id;
+      return slot == null ? null : workspace.current?.findSkillBySlotKey(slot);
     }
 
     try {
@@ -249,15 +247,17 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
             case WorkspaceCompleted(
               value: WorkspaceInstallCompleted(:final receipt),
             ):
-              _close(receipt.affectedSkillIds.firstOrNull ?? installed());
+              _close(receipt.affectedSkillIds.firstOrNull ?? installed()?.id);
             case WorkspaceFailed(:final failure):
               final duplicate = switch (failure.code) {
                 WorkspaceErrorCode.duplicateSkillSlot ||
                 WorkspaceErrorCode.sourceReplacementRequired => installed(),
                 _ => null,
               };
-              if (duplicate != null) {
-                _close(duplicate);
+              if (duplicate != null &&
+                  duplicate.source.cloudRelease?.channelId ==
+                      channel.channelId) {
+                _close(duplicate.id);
               } else {
                 setState(() => _failure = failure);
               }
@@ -268,11 +268,11 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
                   .register(
                     completion,
                     afterRecovery: () async {
-                      final skill = installed();
-                      if (skill == null) return false;
+                      final skillId = installed()?.id;
+                      if (skillId == null) return false;
                       router.goNamed(
                         AppRouteNames.skillDetail,
-                        pathParameters: {'skillId': skill.value},
+                        pathParameters: {'skillId': skillId.value},
                       );
                       return true;
                     },

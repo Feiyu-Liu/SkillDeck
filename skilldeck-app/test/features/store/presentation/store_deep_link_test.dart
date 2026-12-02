@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
-import 'package:skills_cloud/skills_cloud.dart';
+import 'package:skills_cloud/skills_cloud.dart' hide WorkspaceSkill;
 import 'package:skills_cloud/testing.dart';
 import 'package:skills_manager/app/app_router.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
@@ -147,15 +147,21 @@ void main() {
     expect(f.workspace.installRequests, isEmpty);
   });
 
-  for (final alreadyInstalled in [false, true]) {
+  for (final conflict in [
+    null,
+    WorkspaceErrorCode.duplicateSkillSlot,
+    WorkspaceErrorCode.sourceReplacementRequired,
+  ]) {
     testWidgets(
-      'Add selects the ${alreadyInstalled ? 'existing' : 'new'} Skill',
+      conflict == null
+          ? 'Add closes and selects the new Skill'
+          : 'Add closes and selects the already installed Channel (${conflict.name})',
       (tester) async {
-        if (alreadyInstalled) {
+        if (conflict != null) {
           f.workspace.current = testSnapshot(
-            skills: [testSkill(id: 'existing-expenses', slot: 'expenses')],
+            skills: [_installedStoreSkill('expenses')],
           );
-          f.workspace.failures[1] = WorkspaceErrorCode.duplicateSkillSlot;
+          f.workspace.failures[1] = conflict;
         }
         await f.mount(tester, cold: Future.value(_free));
         expect(find.text(_ready), findsOneWidget);
@@ -198,9 +204,9 @@ void main() {
         });
         await tester.pumpAndSettle();
         expect(find.byType(StoreDeepLinkSheet), findsNothing);
-        final id = alreadyInstalled
-            ? 'existing-expenses'
-            : 'installed-expenses';
+        final id = conflict == null
+            ? 'installed-expenses'
+            : 'existing-expenses';
         expect(
           f.router.routeInformationProvider.value.uri.path,
           '/installed/$id',
@@ -221,36 +227,56 @@ void main() {
     );
   }
 
-  testWidgets('shows the existing Workspace error after Add fails', (
-    tester,
-  ) async {
-    f.workspace.failures[1] = WorkspaceErrorCode.repositoryBusy;
-    await f.mount(tester, cold: Future.value(_free));
-    await tester.runAsync(() async {
-      final downloads = await f.repository.prepareDownloads();
-      final cleaned = downloads
-          .watch(events: FileSystemEvent.delete)
-          .firstWhere(
-            (event) => event.path
-                .split(Platform.pathSeparator)
-                .last
-                .startsWith('release-'),
-          );
-      tester
-          .widget<AppButton>(find.widgetWithText(AppButton, _add))
-          .onPressed!();
-      await cleaned.timeout(const Duration(seconds: 8));
+  for (final (code, occupant, message) in [
+    (
+      WorkspaceErrorCode.repositoryBusy,
+      null,
+      'Another operation is using the repository.',
+    ),
+    (
+      WorkspaceErrorCode.duplicateSkillSlot,
+      testSkill(id: 'git-expenses', slot: 'expenses'),
+      'The skill conflicts with an installed Skill Slot.',
+    ),
+    (
+      WorkspaceErrorCode.sourceReplacementRequired,
+      _installedStoreSkill('other-channel'),
+      'A managed Skill already uses this Skill Slot. Replace its source to continue.',
+    ),
+  ]) {
+    testWidgets('Add keeps the sheet open and shows ${code.name}', (
+      tester,
+    ) async {
+      if (occupant != null) {
+        f.workspace.current = testSnapshot(skills: [occupant]);
+      }
+      f.workspace.failures[1] = code;
+      await f.mount(tester, cold: Future.value(_free));
+      await tester.runAsync(() async {
+        final downloads = await f.repository.prepareDownloads();
+        final cleaned = downloads
+            .watch(events: FileSystemEvent.delete)
+            .firstWhere(
+              (event) => event.path
+                  .split(Platform.pathSeparator)
+                  .last
+                  .startsWith('release-'),
+            );
+        tester
+            .widget<AppButton>(find.widgetWithText(AppButton, _add))
+            .onPressed!();
+        await cleaned.timeout(const Duration(seconds: 8));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(StoreDeepLinkSheet), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      expect(find.text(_ready), findsNothing);
+      expect(find.text('Close'), findsOneWidget);
+      expect(find.text(_add), findsNothing);
+      expect(f.router.routeInformationProvider.value.uri.path, '/installed');
+      expect(f.logs.join(), isNot(contains('sensitive text')));
     });
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Another operation is using the repository.'),
-      findsOneWidget,
-    );
-    expect(find.text(_ready), findsNothing);
-    expect(find.text('Close'), findsOneWidget);
-    expect(find.text(_add), findsNothing);
-    expect(f.logs.join(), isNot(contains('sensitive text')));
-  });
+  }
 
   for (final (scenario, slug, message, action, onAdd) in [
     ('not found', 'missing', 'This Skill is not in the Store.', null, false),
@@ -361,6 +387,32 @@ void main() {
     });
   }
 }
+
+WorkspaceSkill _installedStoreSkill(String channelId) => WorkspaceSkill(
+  id: WorkspaceSkillId('existing-expenses'),
+  slotKey: 'expenses',
+  declaredName: 'expenses',
+  displayName: 'Expenses',
+  description: 'A previously installed release.',
+  source: SkillSourceProvenance(
+    kind: WorkspaceSourceKind.cloudRelease,
+    locator: 'https://cloud.example.test',
+    cloudRelease: (
+      origin: 'https://cloud.example.test',
+      channelId: channelId,
+      releaseId: 'previous-release',
+      slug: channelId,
+      displayLabel: 'Expenses',
+    ),
+  ),
+  currentRevision: SkillRevision(
+    contentHash: 'previous-content',
+    fileCount: 1,
+    byteSize: 100,
+    acquiredAt: DateTime.utc(2026),
+  ),
+  activations: const [],
+);
 
 class _Fixture {
   _Fixture(this.cache);
