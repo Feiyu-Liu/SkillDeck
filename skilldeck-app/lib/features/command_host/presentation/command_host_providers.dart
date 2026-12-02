@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
 import 'package:skills_manager/features/settings/settings_providers.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/skills/activation_location_providers.dart';
 import 'package:skills_manager/features/skills/device_agents_providers.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
@@ -129,6 +130,7 @@ final commandHostProvider = FutureProvider<CommandHostServer?>((ref) async {
           agents: () => ref.read(deviceAgentCatalogProvider.future),
         ),
         ...writeCommandHandlers(
+          store: () => ref.read(storeRepositoryProvider),
           updateCoordinator: () => ref.read(skillUpdateStatusProvider.notifier),
           snapshot: () => ref.read(workspaceSnapshotProvider).asData?.value,
           repository: () => ref.read(skillsWorkspaceRepositoryProvider),

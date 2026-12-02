@@ -319,19 +319,21 @@ final class WriteRepository implements SkillsWorkspaceRepository {
   }
 
   @override
+  String? deriveSlotKey(String declaredName) => declaredName.toLowerCase();
+
+  @override
   WorkspaceTask<WorkspaceInstallAttempt> install(
     WorkspaceInstallRequest request,
   ) {
     installRequests.add(request);
     return task('install', () {
       if (occupied) return WorkspaceInstallTakeoverRequired(_InstallDraft());
-      final candidate = candidates.singleWhere(
-        (c) => request.skillNames!.contains(c.declaredName),
-      );
-      final skill = testSkill(
-        id: 'installed-${candidate.slotKey}',
-        slot: candidate.slotKey,
-      );
+      final slot =
+          request.source.cloudRelease?.slug ??
+          candidates
+              .singleWhere((c) => request.skillNames!.contains(c.declaredName))
+              .slotKey;
+      final skill = testSkill(id: 'installed-$slot', slot: slot);
       current = SkillsWorkspaceSnapshot(
         revision: current.revision + 1,
         skills: [...current.skills, skill],

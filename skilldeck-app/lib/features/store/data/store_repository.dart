@@ -99,24 +99,30 @@ final class StoreRepository {
     String channelId, {
     required WorkspaceScope scope,
     String? projectRootId,
+    Future<String?> Function()? resolveProjectRootId,
     Set<String> agentIds = const {},
+    Future<WorkspaceCompletion<WorkspaceInstallAttempt>> Function(
+      WorkspaceTask<WorkspaceInstallAttempt> Function() start,
+    )?
+    runInstall,
   }) async {
     final channel = await api.readChannel(channelId);
     if (channel is! CloudApiSuccess<StoreChannel>) return _refusal(channel);
-    return _withPack(
-      channel.value,
-      (source) => workspace
-          .install(
-            WorkspaceInstallRequest(
-              source: source,
-              scope: scope,
-              projectRootId: projectRootId,
-              agentIds: agentIds,
-              storeOnly: agentIds.isEmpty,
-            ),
-          )
-          .completed,
-    );
+    return _withPack(channel.value, (source) async {
+      final resolvedRoot = resolveProjectRootId == null
+          ? projectRootId
+          : await resolveProjectRootId();
+      WorkspaceTask<WorkspaceInstallAttempt> start() => workspace.install(
+        WorkspaceInstallRequest(
+          source: source,
+          scope: scope,
+          projectRootId: resolvedRoot,
+          agentIds: agentIds,
+          storeOnly: agentIds.isEmpty,
+        ),
+      );
+      return runInstall == null ? start().completed : runInstall(start);
+    });
   }
 
   Future<StoreOperationResult<WorkspaceMutationReceipt>> updateFromStore(
