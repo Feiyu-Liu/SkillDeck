@@ -23,9 +23,25 @@ final _favoritesNavigatorKey = GlobalKey<NavigatorState>();
 final _updatesNavigatorKey = GlobalKey<NavigatorState>();
 final _settingsNavigatorKey = GlobalKey<NavigatorState>();
 
+class SkillsRootObserver extends NavigatorObserver {
+  final top = ValueNotifier<Route<dynamic>?>(null);
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    top.value = topRoute;
+  }
+}
+
+final skillsRootObserverProvider = Provider<SkillsRootObserver>((ref) {
+  final observer = SkillsRootObserver();
+  ref.onDispose(observer.top.dispose);
+  return observer;
+});
+
 final skillsRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
+    observers: [ref.watch(skillsRootObserverProvider)],
     initialLocation: ref.read(appInitialLocationProvider),
     routes: [
       GoRoute(path: '/', redirect: (context, state) => AppRoutePaths.installed),

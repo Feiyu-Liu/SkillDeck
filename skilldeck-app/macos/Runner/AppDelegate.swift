@@ -12,6 +12,35 @@ class AppDelegate: FlutterAppDelegate {
     return false
   }
 
+  private var storeLinkChannel: FlutterMethodChannel?
+  private var storeLinks = StoreLinkBuffer()
+
+  func bindStoreLinks(to messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "skilldeck/store_links", binaryMessenger: messenger)
+    storeLinkChannel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "listen", let self = self else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(self.storeLinks.listen())
+    }
+  }
+
+  override func application(_ application: NSApplication, open urls: [URL]) {
+    let otherURLs = urls.filter { $0.scheme?.lowercased() != "skilldeck" }
+    if !otherURLs.isEmpty {
+      super.application(application, open: otherURLs)
+    }
+    guard let url = urls.last(where: { $0.scheme?.lowercased() == "skilldeck" }) else {
+      return
+    }
+    _ = applicationShouldHandleReopen(application, hasVisibleWindows: false)
+    if let ready = storeLinks.receive(url.absoluteString) {
+      storeLinkChannel?.invokeMethod("open", arguments: ready)
+    }
+  }
+
   /// Reveals the window even if Dart never asks.
   ///
   /// `MainFlutterWindow` launches at zero opacity so the bootstrap is not
@@ -81,5 +110,22 @@ class AppDelegate: FlutterAppDelegate {
       name: AppDelegate.appMenuChannelName,
       binaryMessenger: controller.engine.binaryMessenger
     )
+  }
+}
+
+struct StoreLinkBuffer {
+  private var pending: String?
+  private var listening = false
+
+  mutating func listen() -> String? {
+    listening = true
+    defer { pending = nil }
+    return pending
+  }
+
+  mutating func receive(_ url: String) -> String? {
+    if listening { return url }
+    pending = url
+    return nil
   }
 }

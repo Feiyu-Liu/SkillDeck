@@ -36,6 +36,9 @@ class MainFlutterWindow: NSWindow, ASWebAuthenticationPresentationContextProvidi
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    (NSApp.delegate as? AppDelegate)?.bindStoreLinks(
+      to: flutterViewController.engine.binaryMessenger
+    )
 
     let cloudLifecycle = FlutterMethodChannel(
       name: "skilldeck/cloud_lifecycle",
