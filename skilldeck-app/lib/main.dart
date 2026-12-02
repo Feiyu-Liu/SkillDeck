@@ -8,6 +8,7 @@ import 'package:next_ui/next_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:skills_manager/features/resources/resource_providers.dart';
 import 'package:skills_manager/features/settings/presentation/view_models/appearance_mode.dart';
 import 'package:skills_manager/app/skills_manager_app.dart';
 import 'package:skills_manager/app/app_router.dart';
@@ -189,6 +190,7 @@ Future<void> runSkillDeck(
           return analytics;
         }),
         appSettingsStoreProvider.overrideWithValue(appSettingsStore),
+        resourceSupportDirectoryProvider.overrideWithValue(supportDirectory),
         translationScopePreferenceStoreProvider.overrideWithValue(
           translationScopePreferenceStore,
         ),

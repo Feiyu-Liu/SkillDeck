@@ -19,7 +19,7 @@ class WorkflowPolicyTest < Minitest::Test
   end
 
   def test_entrypoints_are_read_only_pr_and_main_verification
-    assert_equal 7, workflows.size
+    assert_equal 8, workflows.size
     workflows.each do |name, workflow|
       assert_equal({'contents' => 'read'}, workflow.fetch('permissions'), name)
       events = triggers(workflow)
@@ -120,6 +120,19 @@ class WorkflowPolicyTest < Minitest::Test
       'dart analyze --fatal-infos',
       'dart test',
     ], cloud_job.fetch('steps').map { |step| step['run'] }.compact
+    resources = workflows.fetch('skills-resources-ci.yml')
+    %w[pull_request push].each do |event|
+      assert_equal ['packages/skills_resources/**', '.github/**'], triggers(resources).fetch(event).fetch('paths')
+    end
+    assert triggers(resources).key?('workflow_dispatch')
+    resources_job = resources.dig('jobs', 'verify')
+    assert_equal cli_job.fetch('strategy'), resources_job.fetch('strategy')
+    assert_equal cli_job.fetch('runs-on'), resources_job.fetch('runs-on')
+    assert_equal 'packages/skills_resources', resources_job.dig('defaults', 'run', 'working-directory')
+    generated_check = resources_job.fetch('steps').find { |step| step['name'] == 'Verify generated Drift code and schema' }
+    assert_includes generated_check.fetch('run'), 'dart run build_runner build'
+    assert_includes generated_check.fetch('run'), 'dart run drift_dev schema dump'
+    assert_includes generated_check.fetch('run'), 'git diff --exit-code -- .'
     setup = YAML.load_file(File.join(ROOT, 'actions/setup-ci/action.yml'))
     assert_equal '3.50.0', setup.dig('inputs', 'flutter-version', 'default')
   end

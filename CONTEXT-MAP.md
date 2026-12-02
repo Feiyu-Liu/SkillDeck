@@ -36,6 +36,11 @@ only when it has real, modeled terms of its own.
   and keeps credential values exclusively in platform secure storage.
   Translation and rendering share source-anchored Markdown block identities so
   live Drafts can replace completed blocks in place without mutating source.
+- **Resource Library** — owns private reusable Resources on the device,
+  including logos, images, fonts, colors, text and documents. The
+  `packages/skills_resources/` package owns the SQLite metadata and
+  content-addressed file store. Resources have their own identities and
+  lifecycle, independent of Skill Workspace.
 - [SkillDeck Cloud](./packages/skills_cloud/CONTEXT.md) — accepted with the
   ADR-0105 revision of 2026-11-23. It owns Cloud Accounts, Devices, Teams, Cloud
   Sessions, Personal Sync, and Distribution. Personal Sync replicates one
@@ -54,7 +59,7 @@ only when it has real, modeled terms of its own.
   strictly read-only with respect to skill content and never mutates the repository or
   any Activation.
 - **App composition:** `skilldeck-app/` (Dart package `skills_manager`, the desktop app) is the single front end and
-  composes Skill Workspace and Translation; the contexts do not depend on each other
+  composes Skill Workspace, Translation and the Resource Library; the contexts do not depend on each other
   directly.
 - **`skilldeck` CLI → App:** the CLI is a client of the running App's local
   **Command Host** and never opens the Workspace (ADR-0111). It is a remote control
