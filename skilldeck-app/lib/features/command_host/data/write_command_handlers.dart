@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:path/path.dart' as p;
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
+import 'package:skills_cloud/skills_cloud.dart'
+    show ApiNotFound, CloudApiSuccess, StoreChannel;
+import 'package:skills_manager/features/store/data/store_repository.dart';
+import 'package:skills_manager/features/store/store_install_prompt.dart';
 import 'package:skills_manager/features/skills/agent_root_ownership_coordinator.dart';
 import 'package:skills_manager/features/skills/data/repositories/skills_workspace_repository.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
@@ -59,6 +63,7 @@ Map<String, CommandHostHandler> writeCommandHandlers({
   required Future<List<WorkspaceAgentInfo>> Function() agents,
   required Future<Set<String>> Function() members,
   WriteActivityReporter? activity,
+  StoreRepository? Function()? store,
   SkillUpdateStatusCoordinator Function()? updateCoordinator,
 }) => {
   for (final command in writeCommands)
@@ -73,6 +78,7 @@ Map<String, CommandHostHandler> writeCommandHandlers({
             members,
             activity,
             updateCoordinator,
+            store,
           ),
         ),
 };
@@ -86,9 +92,18 @@ Future<CommandResult> _execute(
   Future<Set<String>> Function() members,
   WriteActivityReporter? reporter,
   SkillUpdateStatusCoordinator Function()? updateCoordinator,
+  StoreRepository? Function()? store,
 ) async {
   if (request.command == 'install') {
-    return _install(request, snapshot, repository, agents, members, reporter);
+    return _install(
+      request,
+      snapshot,
+      repository,
+      agents,
+      members,
+      reporter,
+      store,
+    );
   }
   final command = request.command;
   final args = request.arguments;
@@ -507,6 +522,7 @@ Future<CommandResult> _install(
   Future<List<WorkspaceAgentInfo>> Function() agents,
   Future<Set<String>> Function() members,
   WriteActivityReporter? reporter,
+  StoreRepository? Function()? store,
 ) async {
   final args = request.arguments;
   late final bool dryRun;
@@ -517,6 +533,7 @@ Future<CommandResult> _install(
   late final String? projectPath;
   late final ParsedSkillSourceInput parsed;
   late final SkillSourceInput source;
+  String? storeSlug;
   try {
     if (args.keys.any(
       (key) => !{
@@ -548,11 +565,16 @@ Future<CommandResult> _install(
     if (input.trim().isEmpty || names.any((n) => n.trim().isEmpty)) {
       throw const FormatException();
     }
-    parsed = SkillSourceInputParser().parse(
-      input,
-      mode: SkillSourceInputMode.smart,
-    );
-    source = parseSourceArgument(input).source;
+    storeSlug = parseStoreInstallLocator(input);
+    if (storeSlug == null) {
+      parsed = SkillSourceInputParser().parse(
+        input,
+        mode: SkillSourceInputMode.smart,
+      );
+      source = parseSourceArgument(input).source;
+    } else if (allSkills || names.isNotEmpty) {
+      throw const FormatException();
+    }
   } on SkillSelectionFailure {
     rethrow;
   } on SkillAcquisitionException {
@@ -576,6 +598,17 @@ Future<CommandResult> _install(
   }
   final repo = repository();
   final batch = _Batch('install', dryRun);
+  if (storeSlug != null) {
+    return _installStore(
+      repo,
+      batch,
+      store?.call(),
+      storeSlug,
+      agentIds,
+      projectPath,
+      reporter,
+    );
+  }
   final inspection = await inspectSourceForCommand(
     repo,
     source,
@@ -675,26 +708,7 @@ Future<CommandResult> _install(
             throw _WriteFailure('alreadyInstalled');
           }
           if (projectPath != null && root == null) {
-            if (dryRun) {
-              batch.data['wouldRegisterProjectRoot'] = {'path': projectPath};
-            } else {
-              root = repo.current?.projectRoots
-                  .where((r) => p.equals(r.path, projectPath!))
-                  .firstOrNull;
-              if (root == null) {
-                final receipt = await batch.perform(
-                  () => repo.registerProjectRoot(path: projectPath!),
-                );
-                root = receipt.snapshot.projectRoots
-                    .where((r) => p.equals(r.path, projectPath!))
-                    .firstOrNull;
-                if (root == null) throw _WriteFailure('projectRootNotFound');
-                batch.data['projectRootRegistered'] = {
-                  'id': root!.id,
-                  'path': root!.path,
-                };
-              }
-            }
+            root = await _installProjectRoot(repo, batch, projectPath);
           }
           if (!dryRun) {
             final attempt = await batch.perform(
@@ -748,6 +762,155 @@ Future<CommandResult> _install(
   return batch.finish();
 }
 
+Future<SkillProjectRoot?> _installProjectRoot(
+  SkillsWorkspaceRepository repo,
+  _Batch batch,
+  String path,
+) async {
+  SkillProjectRoot? find(SkillsWorkspaceSnapshot? snapshot) => snapshot
+      ?.projectRoots
+      .where((root) => p.equals(p.normalize(root.path), p.normalize(path)))
+      .firstOrNull;
+  final current = find(repo.current);
+  if (current != null) return current;
+  if (batch.dryRun) {
+    batch.data['wouldRegisterProjectRoot'] = {'path': path};
+    return null;
+  }
+  final receipt = await batch.perform(
+    () => repo.registerProjectRoot(path: path),
+  );
+  final root = find(receipt.snapshot);
+  if (root == null) throw _WriteFailure('projectRootNotFound');
+  batch.data['projectRootRegistered'] = {'id': root.id, 'path': root.path};
+  return root;
+}
+
+Future<CommandResult> _installStore(
+  SkillsWorkspaceRepository repo,
+  _Batch batch,
+  StoreRepository? store,
+  String slug,
+  List<String> agentIds,
+  String? projectPath,
+  WriteActivityReporter? reporter,
+) async {
+  if (store == null) return _storeFailure(StoreRefusal.unavailable);
+  final channel = await store.api.readChannelBySlug(slug);
+  if (channel is ApiNotFound) return _storeFailure(StoreRefusal.notFound);
+  if (channel is! CloudApiSuccess<StoreChannel>) {
+    return _storeFailure(StoreRefusal.unavailable);
+  }
+  final latest = channel.value.latest;
+  if (latest == null) return _storeFailure(StoreRefusal.notFound);
+  final name = latest.manifest.name;
+  final slot = repo.deriveSlotKey(name) ?? name;
+  batch.data['source'] = {
+    'kind': 'cloudRelease',
+    'locator': storeInstallUrl(slug),
+  };
+  final activity = batch.dryRun
+      ? null
+      : reporter?.begin(
+          command: 'install',
+          favorite: true,
+          agentIds: agentIds,
+          items: [(id: slot, slotKey: slot)],
+          cancel: () => unawaited(batch.cancellation.cancel()),
+        );
+  try {
+    activity?.start(slot);
+    WorkspaceSkillId? installedId;
+    await batch.item((id: null, slotKey: slot), () async {
+      final existing = repo.current?.findSkillBySlotKey(slot);
+      if (existing != null) {
+        if (!batch.dryRun) throw _WriteFailure('alreadyInstalled');
+        batch.record((
+          id: existing.id.value,
+          slotKey: slot,
+        ), 'alreadyInstalled');
+        return false;
+      }
+      if (batch.dryRun) {
+        if (projectPath != null) {
+          await _installProjectRoot(repo, batch, projectPath);
+        }
+        return true;
+      }
+      final result = await store.installFromStore(
+        channel.value.channelId,
+        scope: projectPath == null
+            ? WorkspaceScope.global
+            : WorkspaceScope.project,
+        resolveProjectRootId: projectPath == null
+            ? null
+            : () async =>
+                  (await _installProjectRoot(repo, batch, projectPath))?.id,
+        agentIds: agentIds.toSet(),
+        runInstall: batch.waitForTask,
+      );
+      switch (result) {
+        case StoreRefused<WorkspaceInstallAttempt>(:final reason):
+          final error = _storeFailure(reason).error!;
+          throw _WriteFailure(error.code, message: error.message);
+        case StoreWorkspaceResult<WorkspaceInstallAttempt>(:final completion):
+          final attempt = batch.finishTask(
+            completion,
+            commits: (value) => value is WorkspaceInstallCompleted,
+          );
+          if (attempt is WorkspaceInstallTakeoverRequired) {
+            throw _WriteFailure('activationTargetOccupied', screen: 'addSkill');
+          }
+          installedId = (attempt as WorkspaceInstallCompleted).receipt.snapshot
+              .findSkillBySlotKey(slot)
+              ?.id;
+      }
+      return true;
+    });
+    installedId ??= repo.current?.findSkillBySlotKey(slot)?.id;
+    final last = batch.results.last;
+    if (installedId != null) last['id'] = installedId!.value;
+    activity?.finish(
+      slot,
+      last['outcome']! as String,
+      errorCode: (last['error'] as Map<String, Object?>?)?['code'] as String?,
+    );
+    return batch.finish();
+  } finally {
+    activity?.end();
+  }
+}
+
+CommandResult _storeFailure(StoreRefusal refusal) {
+  final (code, message) = switch (refusal) {
+    StoreRefusal.notFound => (
+      'storeSkillNotFound',
+      'No Store Skill has this address.',
+    ),
+    StoreRefusal.signInRequired => (
+      'signInRequired',
+      'This Skill needs SkillDeck Pro. Sign in to SkillDeck, then run the command again.',
+    ),
+    StoreRefusal.entitlementRequired => (
+      'entitlementRequired',
+      'This Skill needs SkillDeck Pro. Upgrade at https://skilldeck.cc/pricing, then run the command again.',
+    ),
+    StoreRefusal.needsNewerApp => (
+      'needsNewerApp',
+      'This Skill needs a newer SkillDeck. Update SkillDeck, then run the command again.',
+    ),
+    StoreRefusal.withdrawn => (
+      'releaseWithdrawn',
+      'This Skill is no longer offered in the Store.',
+    ),
+    StoreRefusal.unavailable => (
+      'storeUnavailable',
+      'Could not reach the SkillDeck Store. Try again later.',
+    ),
+  };
+  return CommandResult.failure('install', code, message);
+}
+
 void _validateTag(String name) {
   if (name.isEmpty || name.contains('\u0000')) {
     throw _WriteFailure('invalidTagName');
@@ -755,9 +918,9 @@ void _validateTag(String name) {
 }
 
 final class _WriteFailure implements Exception {
-  _WriteFailure(this.code, {this.screen});
+  _WriteFailure(this.code, {this.screen, this.message});
   final String code;
-  final String? screen;
+  final String? screen, message;
 }
 
 final class _Pending implements Exception {}
@@ -777,14 +940,24 @@ final class _Batch {
   Future<T> perform<T>(
     WorkspaceTask<T> Function() start, {
     bool Function(T)? commits,
-  }) async {
+  }) async => finishTask<T>(await waitForTask<T>(start), commits: commits);
+
+  Future<WorkspaceCompletion<T>> waitForTask<T>(
+    WorkspaceTask<T> Function() start,
+  ) {
     if (cancellation.isCancelled) throw _WriteFailure('operationCancelled');
     final task = start();
     operationId = task.current.operationId;
-    final completion = await cancellation.complete(
+    return cancellation.complete(
       task,
       observe: (progress) => operationId = progress.operationId,
     );
+  }
+
+  T finishTask<T>(
+    WorkspaceCompletion<T> completion, {
+    bool Function(T)? commits,
+  }) {
     switch (completion) {
       case WorkspaceCompleted(:final value):
         if (commits == null || commits(value)) committed = true;
@@ -856,15 +1029,17 @@ final class _Batch {
       if (cancelled) await cancellation.cancel();
       final commandError = CommandError(
         code: failure.code,
-        message: switch (failure.screen) {
-          'settings' =>
-            'Open SkillDeck Settings to review Agent Root Ownership Repair.',
-          'skillDetail' => 'Open SkillDeck Skill Detail to resolve this item.',
-          'updates' => 'Open SkillDeck Updates to resolve this item.',
-          'addSkill' =>
-            'Open SkillDeck Add Skill to review the occupied target.',
-          _ => 'The operation could not be completed.',
-        },
+        message:
+            failure.message ??
+            switch (failure.screen) {
+              'settings' => 'Open SkillDeck Settings to review Agent Root Ownership Repair.',
+              'skillDetail' =>
+                'Open SkillDeck Skill Detail to resolve this item.',
+              'updates' => 'Open SkillDeck Updates to resolve this item.',
+              'addSkill' =>
+                'Open SkillDeck Add Skill to review the occupied target.',
+              _ => 'The operation could not be completed.',
+            },
         details: {if (failure.screen != null) 'screen': failure.screen},
       );
       firstError ??= commandError;

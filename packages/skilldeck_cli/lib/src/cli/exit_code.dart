@@ -25,6 +25,9 @@ int commandExitCode(CommandResult result) {
     'approvalAlreadyPending' ||
     'actionRequired' ||
     'activationTargetOccupied' ||
+    'signInRequired' ||
+    'entitlementRequired' ||
+    'needsNewerApp' ||
     'agentRootOwnershipRepairRequired' => CliExitCode.actionRequired.value,
     'operationCancelled' || 'cancelled' => CliExitCode.cancelled.value,
     _ => CliExitCode.failed.value,
