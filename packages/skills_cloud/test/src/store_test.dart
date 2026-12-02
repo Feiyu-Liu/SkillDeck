@@ -63,7 +63,8 @@ Map<String, Object?> channel(
   'listing': {
     'listed': listed,
     'rank': 10,
-    'categories': ['video'],
+    'category': 'design-media',
+    'subcategory': 'video',
     'locales': {
       'en': {'title': 'Launch video', 'summary': 'Summary', 'body': 'Body'},
       'zh': {'title': '视频', 'summary': '简介', 'body': '正文'},
@@ -71,6 +72,7 @@ Map<String, Object?> channel(
     'media': [
       {
         'kind': 'image',
+        'role': 'card',
         'sha256': digest.value,
         'alt': {'en': 'Preview'},
       },
@@ -130,7 +132,9 @@ void main() {
       service.storeMedia[digest.value] = preview;
       changed('free', 1);
       service.storeChanges.add({'kind': 'future', 'payload': {}});
-      final list = _ok(await api.listChannels(limit: 1, category: 'video'));
+      final list = _ok(
+        await api.listChannels(limit: 1, category: 'design-media'),
+      );
       expect(list.channels.map((channel) => channel.channelId), ['free']);
       expect(list.cursor, '1');
       final next = _ok(await api.listChannels(cursor: list.cursor));
@@ -177,6 +181,195 @@ void main() {
         ),
         isTrue,
       );
+    },
+  );
+
+  test(
+    'v0.3.1 fixture Listings and Releases decode through StoreApi',
+    () async {
+      service.seedStoreListings();
+      final all = _ok(await api.listChannels());
+      expect(all.channels.map((channel) => channel.slug), [
+        'expenses',
+        'pitch-decks',
+      ]);
+      final work = _ok(await api.listChannels(category: 'work'))
+          .channels
+          .single;
+      expect(work.slug, 'expenses');
+      expect(work.listing.category, 'work');
+      expect(work.listing.subcategory, 'spreadsheets-data');
+      expect(work.listing.browseAs, 'task');
+      expect(work.listing.agents, ['claude-code', 'codex']);
+      expect(
+        work.listing.connectors.map(
+          (connector) => (connector.id, connector.optional),
+        ),
+        [('google-drive', true), ('google-sheets', true)],
+      );
+      expect(work.listing.usesCredits, isFalse);
+      final en = work.listing.locales['en']!;
+      expect(en.title, 'Expense Sheet from Receipts');
+      expect(en.tags, ['Receipts', 'Expenses']);
+      expect(en.sampleRun?.caption, '40 receipt photos');
+      expect(en.sampleRun?.give, ['40 photos of receipts.']);
+      expect(en.sampleRun?.steps, ['Reads every receipt.']);
+      expect(en.sampleRun?.get, ['An expense sheet.']);
+      expect(en.examplePrompts, ['Summarize my receipts.']);
+      expect(en.uses, ['Receipt photos or PDFs.']);
+      expect(en.access, ['Reads only the files you give it.']);
+      expect(en.limitations, ['Does not convert currencies.']);
+      final media = work.listing.media.single;
+      expect(media.role, 'card');
+      expect(media.locale, 'zh');
+      expect(media.label, {'en': 'Example', 'zh': '示例'});
+
+      final deck = _ok(await api.listChannels(category: 'design-media'))
+          .channels
+          .single;
+      expect(deck.listing.browseAs, 'templates');
+      final template = deck.listing.templates.single;
+      expect(template.id, 'investor-pitch');
+      expect(template.media, deck.listing.media.single.sha256);
+      expect(template.locales, {'en': 'Investor Pitch', 'zh': '投资人路演'});
+      expect(deck.latest?.license, 'MIT');
+      expect(
+        _ok(await api.listReleases(deck.channelId)).releases.single.license,
+        'MIT',
+      );
+      final release = _ok(await api.readRelease(deck.channelId, 'first'));
+      expect(release.license, 'MIT');
+      expect(release.summary.license, 'MIT');
+    },
+  );
+
+  test(
+    'minimal unlisted Listing gives defaults for missing optional fields',
+    () async {
+      service.storeChannels['draft'] = {
+        ...channel('draft', null, listed: false),
+        'listing': {
+          'listed': false,
+          'rank': 0,
+          'locales': {
+            'en': {'title': '', 'summary': '', 'body': ''},
+          },
+          'media': <Object?>[],
+        },
+      };
+      final listing = _ok(await api.readChannel('draft')).listing;
+      expect(listing.listed, isFalse);
+      expect(listing.category, isNull);
+      expect(listing.subcategory, isNull);
+      expect(listing.browseAs, isNull);
+      expect(listing.agents, isEmpty);
+      expect(listing.connectors, isEmpty);
+      expect(listing.usesCredits, isFalse);
+      expect(listing.templates, isEmpty);
+      final text = listing.locales['en']!;
+      expect(text.tags, isEmpty);
+      expect(text.sampleRun, isNull);
+      expect(text.examplePrompts, isEmpty);
+      expect(text.uses, isEmpty);
+      expect(text.access, isEmpty);
+      expect(text.limitations, isEmpty);
+      expect(StoreRelease.fromJson(release('draft', 'old', 1)).license, isNull);
+    },
+  );
+
+  test('unknown Store IDs and extra fields remain readable', () async {
+    addChannel('future');
+    final base = service.storeChannels['future']!;
+    final listing = base['listing']! as Map<String, Object?>;
+    service.storeChannels['future'] = {
+      ...base,
+      'listing': {
+        ...listing,
+        'category': 'future-category',
+        'subcategory': 'future-subcategory',
+        'browseAs': 'future-presentation',
+        'agents': ['future-agent'],
+        'connectors': [
+          {'id': 'future-connector', 'optional': true},
+        ],
+        'usesCredits': true,
+        'newField': {'kind': 'future'},
+        'media': [
+          {
+            'kind': 'image',
+            'role': 'future-role',
+            'sha256': digest.value,
+            'alt': {'en': 'Preview'},
+          },
+        ],
+      },
+    };
+    final result = _ok(await api.readChannel('future')).listing;
+    expect(result.category, 'future-category');
+    expect(result.subcategory, 'future-subcategory');
+    expect(result.browseAs, 'future-presentation');
+    expect(result.agents, ['future-agent']);
+    expect(result.connectors.single.id, 'future-connector');
+    expect(result.usesCredits, isTrue);
+    expect(result.media.single.role, 'future-role');
+  });
+
+  test('wrong JSON types in Store fields return protocol errors', () async {
+    addChannel('wrong');
+    final base = service.storeChannels['wrong']!;
+    final listing = base['listing']! as Map<String, Object?>;
+    for (final entry in <String, Object?>{
+      'category': 1,
+      'agents': 'codex',
+      'usesCredits': 'true',
+      'templates': null,
+    }.entries) {
+      service.storeChannels['wrong'] = {
+        ...base,
+        'listing': {...listing, entry.key: entry.value},
+      };
+      expect(
+        await api.readChannel('wrong'),
+        isA<ApiUnavailable>().having(
+          (error) => error.code,
+          'code',
+          CloudFailureCode.protocol,
+        ),
+        reason: entry.key,
+      );
+    }
+  });
+
+  test(
+    'media selection falls back from requested locale to neutral to English',
+    () {
+      final json = channel('media', null)['listing']! as Map<String, Object?>;
+      Map<String, Object?> item(
+        String role,
+        String caption, [
+        String? locale,
+      ]) => {
+        'kind': 'image',
+        'sha256': digest.value,
+        'role': role,
+        'locale': ?locale,
+        'alt': {'en': caption},
+      };
+      final listing = StoreListing.fromJson({
+        ...json,
+        'media': [
+          item('card', 'English', 'en'),
+          item('card', 'Neutral'),
+          item('card', 'Chinese', 'zh'),
+          item('hero', 'English hero', 'en'),
+          item('gallery', 'Chinese gallery', 'zh'),
+        ],
+      });
+      expect(listing.mediaForRole('card', 'zh')?.alt['en'], 'Chinese');
+      expect(listing.mediaForRole('card', 'en')?.alt['en'], 'English');
+      expect(listing.mediaForRole('card', 'ja')?.alt['en'], 'Neutral');
+      expect(listing.mediaForRole('hero', 'zh')?.alt['en'], 'English hero');
+      expect(listing.mediaForRole('gallery', 'en'), isNull);
     },
   );
 

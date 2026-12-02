@@ -51,9 +51,15 @@ final class StoreListing {
   StoreListing._(Map<String, Object?> json)
     : listed = json['listed'] as bool,
       rank = json['rank'] as int,
-      categories = List.unmodifiable(
-        jsonList(json['categories']).map(jsonString),
-      ),
+      category = nullableString(json['category']),
+      subcategory = nullableString(json['subcategory']),
+      browseAs = nullableString(json['browseAs']),
+      agents = _strings(json, 'agents'),
+      connectors = _optionalList(json, 'connectors', StoreConnector.fromJson),
+      usesCredits = json.containsKey('usesCredits')
+          ? json['usesCredits'] as bool
+          : false,
+      templates = _optionalList(json, 'templates', StoreTemplate.fromJson),
       locales = Map.unmodifiable(
         jsonObject(json['locales']).map(
           (locale, value) => MapEntry(locale, StoreListingText.fromJson(value)),
@@ -65,9 +71,54 @@ final class StoreListing {
 
   final bool listed;
   final int rank;
-  final List<String> categories;
+  final String? category, subcategory, browseAs;
+  final List<String> agents;
+  final List<StoreConnector> connectors;
+  final bool usesCredits;
+  final List<StoreTemplate> templates;
   final Map<String, StoreListingText> locales;
   final List<StoreMedia> media;
+
+  StoreMedia? mediaForRole(String role, String locale) {
+    StoreMedia? unlocalized;
+    StoreMedia? english;
+    for (final item in media) {
+      if (item.role != role) continue;
+      if (item.locale == locale) return item;
+      if (item.locale == null) unlocalized ??= item;
+      if (item.locale == 'en') english ??= item;
+    }
+    return unlocalized ?? english;
+  }
+}
+
+final class StoreConnector {
+  StoreConnector.fromJson(Object? value) : this._(jsonObject(value));
+
+  StoreConnector._(Map<String, Object?> json)
+    : id = jsonString(json['id']),
+      optional = json['optional'] as bool;
+
+  final String id;
+  final bool optional;
+}
+
+final class StoreTemplate {
+  StoreTemplate.fromJson(Object? value) : this._(jsonObject(value));
+
+  StoreTemplate._(Map<String, Object?> json)
+    : id = jsonString(json['id']),
+      media = PackDigest(jsonString(json['media'])),
+      locales = Map.unmodifiable(
+        jsonObject(json['locales']).map(
+          (locale, value) =>
+              MapEntry(locale, jsonString(jsonObject(value)['title'])),
+        ),
+      );
+
+  final String id;
+  final PackDigest media;
+  final Map<String, String> locales;
 }
 
 final class StoreListingText {
@@ -76,9 +127,32 @@ final class StoreListingText {
   StoreListingText._(Map<String, Object?> json)
     : title = jsonString(json['title']),
       summary = jsonString(json['summary']),
-      body = jsonString(json['body']);
+      body = jsonString(json['body']),
+      tags = _strings(json, 'tags'),
+      sampleRun = json['sampleRun'] == null
+          ? null
+          : StoreSampleRun.fromJson(json['sampleRun']),
+      examplePrompts = _strings(json, 'examplePrompts'),
+      uses = _strings(json, 'uses'),
+      access = _strings(json, 'access'),
+      limitations = _strings(json, 'limitations');
 
   final String title, summary, body;
+  final List<String> tags, examplePrompts, uses, access, limitations;
+  final StoreSampleRun? sampleRun;
+}
+
+final class StoreSampleRun {
+  StoreSampleRun.fromJson(Object? value) : this._(jsonObject(value));
+
+  StoreSampleRun._(Map<String, Object?> json)
+    : caption = jsonString(json['caption']),
+      give = List.unmodifiable(jsonList(json['give']).map(jsonString)),
+      steps = List.unmodifiable(jsonList(json['steps']).map(jsonString)),
+      get = List.unmodifiable(jsonList(json['get']).map(jsonString));
+
+  final String caption;
+  final List<String> give, steps, get;
 }
 
 final class StoreMedia {
@@ -87,10 +161,16 @@ final class StoreMedia {
   StoreMedia._(Map<String, Object?> json)
     : sha256 = PackDigest(jsonString(json['sha256'])),
       kind = StoreMediaKind.values.byName(jsonString(json['kind'])),
+      role = jsonString(json['role']),
+      locale = nullableString(json['locale']),
+      label = json['label'] == null ? null : _localeText(json['label']),
       alt = _localeText(json['alt']);
 
   final PackDigest sha256;
   final StoreMediaKind kind;
+  final String role;
+  final String? locale;
+  final Map<String, String>? label;
   final Map<String, String> alt;
 }
 
@@ -101,6 +181,7 @@ final class StoreReleaseSummary {
     : releaseId = storeId(jsonString(json['releaseId'])),
       version = jsonString(json['version']),
       commit = jsonString(json['commit']),
+      license = nullableString(json['license']),
       manifest = StoreReleaseManifest.fromJson(json['manifest']),
       state = StoreReleaseState.values.byName(jsonString(json['state'])),
       publishedAt = DateTime.parse(jsonString(json['publishedAt'])) {
@@ -108,6 +189,7 @@ final class StoreReleaseSummary {
   }
 
   final String releaseId, version, commit;
+  final String? license;
   final StoreReleaseManifest manifest;
   final StoreReleaseState state;
   final DateTime publishedAt;
@@ -133,6 +215,8 @@ final class StoreRelease {
           : DateTime.parse(jsonString(json['withdrawnAt']));
 
   final StoreReleaseSummary summary;
+
+  String? get license => summary.license;
   final String channelId;
   final ({PackDigest sha256, int size}) pack, archive;
   final List<({String path, int size})> files;
@@ -194,6 +278,17 @@ final class StoreChangePage {
   final String cursor;
   final bool more;
 }
+
+List<T> _optionalList<T>(
+  Map<String, Object?> json,
+  String key,
+  T Function(Object?) parse,
+) => json.containsKey(key)
+    ? List.unmodifiable(jsonList(json[key]).map(parse))
+    : const [];
+
+List<String> _strings(Map<String, Object?> json, String key) =>
+    _optionalList(json, key, jsonString);
 
 Map<String, String> _localeText(Object? value) => Map.unmodifiable(
   jsonObject(value).map((locale, text) => MapEntry(locale, jsonString(text))),
