@@ -1052,5 +1052,21 @@
       }
     }
   },
-  "installedInactiveShow": "Show"
+  "installedInactiveShow": "Show",
+  "storeLinkOpening": "Opening the Store…",
+  "storeLinkConfirmTitle": "Add \"{title}\" to SkillDeck?",
+  "storeLinkNotFound": "This Skill is not in the Store.",
+  "storeLinkSignInRequired": "This Skill needs SkillDeck Pro. Sign in to SkillDeck first.",
+  "storeLinkEntitlementRequired": "This Skill needs SkillDeck Pro.",
+  "storeLinkNeedsNewerApp": "This Skill needs a newer SkillDeck. Update SkillDeck, then try again.",
+  "storeLinkWithdrawn": "This Skill is no longer offered in the Store.",
+  "storeLinkUnavailable": "Could not reach the SkillDeck Store. Try again later.",
+  "storeLinkSeePlans": "See plans",
+  "@storeLinkConfirmTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  }
 }

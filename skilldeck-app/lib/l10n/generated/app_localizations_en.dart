@@ -3305,4 +3305,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get installedInactiveShow => 'Show';
+
+  @override
+  String get storeLinkOpening => 'Opening the Store…';
+
+  @override
+  String storeLinkConfirmTitle(String title) {
+    return 'Add \"$title\" to SkillDeck?';
+  }
+
+  @override
+  String get storeLinkNotFound => 'This Skill is not in the Store.';
+
+  @override
+  String get storeLinkSignInRequired =>
+      'This Skill needs SkillDeck Pro. Sign in to SkillDeck first.';
+
+  @override
+  String get storeLinkEntitlementRequired => 'This Skill needs SkillDeck Pro.';
+
+  @override
+  String get storeLinkNeedsNewerApp =>
+      'This Skill needs a newer SkillDeck. Update SkillDeck, then try again.';
+
+  @override
+  String get storeLinkWithdrawn =>
+      'This Skill is no longer offered in the Store.';
+
+  @override
+  String get storeLinkUnavailable =>
+      'Could not reach the SkillDeck Store. Try again later.';
+
+  @override
+  String get storeLinkSeePlans => 'See plans';
 }

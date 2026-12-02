@@ -5534,6 +5534,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show'**
   String get installedInactiveShow;
+
+  /// No description provided for @storeLinkOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the Store…'**
+  String get storeLinkOpening;
+
+  /// No description provided for @storeLinkConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add \"{title}\" to SkillDeck?'**
+  String storeLinkConfirmTitle(String title);
+
+  /// No description provided for @storeLinkNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill is not in the Store.'**
+  String get storeLinkNotFound;
+
+  /// No description provided for @storeLinkSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill needs SkillDeck Pro. Sign in to SkillDeck first.'**
+  String get storeLinkSignInRequired;
+
+  /// No description provided for @storeLinkEntitlementRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill needs SkillDeck Pro.'**
+  String get storeLinkEntitlementRequired;
+
+  /// No description provided for @storeLinkNeedsNewerApp.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill needs a newer SkillDeck. Update SkillDeck, then try again.'**
+  String get storeLinkNeedsNewerApp;
+
+  /// No description provided for @storeLinkWithdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill is no longer offered in the Store.'**
+  String get storeLinkWithdrawn;
+
+  /// No description provided for @storeLinkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the SkillDeck Store. Try again later.'**
+  String get storeLinkUnavailable;
+
+  /// No description provided for @storeLinkSeePlans.
+  ///
+  /// In en, this message translates to:
+  /// **'See plans'**
+  String get storeLinkSeePlans;
 }
 
 class _AppLocalizationsDelegate

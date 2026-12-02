@@ -3013,4 +3013,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get installedInactiveShow => '查看';
+
+  @override
+  String get storeLinkOpening => '正在打开商店…';
+
+  @override
+  String storeLinkConfirmTitle(String title) {
+    return '把“$title”添加到 SkillDeck？';
+  }
+
+  @override
+  String get storeLinkNotFound => '商店里没有这个 Skill。';
+
+  @override
+  String get storeLinkSignInRequired =>
+      '这个 Skill 需要 SkillDeck Pro。请先登录 SkillDeck。';
+
+  @override
+  String get storeLinkEntitlementRequired => '这个 Skill 需要 SkillDeck Pro。';
+
+  @override
+  String get storeLinkNeedsNewerApp =>
+      '这个 Skill 需要更新版本的 SkillDeck。请先更新 SkillDeck，再试一次。';
+
+  @override
+  String get storeLinkWithdrawn => '这个 Skill 已不在商店中提供。';
+
+  @override
+  String get storeLinkUnavailable => '无法连接 SkillDeck 商店，请稍后再试。';
+
+  @override
+  String get storeLinkSeePlans => '查看方案';
 }

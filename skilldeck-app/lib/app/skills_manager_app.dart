@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ import 'package:skills_manager/features/settings/presentation/view_models/appear
 import 'package:skills_manager/features/settings/settings_providers.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_all.dart';
 import 'package:skills_manager/features/store/store_providers.dart';
+import 'package:skills_manager/features/store/presentation/store_deep_link.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_new_device_step.dart';
@@ -186,6 +188,7 @@ class _SkillsManagerAppState extends ConsumerState<SkillsManagerApp>
                       AppNotificationHost(
                         child: child ?? const SizedBox.shrink(),
                       ),
+                      if (Platform.isMacOS) const StoreDeepLinkHost(),
                       const _CloudSyncNoticeBanner(),
                       const CloudNewDeviceStep(),
                       if (finalization.canRetry)
