@@ -269,7 +269,11 @@ Future<CommandResult> _waitForGatewayJob(
                   cancelled: interrupted,
                 );
         case 'refunded':
-          return latest;
+          return CommandResult.failure(
+            latest.command,
+            'toolUnavailable',
+            gatewayFailureMessages['toolUnavailable']!,
+          );
       }
       final delay = Completer<void>();
       final timer = Timer(interval, delay.complete);

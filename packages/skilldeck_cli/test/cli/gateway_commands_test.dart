@@ -199,6 +199,58 @@ void main() {
     expect(document['data']['jobId'], 'job_fixture');
   });
 
+  for (final json in [false, true]) {
+    test('waiting for a refunded job fails (json: $json)', () async {
+      final requests = <CommandRequest>[];
+      final result = await run(
+        [
+          'tool',
+          'fixture_job',
+          '--input',
+          '{}',
+          '--wait',
+          '600',
+          '--out',
+          '/tmp',
+          if (json) '--json',
+        ],
+        (request) {
+          requests.add(request);
+          return CommandResult(
+            ok: true,
+            command: request.command,
+            data: {
+              'jobId': 'job_fixture',
+              'status': request.command == 'tool.call' ? 'queued' : 'refunded',
+              'credits': 2,
+            },
+          );
+        },
+      );
+
+      final message = gatewayFailureMessages['toolUnavailable']!;
+      expect(result.exit, 1);
+      expect(requests.map((request) => request.command), [
+        'tool.call',
+        'tool.job',
+      ]);
+      expect(requests.last.arguments, {'jobId': 'job_fixture'});
+      if (json) {
+        expect(result.err, isEmpty);
+        final document = jsonDecode(result.out) as Map;
+        expect(document['ok'], isFalse);
+        expect(document['error'], {
+          'code': 'toolUnavailable',
+          'message': message,
+          'details': {},
+        });
+      } else {
+        expect(result.out, isEmpty);
+        expect(result.err, '$message\n');
+      }
+    });
+  }
+
   const exitCodes = {
     'signInRequired': 5,
     'notAllowed': 5,
