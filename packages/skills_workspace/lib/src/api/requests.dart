@@ -552,6 +552,7 @@ final class RemoteSkillContent extends ApplyRemoteStateRequest {
     required this.effective,
     this.upstream,
     this.packPath,
+    this.storeRelease,
   });
 
   final ManagedSkillId managedSkillId;
@@ -560,6 +561,8 @@ final class RemoteSkillContent extends ApplyRemoteStateRequest {
   final RevisionId effective;
   final RevisionId? upstream;
   final String? packPath;
+  final ({CloudReleaseSourceDescriptor source, String expectedReleaseId})?
+  storeRelease;
 }
 
 /// Replaces the Skill's library metadata with the supplied final values.

@@ -118,6 +118,9 @@ final class PortableSource {
     };
   }
 
+  String? get storeReleaseId =>
+      _json['type'] == 'cloudRelease' ? _json['releaseId'] as String : null;
+
   /// Compares source identity without treating display labels as replacement.
   /// Legacy device-bound values without an ID retain full-value comparison.
   bool sameSourceAs(PortableSource other) {

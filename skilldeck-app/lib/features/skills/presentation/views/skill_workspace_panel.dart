@@ -781,7 +781,8 @@ class _SourceKindTag extends StatelessWidget {
         context.l10n.sourceKindLocal,
         LucideIcons.folderOpen,
       ),
-      WorkspaceSourceKind.syncedOrigin => null,
+      WorkspaceSourceKind.syncedOrigin ||
+      WorkspaceSourceKind.cloudRelease => null,
     };
     if (tag == null) return const SizedBox.shrink();
     final (label, icon) = tag;

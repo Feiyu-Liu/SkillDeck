@@ -28,6 +28,7 @@ final class WorkspaceRemoteContent extends WorkspaceRemoteChange {
     this.expectedSourceEpoch,
     required this.heads,
     required this.packPath,
+    this.storeRelease,
   });
 
   final WorkspaceSkillId skillId;
@@ -35,6 +36,8 @@ final class WorkspaceRemoteContent extends WorkspaceRemoteChange {
   final String? expectedSourceEpoch;
   final WorkspaceRevisionHeads heads;
   final String packPath;
+  final ({WorkspaceCloudReleaseSource source, String expectedReleaseId})?
+  storeRelease;
 }
 
 final class WorkspaceRemoteInstall extends WorkspaceRemoteChange {

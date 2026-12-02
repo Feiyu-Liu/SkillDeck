@@ -177,6 +177,12 @@ final class PackageSkillsWorkspaceRepository
           effective: workspace.RevisionId(change.heads.effective),
           upstream: _backendRevision(change.heads.upstream),
           packPath: change.packPath,
+          storeRelease: change.storeRelease == null
+              ? null
+              : (
+                  source: _releaseSource(change.storeRelease!.source),
+                  expectedReleaseId: change.storeRelease!.expectedReleaseId,
+                ),
         ),
         WorkspaceRemoteInstall() => workspace.RemoteSkillInstall(
           packPath: change.packPath,
@@ -748,7 +754,10 @@ final class PackageSkillsWorkspaceRepository
   WorkspaceTask<WorkspaceInstallAttempt> install(
     WorkspaceInstallRequest request,
   ) {
-    final backendSource = _source(request.source);
+    final release = request.source.cloudRelease;
+    final backendSource = release == null
+        ? _source(request.source)
+        : _releaseSource(release);
     if (backendSource == null) {
       return _failedTask(
         WorkspaceOperationKind.install,
@@ -759,6 +768,7 @@ final class PackageSkillsWorkspaceRepository
       _backend.install(
         workspace.InstallRequest(
           source: backendSource,
+          releasePack: release == null ? null : _releasePack(request.source),
           selectedSkillNames: request.skillNames,
           activationSelection: request.storeOnly
               ? const workspace.ActivationSelection.none()
@@ -989,6 +999,29 @@ final class PackageSkillsWorkspaceRepository
           managedSkillIds: ids,
           lockWaitPolicy: _lockWait,
         ),
+      ),
+      WorkspaceOperationKind.update,
+    );
+  }
+
+  @override
+  WorkspaceTask<WorkspaceMutationReceipt> updateFromRelease({
+    required WorkspaceSkillId skillId,
+    required SkillSourceInput source,
+  }) {
+    final release = source.cloudRelease;
+    if (release == null) {
+      return _failedTask(
+        WorkspaceOperationKind.update,
+        WorkspaceErrorCode.invalidSource,
+      );
+    }
+    return _mutationTask(
+      _backend.updateFromRelease(
+        managedSkillId: _backendId(skillId),
+        source: _releaseSource(release),
+        releasePack: _releasePack(source),
+        lockWaitPolicy: _lockWait,
       ),
       WorkspaceOperationKind.update,
     );
@@ -1855,7 +1888,8 @@ workspace.SourceDescriptor? _source(SkillSourceInput source) =>
         skillPath: source.skillPath,
       ),
       WorkspaceSourceKind.adoptedSnapshot ||
-      WorkspaceSourceKind.syncedOrigin => null,
+      WorkspaceSourceKind.syncedOrigin ||
+      WorkspaceSourceKind.cloudRelease => null,
     };
 
 SkillSourceProvenance _sourceProvenance(workspace.SourceDescriptor source) =>
@@ -1882,10 +1916,16 @@ SkillSourceProvenance _sourceProvenance(workspace.SourceDescriptor source) =>
         locator: source.authoritativeLocation,
         adoptedContentHash: source.contentHash,
       ),
-      // The Store adapter will provide portable Cloud Release provenance.
-      workspace.CloudReleaseSourceDescriptor() => const SkillSourceProvenance(
-        kind: WorkspaceSourceKind.syncedOrigin,
+      workspace.CloudReleaseSourceDescriptor() => SkillSourceProvenance(
+        kind: WorkspaceSourceKind.cloudRelease,
         locator: '',
+        cloudRelease: (
+          origin: source.origin,
+          channelId: source.channelId,
+          releaseId: source.releaseId,
+          slug: source.slug,
+          displayLabel: source.displayLabel,
+        ),
       ),
       workspace.SyncedOriginSourceDescriptor() => SkillSourceProvenance(
         kind: WorkspaceSourceKind.syncedOrigin,
@@ -1964,6 +2004,22 @@ WorkspaceRevisionPackDiff _revisionPackDiff(workspace.RevisionPackDiff diff) =>
       ],
     );
 
+workspace.ReleasePack _releasePack(SkillSourceInput source) =>
+    workspace.ReleasePack(
+      packPath: source.packPath!,
+      revision: workspace.RevisionId(source.releaseRevision!),
+    );
+
+workspace.CloudReleaseSourceDescriptor _releaseSource(
+  WorkspaceCloudReleaseSource source,
+) => workspace.CloudReleaseSourceDescriptor(
+  origin: source.origin,
+  channelId: source.channelId,
+  releaseId: source.releaseId,
+  slug: source.slug,
+  displayLabel: source.displayLabel,
+);
+
 workspace.SourceDescriptor _remoteInstallSource(SkillSourceProvenance source) =>
     switch (source.kind) {
       WorkspaceSourceKind.git => workspace.GitSourceDescriptor(
@@ -1988,6 +2044,8 @@ workspace.SourceDescriptor _remoteInstallSource(SkillSourceProvenance source) =>
           displayLabel: source.syncedOrigin!.displayLabel,
           originSourceId: source.syncedOrigin!.sourceId,
         ),
+      WorkspaceSourceKind.cloudRelease when source.cloudRelease != null =>
+        _releaseSource(source.cloudRelease!),
       _ => throw ArgumentError('Invalid remote install provenance'),
     };
 

@@ -356,6 +356,18 @@ final class OwnershipGatedSkillsWorkspaceRepository
   }
 
   @override
+  WorkspaceTask<WorkspaceMutationReceipt> updateFromRelease({
+    required WorkspaceSkillId skillId,
+    required SkillSourceInput source,
+  }) {
+    WorkspaceTask<WorkspaceMutationReceipt> start() =>
+        _delegate.updateFromRelease(skillId: skillId, source: source);
+    return _touchesGlobalActivations({skillId})
+        ? _gated(WorkspaceOperationKind.update, start)
+        : start();
+  }
+
+  @override
   WorkspaceTask<WorkspaceMutationReceipt> registerProjectRoot({
     required String path,
     String? id,

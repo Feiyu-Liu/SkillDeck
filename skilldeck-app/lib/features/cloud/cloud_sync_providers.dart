@@ -19,6 +19,7 @@ import 'package:skills_manager/features/settings/settings_providers.dart';
 import 'package:skills_manager/features/skills/skills_providers.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 
 typedef CloudSyncLifecycleState = ({
   CloudSyncRuntime? runtime,
@@ -146,6 +147,13 @@ final class CloudSyncRuntimeController
                 onApplying: (id, applying) => runtime.onApplying(id, applying),
               ),
               scratchDirectory: p.join(support.path, 'cloud', 'scratch'),
+              onEntitlementsChanged: (_, billing) {
+                if (_active(epoch) && identical(_current, runtime)) {
+                  ref
+                      .read(entitlementsProvider.notifier)
+                      .apply(accountId, billing);
+                }
+              },
             ),
             diagnostics: diagnostics,
             onSignInRequired: () {

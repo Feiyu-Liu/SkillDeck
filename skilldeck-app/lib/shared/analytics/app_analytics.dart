@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../failures/app_failure.dart';
 
-enum AppAnalyticsSourceKind { local, git, wellKnown }
+enum AppAnalyticsSourceKind { local, git, wellKnown, cloudRelease }
 
 enum AppAnalyticsScope { none, global, project }
 

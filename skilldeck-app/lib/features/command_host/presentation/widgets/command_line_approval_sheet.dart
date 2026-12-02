@@ -245,6 +245,8 @@ class CommandLineApprovalSheet extends ConsumerWidget {
             : LucideIcons.globe,
         short,
       );
+    case WorkspaceSourceKind.cloudRelease:
+      return (LucideIcons.globe, source.cloudRelease?.displayLabel ?? '');
     case WorkspaceSourceKind.syncedOrigin:
       return (LucideIcons.cloudOff, '');
   }

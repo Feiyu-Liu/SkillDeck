@@ -83,6 +83,7 @@ SkillRepositoryIdentity repositoryIdentity(SkillSourceProvenance? source) {
     case WorkspaceSourceKind.git:
       return _gitIdentity(source.locator) ?? _unknown;
     case WorkspaceSourceKind.syncedOrigin:
+    case WorkspaceSourceKind.cloudRelease:
       return _unknown;
   }
 }

@@ -8,8 +8,55 @@ import 'package:http/testing.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 
 void main() {
+  test(
+    'Store entitlements load after session verification and clear on sign-out',
+    () {
+      fakeAsync((clock) {
+        final fixture = _SessionFixture(
+          clock,
+          initialReply: () async => _signedIn(),
+        );
+        final container = fixture.container;
+        final entitlement = container.read(entitlementsProvider.notifier);
+        clock.flushMicrotasks();
+        expect(container.read(entitlementsProvider), {'pro'});
+        expect(fixture.billingReads, 1);
+
+        entitlement.apply(
+          'another-account',
+          BillingAccount.fromJson({
+            'status': 'none',
+            'plan': null,
+            'entitlements': <String>[],
+          }),
+        );
+        expect(container.read(entitlementsProvider), {'pro'});
+
+        entitlement.apply(
+          'test-account',
+          BillingAccount.fromJson({
+            'status': 'canceled',
+            'plan': 'plan',
+            'entitlements': <String>[],
+          }),
+        );
+        expect(container.read(entitlementsProvider), isEmpty);
+        unawaited(entitlement.refresh());
+        clock.flushMicrotasks();
+        expect(container.read(entitlementsProvider), {'pro'});
+
+        unawaited(fixture.vm.signOut());
+        clock.flushMicrotasks();
+        expect(container.read(entitlementsProvider), isEmpty);
+        expect(fixture.phase, CloudSignInPhase.signedOut);
+        container.dispose();
+      });
+    },
+  );
+
   test('offline session retries on the bounded schedule', () {
     fakeAsync((clock) {
       final fixture = _SessionFixture(clock);
@@ -177,6 +224,14 @@ final class _SessionFixture {
     reply = initialReply ?? _unavailable;
     unawaited(store.write(StoredCloudSession(origin: _origin, token: 'test')));
     final client = MockClient((request) async {
+      if (request.url.path == '/v0/billing/account') {
+        billingReads++;
+        return http.Response(
+          '{"status":"active","plan":"plan","entitlements":["pro"]}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
       if (request.url.path.endsWith('/sign-out')) {
         return http.Response('{}', 200);
       }
@@ -186,6 +241,9 @@ final class _SessionFixture {
     });
     container = ProviderContainer(
       overrides: [
+        cloudOriginProvider.overrideWithValue(_origin),
+        cloudHttpClientProvider.overrideWithValue(client),
+        cloudSessionStoreProvider.overrideWithValue(store),
         cloudSignInProvider.overrideWithValue(
           CloudSignIn(origin: _origin, client: client, store: store),
         ),
@@ -200,6 +258,7 @@ final class _SessionFixture {
 
   final store = InMemoryCloudSessionStore();
   final checks = <Duration>[];
+  int billingReads = 0;
   late Future<http.Response> Function() reply;
   late final ProviderContainer container;
   late final CloudSignInViewModel vm;

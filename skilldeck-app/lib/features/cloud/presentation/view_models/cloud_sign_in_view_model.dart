@@ -24,12 +24,14 @@ final class CloudSignInState {
     this.account,
     this.failure,
     this.explicitSignIn = false,
+    this.initialEntitlements,
   });
 
   final CloudSignInPhase phase;
   final CloudAccount? account;
   final CloudSignInFailure? failure;
   final bool explicitSignIn;
+  final List<String>? initialEntitlements;
 
   CloudAccount? get verifiedAccount =>
       phase == CloudSignInPhase.signedIn ? account : null;
@@ -155,11 +157,16 @@ final class CloudSignInViewModel extends AsyncNotifier<CloudSignInState> {
         authenticator,
         uiLocale: uiLocale,
       )) {
-        case CloudSignInSucceeded(:final account):
+        case CloudSignInSucceeded(:final account, :final entitlements):
           _set(
             CloudSignInPhase.signedIn,
             account: account,
             explicitSignIn: true,
+            initialEntitlements: switch (entitlements) {
+              CloudApiSuccess<BillingAccount>(:final value) =>
+                value.entitlements,
+              _ => null,
+            },
           );
         case CloudSignInCancelled() || CloudSignInDenied():
           _set(CloudSignInPhase.signedOut);
@@ -224,6 +231,7 @@ final class CloudSignInViewModel extends AsyncNotifier<CloudSignInState> {
     CloudAccount? account,
     CloudSignInFailure? failure,
     bool explicitSignIn = false,
+    List<String>? initialEntitlements,
   }) {
     if (!ref.mounted) return;
     state = AsyncData(
@@ -232,6 +240,7 @@ final class CloudSignInViewModel extends AsyncNotifier<CloudSignInState> {
         account: account,
         failure: failure,
         explicitSignIn: explicitSignIn,
+        initialEntitlements: initialEntitlements,
       ),
     );
   }

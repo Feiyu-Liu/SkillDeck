@@ -75,6 +75,7 @@ enum WorkspaceSourceKind {
   wellKnown,
   adoptedSnapshot,
   syncedOrigin,
+  cloudRelease,
 }
 
 enum WorkspaceUpdateStatus {
@@ -560,6 +561,14 @@ final class SkillProjectRoot {
   final String path;
 }
 
+typedef WorkspaceCloudReleaseSource = ({
+  String origin,
+  String channelId,
+  String releaseId,
+  String slug,
+  String displayLabel,
+});
+
 final class SkillSourceProvenance {
   const SkillSourceProvenance({
     required this.kind,
@@ -568,6 +577,7 @@ final class SkillSourceProvenance {
     this.repositorySubpath = '',
     this.skillPath = '',
     this.syncedOrigin,
+    this.cloudRelease,
     this.adoptedContentHash,
   });
 
@@ -577,6 +587,7 @@ final class SkillSourceProvenance {
   final String repositorySubpath;
   final String skillPath;
   final String? adoptedContentHash;
+  final WorkspaceCloudReleaseSource? cloudRelease;
   final ({
     WorkspaceSourceKind originKind,
     String deviceLabel,
@@ -808,12 +819,29 @@ final class SkillSourceInput {
     this.ref,
     this.repositorySubpath = '',
     this.skillPath = '',
-  });
+  }) : cloudRelease = null,
+       packPath = null,
+       releaseRevision = null;
+
+  const SkillSourceInput.cloudRelease({
+    required WorkspaceCloudReleaseSource source,
+    required String packPath,
+    required String revision,
+  }) : kind = WorkspaceSourceKind.cloudRelease,
+       locator = '',
+       ref = null,
+       repositorySubpath = '',
+       skillPath = '',
+       cloudRelease = source,
+       packPath = packPath,
+       releaseRevision = revision;
 
   final WorkspaceSourceKind kind;
   final String locator;
   final String? ref;
   final String repositorySubpath;
+  final WorkspaceCloudReleaseSource? cloudRelease;
+  final String? packPath, releaseRevision;
 
   /// Selects one Skill when the Source exposes several.
   ///

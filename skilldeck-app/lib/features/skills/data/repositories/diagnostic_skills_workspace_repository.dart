@@ -459,6 +459,16 @@ final class DiagnosticSkillsWorkspaceRepository
   );
 
   @override
+  WorkspaceTask<WorkspaceMutationReceipt> updateFromRelease({
+    required WorkspaceSkillId skillId,
+    required SkillSourceInput source,
+  }) => _traceMutation(
+    WorkspaceOperationKind.update,
+    () => _delegate.updateFromRelease(skillId: skillId, source: source),
+    startContext: {'sourceKind': source.kind.name},
+  );
+
+  @override
   WorkspaceTask<WorkspaceMutationReceipt> registerProjectRoot({
     required String path,
     String? id,

@@ -25,12 +25,13 @@ final class SyncLink {
     this.generation = 1,
     this.effective,
     this.sourceEpoch,
+    this.storeReleaseId,
     this.attentionAttempt,
     this.uploadBlockedByQuota = false,
   });
   final String managedSkillId;
   final String? lineageId, clientKey, effective;
-  final String? sourceEpoch;
+  final String? sourceEpoch, storeReleaseId;
   final int version, generation;
 
   /// Last blocked comparison. [effective] above remains the last synced head.

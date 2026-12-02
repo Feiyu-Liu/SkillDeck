@@ -149,6 +149,7 @@ final class Reconciler {
                 effective: link.effective,
                 attentionAttempt: link.attentionAttempt,
                 sourceEpoch: epoch,
+                storeReleaseId: link.storeReleaseId,
               ),
             );
           }
@@ -491,12 +492,28 @@ final class Reconciler {
         return const SkillRemoved();
       }
       final head = remote.head;
+      final localRelease = local.source.storeReleaseId;
+      final remoteRelease = source.storeReleaseId;
+      final sameSource = local.source.sameSourceAs(source);
+      final takeRemoteRelease =
+          sameSource &&
+          localRelease != null &&
+          remoteRelease != null &&
+          localRelease != remoteRelease &&
+          remoteRelease != link.storeReleaseId;
+      final publishLocalRelease =
+          sameSource &&
+          localRelease != null &&
+          remoteRelease != null &&
+          localRelease != remoteRelease &&
+          !takeRemoteRelease;
       final newerGeneration = remote.generation > link.generation;
       // A new remote Generation with our changed local epoch and matching
       // bytes can acknowledge a Generation change whose response was lost.
       if (head != null &&
           (newerGeneration ? localSourceReplaced : !localSourceReplaced) &&
-          local.source.sameSourceAs(source) &&
+          sameSource &&
+          localRelease == remoteRelease &&
           local.effective == head.effective &&
           local.upstream == head.upstream) {
         await _remember(link, remote, local.sourceEpoch);
@@ -518,9 +535,12 @@ final class Reconciler {
             ? _rememberAttention(link, remote.version, local, outcome)
             : outcome;
       }
-      final sourceChanged =
-          !local.source.sameSourceAs(source) || localSourceReplaced;
-      if (head != null && !sourceChanged) {
+      final sourceChanged = !sameSource || localSourceReplaced;
+      if (head != null &&
+          !sourceChanged &&
+          (!publishLocalRelease ||
+              local.effective != head.effective ||
+              local.upstream != head.upstream)) {
         final applied = await _download(
           remote,
           (path) => workspace.applyContent(
@@ -530,6 +550,9 @@ final class Reconciler {
             effective: head.effective,
             upstream: head.upstream,
             packPath: path,
+            storeRelease: takeRemoteRelease
+                ? (source: source, expectedReleaseId: localRelease)
+                : null,
           ),
         );
         if (applied.error != null) return applied.error!;
@@ -554,11 +577,13 @@ final class Reconciler {
           case WorkspaceApplyFailed(code: WorkspaceFailureCode.staleSnapshot):
             remote = null;
             continue;
-          case WorkspaceFastForwarded():
+          case WorkspaceFastForwarded()
+              when !takeRemoteRelease && !publishLocalRelease:
             await _remember(link, remote, local.sourceEpoch);
             return const SkillSynced();
-          case WorkspaceNoChange():
-          case WorkspaceMerged():
+          case WorkspaceFastForwarded() ||
+              WorkspaceNoChange() ||
+              WorkspaceMerged():
             break;
           default:
             _workspaceDefect();
@@ -569,7 +594,8 @@ final class Reconciler {
           continue;
         }
         if (local.effective == head.effective &&
-            local.upstream == head.upstream) {
+            local.upstream == head.upstream &&
+            local.source.storeReleaseId == remoteRelease) {
           await _remember(link, remote, local.sourceEpoch);
           return const SkillSynced();
         }
@@ -609,6 +635,7 @@ final class Reconciler {
                 generation: link.generation,
                 effective: link.effective,
                 sourceEpoch: link.sourceEpoch,
+                storeReleaseId: link.storeReleaseId,
                 uploadBlockedByQuota: true,
               ),
             );
@@ -652,6 +679,7 @@ final class Reconciler {
           generation: link.generation,
           effective: link.effective,
           sourceEpoch: link.sourceEpoch,
+          storeReleaseId: link.storeReleaseId,
           attentionAttempt: (
             version: version,
             effective: local?.effective,
@@ -693,6 +721,7 @@ final class Reconciler {
       final current = await workspace.inspectRevisionSelections(local.id);
       if (current == null ||
           !current.source.sameSourceAs(local.source) ||
+          current.source.storeReleaseId != local.source.storeReleaseId ||
           current.sourceEpoch != local.sourceEpoch ||
           current.effective != export.effective ||
           current.upstream != export.upstream) {
@@ -704,6 +733,8 @@ final class Reconciler {
         pack: digest,
         declaredName: current.declaredName,
       );
+      final expectedRelease = _readPortableSource(remote)?.storeReleaseId;
+      final currentRelease = current.source.storeReleaseId;
       return await (changeGeneration
           ? api.changeGeneration(
               remote.id,
@@ -716,6 +747,9 @@ final class Reconciler {
               generation: generation,
               expected: remote.head,
               next: head,
+              release: expectedRelease != null && currentRelease != null
+                  ? (expected: expectedRelease, next: currentRelease)
+                  : null,
             ));
     } finally {
       final file = File(path);
@@ -757,6 +791,7 @@ final class Reconciler {
           generation: remote.generation,
           effective: remote.head?.effective,
           sourceEpoch: sourceEpoch,
+          storeReleaseId: _readPortableSource(remote)?.storeReleaseId,
         ),
       );
   Future<SyncLink?> _link(String skillId) async => (await state.links())

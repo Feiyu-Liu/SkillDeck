@@ -265,6 +265,7 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
     required String effective,
     required String? upstream,
     required String packPath,
+    ({cloud.PortableSource source, String expectedReleaseId})? storeRelease,
   }) => _apply(
     () => WorkspaceRemoteContent(
       skillId: WorkspaceSkillId(managedSkillId),
@@ -272,6 +273,12 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
       expectedSourceEpoch: expectedSourceEpoch,
       heads: (effective: effective, upstream: upstream),
       packPath: packPath,
+      storeRelease: storeRelease == null
+          ? null
+          : (
+              source: _localSource(storeRelease.source).cloudRelease!,
+              expectedReleaseId: storeRelease.expectedReleaseId,
+            ),
     ),
     managedSkillId: managedSkillId,
   );
@@ -460,6 +467,9 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
           source.adoptedContentHash,
         ]),
       ),
+      WorkspaceSourceKind.cloudRelease => _portableRelease(
+        source.cloudRelease!,
+      ),
       WorkspaceSourceKind.syncedOrigin when source.syncedOrigin != null =>
         cloud.PortableSource.deviceBound(
           originSourceType: source.syncedOrigin!.originKind.name,
@@ -473,6 +483,15 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
     };
   }
 }
+
+cloud.PortableSource _portableRelease(WorkspaceCloudReleaseSource source) =>
+    cloud.PortableSource.cloudRelease(
+      origin: source.origin,
+      channelId: source.channelId,
+      releaseId: source.releaseId,
+      slug: source.slug,
+      displayLabel: source.displayLabel,
+    );
 
 bool _localGit(String locator) =>
     p.posix.isAbsolute(locator) ||
@@ -506,6 +525,17 @@ SkillSourceProvenance _localSource(cloud.PortableSource source) {
       kind: WorkspaceSourceKind.wellKnown,
       locator: value['locator'] as String,
       skillPath: value['skillPath'] as String,
+    ),
+    'cloudRelease' => SkillSourceProvenance(
+      kind: WorkspaceSourceKind.cloudRelease,
+      locator: '',
+      cloudRelease: (
+        origin: value['origin'] as String,
+        channelId: value['channelId'] as String,
+        releaseId: value['releaseId'] as String,
+        slug: value['slug'] as String,
+        displayLabel: value['displayLabel'] as String,
+      ),
     ),
     'deviceBound' => SkillSourceProvenance(
       kind: WorkspaceSourceKind.syncedOrigin,

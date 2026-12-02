@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 
 import '../api/cloud_values.dart';
 import '../api/cloud_api.dart';
+import '../api/store_values.dart' show storeId;
 import '../api/metadata_values.dart';
 import 'fake_pack.dart';
 
@@ -422,8 +423,20 @@ final class FakeCloudService {
       b,
       change
           ? ['expectedGeneration', 'source', 'next']
-          : ['generation', 'expected', 'next'],
+          : [
+              'generation',
+              'expected',
+              'next',
+              if (b.containsKey('release')) 'release',
+            ],
     );
+    final release = b.containsKey('release') ? jsonObject(b['release']) : null;
+    if (release != null) {
+      _fields(release, ['expected', 'next']);
+      storeId(jsonString(release['expected']));
+      storeId(jsonString(release['next']));
+      if (l.source['type'] != 'cloudRelease') throw const FormatException();
+    }
     final n = jsonObject(b['next']);
     _fields(n, ['effective', 'upstream', 'pack', 'declaredName']);
     if (change &&
@@ -444,7 +457,12 @@ final class FakeCloudService {
     if (utf8.encode(next.declaredName).length > 256) {
       throw const FormatException();
     }
+    if (release != null && next.upstream == null) throw const FormatException();
     if (_same(l.head, next) &&
+        (release == null ||
+            (l.state == LineageState.live &&
+                l.generation == g &&
+                l.source['releaseId'] == release['next'])) &&
         (!change ||
             (l.generation == g + 1 &&
                 _canonical(l.source) == _canonical(b['source'])))) {
@@ -468,6 +486,9 @@ final class FakeCloudService {
             : l.head == null ||
                   l.head!.effective != expected['effective'] ||
                   l.head!.upstream != expected['upstream'])) {
+      return _json({'error': 'staleHead', 'lineage': l.value.toJson()}, 409);
+    }
+    if (release != null && l.source['releaseId'] != release['expected']) {
       return _json({'error': 'staleHead', 'lineage': l.value.toJson()}, 409);
     }
     final target = change ? g + 1 : g,
@@ -499,6 +520,8 @@ final class FakeCloudService {
       l.endedGenerations[l.generation] = _now();
       l.source = jsonObject(b['source']);
       l.generation = target;
+    } else if (release != null) {
+      l.source = {...l.source, 'releaseId': release['next']};
     }
     l.head = next;
     p.unreferenced = null;

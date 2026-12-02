@@ -327,6 +327,12 @@ InstalledSkill _installed(
 final class _Fixture {
   _Fixture() {
     client = MockClient((request) async {
+      if (request.url.path == '/v0/billing/account') {
+        return http.Response(
+          '{"status":"none","plan":null,"entitlements":[]}',
+          200,
+        );
+      }
       if (request.url.path == '/api/auth/sign-out') {
         return http.Response('{}', 200);
       }

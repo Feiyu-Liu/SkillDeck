@@ -198,6 +198,7 @@ final class CloudApi {
     required int generation,
     required LineageHead? expected,
     required LineageHead next,
+    ({String expected, String next})? release,
   }) => _json(
     'POST',
     '${_lineage(id)}/head',
@@ -206,6 +207,8 @@ final class CloudApi {
       'generation': generation,
       'expected': expected?.selection,
       'next': next.next,
+      if (release != null)
+        'release': {'expected': release.expected, 'next': release.next},
     },
   );
   Future<CloudApiResult<Lineage>> changeGeneration(

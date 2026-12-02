@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
@@ -26,6 +27,7 @@ import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/models/workspace_review.dart';
 import 'package:skills_manager/features/skills/models/workspace_sync.dart';
 import 'package:skills_manager/features/updates/skill_update_status_coordinator.dart';
+import 'package:skills_manager/features/store/data/store_repository.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 import 'package:skills_manager/shared/failures/app_failure_reporter.dart';
 import 'package:skills_workspace/skills_workspace.dart' as backend;
@@ -44,6 +46,118 @@ void main() {
       await temporary.delete(recursive: true);
     });
   });
+
+  test(
+    'Store Release Packs install, update and sync with their provenance',
+    () async {
+      final a = await _open(temporary, 'store-a');
+      final b = await _open(temporary, 'store-b');
+      final donor = await Directory(p.join(temporary.path, 'store-donor'))
+          .create();
+      final origin = CloudServiceOrigin.parse('https://store.example.test');
+      final cloud = FakeCloudService(acceptRealPacks: true);
+      addTearDown(cloud.client.close);
+      final api = await _api(
+        cloud.client,
+        origin,
+        cloud.session('store-owner'),
+      );
+      final store = StoreRepository(
+        api: StoreApi(api),
+        origin: origin,
+        authenticatedApi: (_) => StoreApi(api),
+        workspace: a.app,
+        appVersion: () async => '1.1.7',
+        locale: () => 'en',
+        accountId: () => 'store-owner',
+        entitlements: () => {},
+        cacheDirectory: () async => temporary,
+      );
+      await _fixtureGit(donor, ['init', '--quiet', '--object-format=sha1']);
+      await _fixtureStoreRelease(cloud, donor, 1);
+      final installed = await store.installFromStore(
+        'ch_fixture',
+        scope: WorkspaceScope.global,
+      );
+      expect(installed, isA<StoreWorkspaceResult<WorkspaceInstallAttempt>>());
+      final id = a.app.current!.skills.single.id;
+      expect(
+        a.app.current!.skills.single.source.cloudRelease?.releaseId,
+        'rel_1',
+      );
+      final requestCount = cloud.requests.length;
+      expect(await store.updateFromStore(id), isA<StoreUpToDate>());
+      expect(
+        cloud.requests.skip(requestCount).any((r) => r.path.endsWith('/pack')),
+        isFalse,
+      );
+
+      final first = _reconciler(a, api);
+      final second = _reconciler(
+        b,
+        await _api(cloud.client, origin, cloud.session('store-owner')),
+      );
+      expect(await first.startSyncing(id.value), isA<SkillSynced>());
+      expect((await second.bootstrap()).installedSkillIds, hasLength(1));
+      final otherId = b.app.current!.skills.single.id;
+      expect(
+        b.app.current!.skills.single.source.cloudRelease?.releaseId,
+        'rel_1',
+      );
+
+      for (final releaseNumber in [2, 3]) {
+        final before = await a.adapter.inspectRevisionSelections(id.value);
+        await _fixtureStoreRelease(cloud, donor, releaseNumber);
+        final updated = await store.updateFromStore(id);
+        expect(
+          (updated as StoreWorkspaceResult<WorkspaceMutationReceipt>)
+              .completion,
+          isA<WorkspaceCompleted<WorkspaceMutationReceipt>>(),
+        );
+        final local = await a.adapter.inspectRevisionSelections(id.value);
+        if (releaseNumber == 3) {
+          expect(local?.upstream, before?.upstream);
+          expect(local?.effective, before?.effective);
+        }
+        expect(await first.reconcileSkill(id.value), isA<SkillSynced>());
+        expect((await second.feedCheck()).succeeded, isTrue);
+        expect(
+          b.app.current!.skills.single.source.kind,
+          WorkspaceSourceKind.cloudRelease,
+        );
+        expect(
+          b.app.current!.skills.single.source.cloudRelease?.releaseId,
+          'rel_$releaseNumber',
+        );
+        final other = await b.adapter.inspectRevisionSelections(otherId.value);
+        expect(other?.upstream, local?.upstream);
+        expect(other?.effective, local?.effective);
+      }
+      await _editDraft(a, id.value, 'Local content\n');
+      await _fixtureStoreRelease(cloud, donor, 4);
+      final dirty = await store.updateFromStore(id);
+      expect(
+        (dirty as StoreWorkspaceResult<WorkspaceMutationReceipt>).completion,
+        isA<WorkspaceFailed<WorkspaceMutationReceipt>>().having(
+          (result) => result.failure.code,
+          'code',
+          WorkspaceErrorCode.dirtyDraftResolutionRequired,
+        ),
+      );
+      await _publish(a, id.value, 'Local content\n');
+      final conflict = await store.updateFromStore(id);
+      expect(
+        (conflict as StoreWorkspaceResult<WorkspaceMutationReceipt>).completion,
+        isA<WorkspaceCompleted<WorkspaceMutationReceipt>>(),
+      );
+      expect((await _candidateReview(a, id)).hasUnresolvedConflicts, isTrue);
+      expect(
+        a.app.current!.skills.single.source.cloudRelease?.releaseId,
+        'rel_3',
+      );
+      expect((await store.prepareDownloads()).listSync(), isEmpty);
+    },
+  );
 
   for (final side in WorkspaceUpdateCandidateSide.values) {
     test(
@@ -1455,4 +1569,96 @@ final class _RenamedSourceRead implements SkillsWorkspaceRepository {
   WorkspaceTask<WorkspaceRevisionSelections> inspectRevisionSelections(
     Set<WorkspaceSkillId> ids,
   ) => delegate.inspectRevisionSelections(ids);
+}
+
+Future<String> _fixtureGit(Directory directory, List<String> args) async {
+  final result = await Process.run('git', [
+    '-C',
+    directory.path,
+    '-c',
+    'user.name=SkillDeck',
+    '-c',
+    'user.email=noreply@skilldeck.cc',
+    '-c',
+    'core.hooksPath=/dev/null',
+    '-c',
+    'commit.gpgSign=false',
+    ...args,
+  ]);
+  if (result.exitCode != 0) {
+    throw StateError('Fixture Git command failed: ${args.first}');
+  }
+  return (result.stdout as String).trim();
+}
+
+Future<void> _fixtureStoreRelease(
+  FakeCloudService cloud,
+  Directory donor,
+  int n,
+) async {
+  await File(p.join(donor.path, 'SKILL.md')).writeAsString(
+    '---\nname: store-fixture\ndescription: Native Store fixture\n---\nRelease ${n == 3 ? 2 : n}\n',
+  );
+  final contentVersion = n == 3 ? 2 : n;
+  await File(p.join(donor.path, 'body.md'))
+      .writeAsString('Release $contentVersion\n');
+  await _fixtureGit(donor, ['add', 'SKILL.md', 'body.md']);
+  await _fixtureGit(donor, [
+    'commit',
+    '--quiet',
+    '--allow-empty',
+    '-m',
+    'Release $n',
+  ]);
+  final commit = await _fixtureGit(donor, ['rev-parse', 'HEAD']);
+  final tree = await _fixtureGit(donor, ['rev-parse', 'HEAD^{tree}']);
+  final prefix = p.join(donor.parent.path, 'store-pack-$n');
+  final hash = await _fixtureGit(donor, ['pack-objects', '--all', prefix]);
+  final bytes = await File('$prefix-$hash.pack').readAsBytes();
+  final pack = {
+    'sha256': sha256.convert(bytes).toString(),
+    'size': bytes.length,
+  };
+  final date = '2026-12-0${n}T00:00:00Z';
+  final releaseId = 'rel_$n';
+  final release = <String, Object?>{
+    'channelId': 'ch_fixture',
+    'releaseId': releaseId,
+    'version': '1.0.$n',
+    'commit': commit,
+    'state': 'available',
+    'publishedAt': date,
+    'withdrawnAt': null,
+    'manifest': {
+      'schema': 1,
+      'name': 'store-fixture',
+      'tree': tree,
+      'entitlement': null,
+      'minAppVersion': null,
+    },
+    'pack': pack,
+    'archive': pack,
+    'files': <Object?>[],
+    'notes': {'en': 'Release $n'},
+  };
+  cloud.storeChannels['ch_fixture'] = {
+    'channelId': 'ch_fixture',
+    'slug': 'store-fixture',
+    'tier': 'free',
+    'version': n,
+    'updatedAt': date,
+    'latest': release,
+    'listing': {
+      'listed': true,
+      'rank': 0,
+      'categories': ['video'],
+      'locales': {
+        'en': {'title': 'Store Fixture', 'summary': 'Fixture', 'body': ''},
+      },
+      'media': <Object?>[],
+    },
+  };
+  cloud.storeReleases[('ch_fixture', releaseId)] = release;
+  cloud.storePacks[('ch_fixture', releaseId)] = bytes;
+  cloud.storeChanges.add({'kind': 'channel', 'id': 'ch_fixture', 'version': n});
 }

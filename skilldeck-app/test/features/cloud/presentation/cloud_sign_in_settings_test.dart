@@ -50,8 +50,8 @@ void main() {
       );
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         pathChannel,
-        (_) async {
-          startups++;
+        (call) async {
+          if (call.method == 'getApplicationSupportDirectory') startups++;
           throw PlatformException(code: 'synthetic_failure');
         },
       );
@@ -73,7 +73,7 @@ void main() {
       await store.write(
         StoredCloudSession(origin: _originValue, token: _token),
       );
-      final client = MockClient(
+      final client = _cloudClient(
         (_) async => _json({
           'user': {'id': 'retry-account', 'email': _email},
           'session': {'expiresAt': '2027-12-01T00:00:00Z'},
@@ -173,7 +173,7 @@ void main() {
     await _pumpSettings(
       tester,
       store,
-      MockClient((request) async {
+      _cloudClient((request) async {
         expect(request.url.origin, _origin);
         switch (request.url.path) {
           case '/app/token':
@@ -257,7 +257,7 @@ void main() {
       await _pumpSettings(
         tester,
         store,
-        MockClient(
+        _cloudClient(
           (request) async => request.url.path == '/app/token'
               ? _json({'access_token': _token, 'token_type': 'Bearer'})
               : _json({
@@ -308,7 +308,7 @@ void main() {
         await _pumpSettings(
           tester,
           InMemoryCloudSessionStore(),
-          MockClient((_) async {
+          _cloudClient((_) async {
             requests++;
             return _json({}, 200);
           }),
@@ -356,7 +356,7 @@ void main() {
         await _pumpSettings(
           tester,
           InMemoryCloudSessionStore(),
-          MockClient((_) async {
+          _cloudClient((_) async {
             if (!failing) return _json({}, 200);
             if (status == 0) throw http.ClientException('offline');
             return _json({'error': 'invalid_grant'}, status);
@@ -400,7 +400,7 @@ void main() {
     await _pumpSettings(
       tester,
       store,
-      MockClient((_) async {
+      _cloudClient((_) async {
         requests++;
         return requests == 1 ? http.Response('', 503) : check.future;
       }),
@@ -439,7 +439,7 @@ void main() {
       await _pumpSettings(
         tester,
         store,
-        MockClient((request) async {
+        _cloudClient((request) async {
           throw http.ClientException('offline fixture', request.url);
         }),
         locale: const Locale('zh'),
@@ -456,6 +456,18 @@ void main() {
     },
   );
 }
+
+MockClient _cloudClient(Future<http.Response> Function(http.Request) handler) =>
+    MockClient((request) async {
+      if (request.url.path == '/v0/billing/account') {
+        return _json({
+          'status': 'none',
+          'plan': null,
+          'entitlements': <String>[],
+        });
+      }
+      return handler(request);
+    });
 
 Future<void> _pumpSettings(
   WidgetTester tester,
