@@ -46,6 +46,7 @@ abstract interface class SyncWorkspace {
     required String effective,
     required String? upstream,
     required String packPath,
+    ({PortableSource source, String expectedReleaseId})? storeRelease,
   });
   Future<WorkspaceApply> install({
     required String packPath,

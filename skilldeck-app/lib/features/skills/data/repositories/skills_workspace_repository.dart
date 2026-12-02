@@ -174,6 +174,11 @@ abstract interface class SkillsWorkspaceRepository {
     Set<WorkspaceSkillId>? skillIds,
   });
 
+  WorkspaceTask<WorkspaceMutationReceipt> updateFromRelease({
+    required WorkspaceSkillId skillId,
+    required SkillSourceInput source,
+  });
+
   WorkspaceTask<WorkspaceMutationReceipt> registerProjectRoot({
     required String path,
     String? id,

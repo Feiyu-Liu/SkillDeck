@@ -478,6 +478,7 @@ final class FakeSyncWorkspace implements SyncWorkspace {
     required String effective,
     required String? upstream,
     required String packPath,
+    ({PortableSource source, String expectedReleaseId})? storeRelease,
   }) async {
     applyCount++;
     final local = _skills[managedSkillId];
@@ -489,6 +490,11 @@ final class FakeSyncWorkspace implements SyncWorkspace {
             local.sourceEpoch != expectedSourceEpoch)) {
       return const WorkspaceApplyFailed(WorkspaceFailureCode.staleSnapshot);
     }
+    if (storeRelease != null &&
+        (!local.source.sameSourceAs(storeRelease.source) ||
+            local.source.storeReleaseId != storeRelease.expectedReleaseId)) {
+      return const WorkspaceApplyFailed(WorkspaceFailureCode.staleSnapshot);
+    }
     final incoming = await _read(packPath, effective, upstream);
     if (incoming == null) {
       return const WorkspaceApplyFailed(WorkspaceFailureCode.invalidPack);
@@ -496,6 +502,11 @@ final class FakeSyncWorkspace implements SyncWorkspace {
     _import(incoming);
     final graph = FakePack(_commits.values, _blobs);
     if (graph.descends(local.effective, effective)) {
+      if (storeRelease != null && upstream == local.upstream) {
+        _skills[managedSkillId] = _with(local, source: storeRelease.source);
+        _changed(managedSkillId);
+        return const WorkspaceFastForwarded();
+      }
       return const WorkspaceNoChange();
     }
     if (drafts.contains(managedSkillId) || conflicts.contains(managedSkillId)) {
@@ -511,6 +522,7 @@ final class FakeSyncWorkspace implements SyncWorkspace {
         local,
         effective: effective,
         upstream: selectedUpstream,
+        source: selectedUpstream == upstream ? storeRelease?.source : null,
       );
       _changed(managedSkillId);
       return const WorkspaceFastForwarded();
@@ -552,6 +564,7 @@ final class FakeSyncWorkspace implements SyncWorkspace {
       local,
       effective: commit.id,
       upstream: selectedUpstream,
+      source: selectedUpstream == upstream ? storeRelease?.source : null,
     );
     _changed(managedSkillId);
     return WorkspaceMerged(commit.id);
@@ -642,14 +655,15 @@ final class FakeSyncWorkspace implements SyncWorkspace {
       fallback;
   WorkspaceSkill _with(
     WorkspaceSkill old, {
-    required String effective,
+    String? effective,
     String? upstream,
+    PortableSource? source,
     String? name,
   }) => WorkspaceSkill(
     id: old.id,
-    effective: effective,
+    effective: effective ?? old.effective,
     upstream: upstream ?? old.upstream,
-    source: old.source,
+    source: source ?? old.source,
     declaredName: name ?? old.declaredName,
     slotKey: slotKeyForName(name ?? old.declaredName)!,
     sourceEpoch: old.sourceEpoch,

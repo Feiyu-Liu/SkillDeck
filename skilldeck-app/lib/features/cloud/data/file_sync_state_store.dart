@@ -180,6 +180,7 @@ final class _SyncState {
           'generation': link.generation,
           'effective': link.effective,
           'sourceEpoch': ?link.sourceEpoch,
+          'storeReleaseId': ?link.storeReleaseId,
           if (link.uploadBlockedByQuota) 'uploadBlockedByQuota': true,
           'attentionAttempt': switch (link.attentionAttempt) {
             final attempt? => {
@@ -246,6 +247,7 @@ final class _SyncState {
         generation: _integer(value['generation'], 1),
         effective: _nullableString(value['effective']),
         sourceEpoch: _nullableString(value['sourceEpoch']),
+        storeReleaseId: _nullableString(value['storeReleaseId']),
         uploadBlockedByQuota: blockedByQuota,
         attentionAttempt: attempt,
       );

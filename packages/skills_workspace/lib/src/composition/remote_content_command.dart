@@ -116,6 +116,7 @@ SkillsCommandHandler buildRemoteContentCommand({
             snapshot: snapshot,
             skill: skill,
             state: state,
+            sourcePayloads: sourcePayloads,
             slotMigrations: slotMigrations,
             runtime: runtime,
             token: token,

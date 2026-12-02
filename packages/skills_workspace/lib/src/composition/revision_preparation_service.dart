@@ -20,6 +20,8 @@ import '../application/ports/draft_snapshot_ports.dart';
 import '../application/ports/update_ports.dart';
 import '../application/runtime/revision_engine_port.dart';
 import '../application/update/update_models.dart';
+import '../application/update/update_planner.dart'
+    show cloudReleaseSourceMutation;
 import '../application/source/source_acquisition_models.dart';
 import '../domain/cancellation.dart';
 import '../domain/draft_snapshot.dart';

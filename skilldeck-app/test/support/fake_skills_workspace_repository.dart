@@ -824,6 +824,12 @@ final class FakeSkillsWorkspaceRepository implements SkillsWorkspaceRepository {
   }
 
   @override
+  WorkspaceTask<WorkspaceMutationReceipt> updateFromRelease({
+    required WorkspaceSkillId skillId,
+    required SkillSourceInput source,
+  }) => update(skillIds: {skillId});
+
+  @override
   WorkspaceTask<WorkspaceMutationReceipt> registerProjectRoot({
     required String path,
     String? id,

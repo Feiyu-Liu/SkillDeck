@@ -16,6 +16,7 @@ extension WorkspaceRemoteContentPreparation
     required RepositorySnapshot snapshot,
     required ManagedSkill skill,
     required UpdateRevisionState state,
+    required SourcePayloadEncodingPort sourcePayloads,
     required UpdateSlotMigrationInspectionPort slotMigrations,
     required RevisionWorkerRuntime runtime,
     required CancellationToken token,
@@ -33,6 +34,25 @@ extension WorkspaceRemoteContentPreparation
 
     try {
       _throwIfCancelled(token);
+      final release = request.storeRelease;
+      String? releaseJson;
+      if (release != null) {
+        final current = skill.source;
+        if (current is! CloudReleaseSourceDescriptor ||
+            !current.hasSameIdentity(release.source) ||
+            current.releaseId != release.expectedReleaseId ||
+            remoteUpstream == null ||
+            request.packPath == null) {
+          return SkillsFailure(code: SkillsErrorCode.staleSnapshot);
+        }
+        if (current.releaseId != release.source.releaseId) {
+          final encoded = sourcePayloads.encode(release.source);
+          if (encoded is! SourcePayloadEncoded) {
+            return SkillsFailure(code: SkillsErrorCode.staleSnapshot);
+          }
+          releaseJson = encoded.payload.payloadJson;
+        }
+      }
       if (local == remote && request.packPath == null) {
         return _remoteUnchanged(const RemoteApplyNoChange());
       }
@@ -57,7 +77,50 @@ extension WorkspaceRemoteContentPreparation
             ancestor: remote,
             descendant: local,
           )) {
-        return _remoteUnchanged(const RemoteApplyNoChange());
+        if (releaseJson == null || remoteUpstream != state.previousUpstream) {
+          return _remoteUnchanged(const RemoteApplyNoChange());
+        }
+        if (skill.updateCandidate != null) {
+          return _remoteUnchanged(const RemoteApplyDraftResolutionRequired());
+        }
+        await _writeRecoveryBundle(
+          operationId: operationId,
+          managedSkillId: id,
+          store: liveStore,
+          sourceLineage: lineage,
+          currentUpstream: state.previousUpstream,
+          currentEffective: local,
+          retainedRoots: {local, state.previousUpstream}.toList(),
+        );
+        return SkillsSuccess(
+          value: (
+            result: const RemoteApplyFastForwarded(),
+            plan: PreparedUpdatePlan(
+              kind: PreparedUpdatePlanKind.published,
+              businessChanges: WorkspaceBusinessChangeSet(
+                mutations: [cloudReleaseSourceMutation(lineage, releaseJson)],
+              ),
+              revisionSelectionChanges: const [],
+              recoveryIntent: UpdateRevisionRecoveryIntent(
+                managedSkillId: id,
+                sourceLineage: lineage,
+                retainedRoots: {local, state.previousUpstream}.toList(),
+                candidateRecoveryReference: operationRecoveryReference(
+                  operationId,
+                  'candidate-${id.value}',
+                ),
+                bundleRecoveryReference: operationRecoveryReference(
+                  operationId,
+                  'bundle-${id.value}',
+                ),
+              ),
+              materializationIntents: const [],
+            ),
+            objectAdditions: const [],
+            usedPackStaging: staged.usedPackStaging,
+            verifyDraft: null,
+          ),
+        );
       }
 
       if (skill.updateCandidate != null) {
@@ -105,6 +168,7 @@ extension WorkspaceRemoteContentPreparation
               )
           ? state.previousUpstream
           : remoteUpstream;
+      if (upstream != remoteUpstream) releaseJson = null;
       final incomingFrontmatter = _frontmatter(incoming);
       if (incomingFrontmatter == null) {
         return SkillsFailure(code: SkillsErrorCode.invalidSkill);
@@ -258,6 +322,7 @@ extension WorkspaceRemoteContentPreparation
             previousEffectiveObjectId: local.value,
             incomingUpstreamObjectId: upstream.value,
             candidateObjectId: object.value,
+            incomingReleaseSourceJson: releaseJson,
             status: WorkspaceUpdateCandidateStatus.conflicted,
             validationCode: null,
             items: [
@@ -296,6 +361,9 @@ extension WorkspaceRemoteContentPreparation
           ),
         );
       } else {
+        if (releaseJson != null) {
+          mutations.add(cloudReleaseSourceMutation(lineage, releaseJson));
+        }
         mutations.add(
           PutManagedSkill(
             managedSkillId: id,

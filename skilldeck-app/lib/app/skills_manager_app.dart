@@ -19,6 +19,7 @@ import 'package:skills_manager/features/settings/models/app_settings.dart';
 import 'package:skills_manager/features/settings/presentation/view_models/appearance_mode.dart';
 import 'package:skills_manager/features/settings/settings_providers.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_all.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_new_device_step.dart';
@@ -102,6 +103,7 @@ class _SkillsManagerAppState extends ConsumerState<SkillsManagerApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (mounted && state == AppLifecycleState.resumed) {
       ref.read(cloudSyncLifecycleProvider.notifier).onForeground();
+      ref.read(storeCheckRuntimeProvider)?.onForeground();
     }
   }
 
@@ -135,6 +137,8 @@ class _SkillsManagerAppState extends ConsumerState<SkillsManagerApp>
     ref.watch(workspaceSnapshotProvider);
     ref.watch(commandHostProvider);
     ref.watch(cloudSyncRuntimeProvider);
+    ref.watch(storeCheckRuntimeProvider);
+    ref.listen(entitlementsProvider, (_, _) {});
     ref.listen(cloudSyncAllProvider, (_, _) {});
     final finalization = ref.watch(workspaceFinalizationCoordinatorProvider);
     final settings = ref.watch(appSettingsViewModelProvider);
