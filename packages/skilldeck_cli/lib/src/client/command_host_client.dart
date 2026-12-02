@@ -115,7 +115,15 @@ final class _SocketConnection implements CommandHostConnection {
       do {
         // The handshake timeout is not a write-operation deadline. EOF/SIGINT
         // closes the connection; long operations can legitimately exceed it.
-        result = ['status', 'agents', 'list', 'show'].contains(request.command)
+        result =
+            [
+              'status',
+              'agents',
+              'list',
+              'show',
+              'tool.list',
+              'tool.quote',
+            ].contains(request.command)
             ? await _next(messages).timeout(responseTimeout)
             : await _next(messages);
       } while (result is OperationProgress);

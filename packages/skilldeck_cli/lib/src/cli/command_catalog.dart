@@ -1,3 +1,5 @@
+import '../../skilldeck_protocol.dart';
+
 /// CLI-local discovery contract. Extend this catalog as commands are added.
 const commonFlags = <String, Object?>{
   'json': {'type': 'bool', 'description': 'Print one stable JSON document.'},
@@ -88,9 +90,35 @@ final tagSelectionFlags = <String, Object?>{
 
 final commandCatalog = <String, Map<String, Object?>>{
   'mcp': {
-    'description': 'Serve read-only SkillDeck tools over MCP stdio.',
+    'description': 'Serve SkillDeck Library and gateway tools over MCP stdio.',
     'arguments': <Object?>[],
     'flags': <String, Object?>{},
+  },
+  'tool': {
+    'description': 'Run or quote a gateway tool through the App.',
+    'arguments': [
+      {'name': 'name', 'type': 'toolName', 'required': true},
+    ],
+    'flags': {
+      'json': commonFlags['json'],
+      'input': {'type': 'string', 'description': 'JSON object to send.'},
+      'input-file': {
+        'type': 'path',
+        'description': 'Read the JSON object from a file.',
+      },
+      'quote': {
+        'type': 'bool',
+        'description': 'Show the cost without spending credits.',
+      },
+    },
+    'subcommands': {
+      'list': {
+        'description':
+            'List the gateway tools available to the signed-in account.',
+        'arguments': <Object?>[],
+        'flags': {'json': commonFlags['json']},
+      },
+    },
   },
   'status': {
     'description': 'Show the running App, Workspace, and Project Roots.',
@@ -488,7 +516,7 @@ Map<String, Object?> helpCatalog([String? command]) {
       'checkFailed',
     ],
     'exitCodes': exitCodeCatalog,
-    'errorCodes': knownErrorCodes,
+    'errorCodes': {...knownErrorCodes, ...gatewayFailureMessages.keys}.toList(),
   };
 }
 

@@ -14,6 +14,7 @@ import 'cloud_values.dart';
 import 'metadata_values.dart';
 import 'store_values.dart';
 
+part 'gateway_api.dart';
 part 'store_api.dart';
 
 /// Cloud API over the App's injected platform client. Owns no HTTP client.
@@ -298,6 +299,25 @@ final class CloudApi {
     }
   }
 
+  Future<void> _forgetRejectedSession(http.BaseRequest request) async {
+    final current = await _session();
+    if (current != null &&
+        request.headers['authorization'] == 'Bearer ${current.token}') {
+      await _sessions.delete(origin);
+    }
+  }
+
+  static Future<Object?> _readJsonBody(http.StreamedResponse response) async {
+    final bytes = <int>[];
+    await for (final chunk in response.stream) {
+      if (bytes.length + chunk.length > _maxJsonBytes) {
+        throw const FormatException('cloud_protocol');
+      }
+      bytes.addAll(chunk);
+    }
+    return jsonDecode(utf8.decode(bytes));
+  }
+
   Future<CloudApiResult<T>> _jsonResponse<T>(
     http.StreamedResponse response,
     T Function(Object?) decode,
@@ -307,11 +327,7 @@ final class CloudApi {
     if (response.statusCode == 401) {
       await response.stream.listen((_) {}).cancel();
       if (request.headers.containsKey('authorization')) {
-        final current = await _session();
-        if (current != null &&
-            request.headers['authorization'] == 'Bearer ${current.token}') {
-          await _sessions.delete(origin);
-        }
+        await _forgetRejectedSession(request);
       }
       return const ApiSignInRequired();
     }
@@ -325,14 +341,7 @@ final class CloudApi {
       await response.stream.listen((_) {}).cancel();
       return const ApiNotFound();
     }
-    final bytes = <int>[];
-    await for (final chunk in response.stream) {
-      if (bytes.length + chunk.length > _maxJsonBytes) {
-        throw const FormatException('cloud_protocol');
-      }
-      bytes.addAll(chunk);
-    }
-    final value = jsonDecode(utf8.decode(bytes));
+    final value = await _readJsonBody(response);
     if (response.statusCode == 200 ||
         (response.statusCode == 201 &&
             request.method == 'POST' &&

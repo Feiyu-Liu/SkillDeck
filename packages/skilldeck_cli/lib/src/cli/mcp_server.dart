@@ -41,6 +41,86 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
 
   final AppLauncher launcher;
 
+  @override
+  Future<InitializeResult> initialize(InitializeRequest request) async {
+    final initialized = await super.initialize(request);
+    try {
+      final catalog = await launcher.execute(
+        CommandRequest(command: 'tool.list'),
+        noLaunch: true,
+      );
+      if (catalog.ok) {
+        final tools = catalog.data['tools'];
+        if (tools is! List) return initialized;
+        final registered = {'list_skills'};
+        for (final item in tools) {
+          if (item
+              case {
+                'name': final String name,
+                'kind': 'instant',
+                'description': final String description,
+                'inputSchema': final Map<String, Object?> schema,
+              }
+              when schema['type'] == 'object' && registered.add(name)) {
+            registerTool(
+              Tool(
+                name: name,
+                description: description,
+                inputSchema: ObjectSchema.fromMap(schema),
+              ),
+              (request) => _callGateway(name, request.arguments ?? const {}),
+              // The service validates the complete JSON Schema and exposes a
+              // stable message without printing the rejected input.
+              validateArguments: false,
+            );
+          }
+        }
+      }
+    } on Object {
+      // App unavailable, so continue with the built-in Library tool.
+    }
+    return initialized;
+  }
+
+  Future<CallToolResult> _callGateway(
+    String name,
+    Map<String, Object?> input,
+  ) async {
+    final String? code;
+    try {
+      final reply = await launcher.execute(
+        CommandRequest(
+          command: 'tool.call',
+          arguments: {'name': name, 'input': input},
+        ),
+      );
+      if (reply.ok) {
+        final value = reply.data['result'];
+        return CallToolResult(
+          content: [
+            TextContent(text: value is String ? value : jsonEncode(value)),
+          ],
+          structuredContent: reply.data,
+        );
+      }
+      code = reply.error?.code;
+    } on Object {
+      return _gatewayFailure(null);
+    }
+    return _gatewayFailure(code);
+  }
+
+  CallToolResult _gatewayFailure(String? code) => CallToolResult(
+    isError: true,
+    content: [
+      TextContent(
+        text:
+            gatewayFailureMessages[code] ??
+            gatewayFailureMessages['gatewayUnavailable']!,
+      ),
+    ],
+  );
+
   Future<CallToolResult> _listSkills(CallToolRequest request) async {
     try {
       final result = await launcher.execute(

@@ -6,9 +6,49 @@
   "data": {
     "commands": {
       "mcp": {
-        "description": "Serve read-only SkillDeck tools over MCP stdio.",
+        "description": "Serve SkillDeck Library and gateway tools over MCP stdio.",
         "arguments": [],
         "flags": {}
+      },
+      "tool": {
+        "description": "Run or quote a gateway tool through the App.",
+        "arguments": [
+          {
+            "name": "name",
+            "type": "toolName",
+            "required": true
+          }
+        ],
+        "flags": {
+          "json": {
+            "type": "bool",
+            "description": "Print one stable JSON document."
+          },
+          "input": {
+            "type": "string",
+            "description": "JSON object to send."
+          },
+          "input-file": {
+            "type": "path",
+            "description": "Read the JSON object from a file."
+          },
+          "quote": {
+            "type": "bool",
+            "description": "Show the cost without spending credits."
+          }
+        },
+        "subcommands": {
+          "list": {
+            "description": "List the gateway tools available to the signed-in account.",
+            "arguments": [],
+            "flags": {
+              "json": {
+                "type": "bool",
+                "description": "Print one stable JSON document."
+              }
+            }
+          }
+        }
       },
       "status": {
         "description": "Show the running App, Workspace, and Project Roots.",
@@ -1445,7 +1485,16 @@
       "recoveryFailed",
       "invalidSource",
       "staleDriftReview",
-      "driftResolutionUnavailable"
+      "driftResolutionUnavailable",
+      "notAllowed",
+      "insufficientCredits",
+      "spendingLimitReached",
+      "invalidInput",
+      "toolNotFound",
+      "rateLimited",
+      "toolUnavailable",
+      "toolFailed",
+      "gatewayUnavailable"
     ]
   },
   "error": null
