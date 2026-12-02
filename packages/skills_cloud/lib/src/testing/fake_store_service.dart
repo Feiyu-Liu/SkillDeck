@@ -18,7 +18,7 @@ extension _StoreRoute on FakeCloudService {
           final listing = jsonObject(channel['listing']);
           return listing['listed'] == true &&
               (!query.containsKey('category') ||
-                  jsonList(listing['categories']).contains(query['category']));
+                  listing['category'] == query['category']);
         });
         return _storePage('channels', listed, query);
       case ['skills', final slug]:
@@ -45,6 +45,7 @@ extension _StoreRoute on FakeCloudService {
                   'releaseId',
                   'version',
                   'commit',
+                  'license',
                   'manifest',
                   'state',
                   'publishedAt',
@@ -134,5 +135,124 @@ extension _StoreRoute on FakeCloudService {
     final limit = int.parse(query['limit'] ?? '$max');
     if (limit < 1 || limit > max) throw const FormatException();
     return limit;
+  }
+}
+
+extension FakeStoreFixtures on FakeCloudService {
+  /// Seeds a task Channel and a templates Channel for Store integration tests.
+  void seedStoreListings() {
+    const bytes = [1, 2, 3];
+    final digest = sha256.convert(bytes).toString();
+    final image = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV2sAAAAASUVORK5CYII=',
+    );
+    final imageDigest = sha256.convert(image).toString();
+    storeMedia[imageDigest] = (bytes: image, contentType: 'image/png');
+    final blob = {'sha256': digest, 'size': bytes.length};
+    final publishedAt = _now().toUtc().toIso8601String();
+
+    for (final isTask in [true, false]) {
+      final id = isTask ? 'expenses' : 'pitch-decks';
+      final title = isTask
+          ? 'Expense Sheet from Receipts'
+          : 'Investor Pitch Decks';
+      final release = <String, Object?>{
+        'channelId': id,
+        'releaseId': 'first',
+        'version': '1.0.0',
+        'commit': 'a' * 40,
+        'license': 'MIT',
+        'state': 'available',
+        'publishedAt': publishedAt,
+        'withdrawnAt': null,
+        'manifest': {
+          'schema': 1,
+          'name': id,
+          'tree': 'b' * 40,
+          'entitlement': null,
+          'minAppVersion': null,
+        },
+        'pack': blob,
+        'archive': blob,
+        'files': [
+          {'path': 'SKILL.md', 'size': bytes.length},
+        ],
+        'notes': {'en': 'First release'},
+      };
+      storeReleases[(id, 'first')] = release;
+      storePacks[(id, 'first')] = bytes;
+      storeChannels[id] = {
+        'channelId': id,
+        'slug': id,
+        'version': 1,
+        'tier': 'free',
+        'updatedAt': publishedAt,
+        'latest': release,
+        'listing': {
+          'listed': true,
+          'rank': 10,
+          'category': isTask ? 'work' : 'design-media',
+          'subcategory': isTask ? 'spreadsheets-data' : 'decks',
+          'browseAs': isTask ? 'task' : 'templates',
+          'agents': ['claude-code', 'codex'],
+          'connectors': [
+            {'id': 'google-drive', 'optional': true},
+            {'id': 'google-sheets', 'optional': true},
+          ],
+          'usesCredits': false,
+          'locales': {
+            'en': {
+              'title': title,
+              'summary': isTask
+                  ? 'Turn receipt photos into an expense sheet.'
+                  : 'Start a pitch deck with a prepared outline.',
+              'body': isTask
+                  ? 'Review your receipts.'
+                  : 'Choose a deck template.',
+              'tags': isTask ? ['Receipts', 'Expenses'] : ['Pitch decks'],
+              'sampleRun': isTask
+                  ? {
+                      'caption': '40 receipt photos',
+                      'give': ['40 photos of receipts.'],
+                      'steps': ['Reads every receipt.'],
+                      'get': ['An expense sheet.'],
+                    }
+                  : null,
+              'examplePrompts': [
+                isTask ? 'Summarize my receipts.' : 'Outline my pitch.',
+              ],
+              'uses': [isTask ? 'Receipt photos or PDFs.' : 'Company notes.'],
+              'access': ['Reads only the files you give it.'],
+              'limitations': [
+                isTask
+                    ? 'Does not convert currencies.'
+                    : 'Does not send your deck.',
+              ],
+            },
+          },
+          'templates': [
+            if (!isTask)
+              {
+                'id': 'investor-pitch',
+                'media': imageDigest,
+                'locales': {
+                  'en': {'title': 'Investor Pitch'},
+                  'zh': {'title': '投资人路演'},
+                },
+              },
+          ],
+          'media': [
+            {
+              'sha256': imageDigest,
+              'kind': 'image',
+              'role': 'card',
+              'locale': 'zh',
+              'label': {'en': 'Example', 'zh': '示例'},
+              'alt': {'en': 'Preview'},
+            },
+          ],
+        },
+      };
+    }
   }
 }
