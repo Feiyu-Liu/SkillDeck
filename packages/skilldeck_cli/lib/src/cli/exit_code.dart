@@ -17,6 +17,8 @@ int commandExitCode(CommandResult result) {
   if (result.ok) return CliExitCode.success.value;
   return switch (result.error?.code) {
     'usage' ||
+    'invalidInput' ||
+    'toolNotFound' ||
     'unknownAgent' ||
     'ambiguousSource' ||
     'replacementCandidateAmbiguous' => CliExitCode.usage.value,
@@ -26,6 +28,9 @@ int commandExitCode(CommandResult result) {
     'actionRequired' ||
     'activationTargetOccupied' ||
     'signInRequired' ||
+    'notAllowed' ||
+    'insufficientCredits' ||
+    'spendingLimitReached' ||
     'entitlementRequired' ||
     'needsNewerApp' ||
     'agentRootOwnershipRepairRequired' => CliExitCode.actionRequired.value,

@@ -29,7 +29,13 @@ Future<int> runSkilldeck(
   Map<String, Object?> requestArguments = const {};
   void emit(CommandResult result, {String? human}) {
     if (json) {
-      out.writeln(jsonEncode(result.toOutputJson()));
+      out.writeln(
+        jsonEncode(
+          result.ok && result.command.startsWith('tool.')
+              ? result.data
+              : result.toOutputJson(),
+        ),
+      );
     } else if (!result.ok) {
       if (result.results.isNotEmpty ||
           result.error?.code == 'ambiguousSource') {
@@ -120,6 +126,18 @@ Future<int> runSkilldeck(
         ),
       );
       return CliExitCode.cancelled.value;
+    }
+    if (!result.ok && result.command.startsWith('tool.')) {
+      final code = gatewayFailureMessages.containsKey(result.error!.code)
+          ? result.error!.code
+          : 'gatewayUnavailable';
+      final safe = CommandResult.failure(
+        result.command,
+        code,
+        gatewayFailureMessages[code]!,
+      );
+      emit(safe);
+      return commandExitCode(safe);
     }
     emit(result);
     return commandExitCode(result);

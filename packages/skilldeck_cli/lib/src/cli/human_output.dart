@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../skilldeck_protocol.dart';
 
 /// [arguments] are the request the CLI sent; they pick wording such as
@@ -34,6 +36,21 @@ String renderHumanResult(
     return _renderWrite(result, arguments);
   }
   switch (result.command) {
+    case 'tool.list':
+      return [
+        for (final tool in (data['tools'] as List).cast<Map>())
+          '${_plain(tool['name'] as String)}  ${_plain(tool['description'] as String)}',
+      ].join('\n');
+    case 'tool.quote':
+      return '${data['credits']} credits';
+    case 'tool.call':
+      return switch (data['result']) {
+        final String text => text.replaceAll(
+          RegExp(r'[\x00-\x08\x0b-\x1f\x7f-\x9f]'),
+          '',
+        ),
+        final value => jsonEncode(value),
+      };
     case 'agents':
       return _table(
         ['Name', 'ID', 'Enabled', 'Global root'],

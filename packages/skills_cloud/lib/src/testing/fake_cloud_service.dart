@@ -10,6 +10,7 @@ import '../api/store_values.dart' show storeId;
 import '../api/metadata_values.dart';
 import 'fake_pack.dart';
 
+part 'fake_gateway_service.dart';
 part 'fake_metadata_service.dart';
 part 'fake_store_service.dart';
 
@@ -48,6 +49,11 @@ final class FakeCloudService {
   final storePacks = <(String, String), List<int>>{};
   final storeMedia = <String, ({List<int> bytes, String contentType})>{};
   final storeChanges = <Map<String, Object?>>[];
+  final gatewayTools =
+      <
+        String,
+        (int, Map<String, Object?>) Function(String, Map<String, Object?>)
+      >{};
   int storeFeedFloor = 0;
   int storeFeedPageSize = 1000;
 
@@ -164,6 +170,7 @@ final class FakeCloudService {
     if (session == null || !token!.startsWith('Bearer ')) {
       return _json({'error': 'unauthorized'}, 401);
     }
+    if (path.startsWith('/v0/gateway/')) return _gateway(r);
     final a = _accounts.putIfAbsent(session.account, _Account.new);
     _sweep(a);
     if (path == '/v0/billing/account' && r.method == 'GET') {

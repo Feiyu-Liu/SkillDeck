@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
 
@@ -101,6 +104,49 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
   }
   if (sub.command != null && sub.rest.isNotEmpty) throw const FormatException();
   final command = sub.command == null ? sub.name! : '${sub.name} ${leaf.name}';
+  if (sub.name == 'tool') {
+    if (levels.any((level) => level.wasParsed('wait'))) {
+      throw const FormatException();
+    }
+    final inline = sub.option('input');
+    final file = sub.option('input-file');
+    final quote = sub.flag('quote');
+    final noLaunch = levels.any((level) => !level.flag('launch'));
+    if (leaf.name == 'list') {
+      if (leaf.rest.isNotEmpty || inline != null || file != null || quote) {
+        throw const FormatException();
+      }
+      return SkilldeckCommandLine(
+        command: 'tool.list',
+        json: json,
+        requestArguments: const {},
+        noLaunch: noLaunch,
+      );
+    }
+    if (leaf.rest.length != 1 || (inline == null) == (file == null)) {
+      throw const FormatException();
+    }
+    final paths = p.Context(
+      style: isWindows ? p.Style.windows : p.Style.posix,
+      current: cwd,
+    );
+    final bytes = inline == null
+        ? _readToolInput(paths.absolute(file!))
+        : utf8.encode(inline);
+    if (bytes.length > _maxToolInputBytes) throw const FormatException();
+    final input = jsonDecode(utf8.decode(bytes));
+    if (input is! Map<String, Object?>) throw const FormatException();
+    final name = leaf.rest.single;
+    if (_gatewayToolName.firstMatch(name)?.end != name.length) {
+      throw const FormatException();
+    }
+    return SkilldeckCommandLine(
+      command: quote ? 'tool.quote' : 'tool.call',
+      json: json,
+      requestArguments: {'name': name, 'input': input},
+      noLaunch: noLaunch,
+    );
+  }
   if (command == 'mcp') {
     if (leaf.rest.isNotEmpty || json || levels.any((r) => !r.flag('launch'))) {
       throw const FormatException();
@@ -249,4 +295,24 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
     requestArguments: request,
     noLaunch: levels.any((r) => !r.flag('launch')),
   );
+}
+
+const _maxToolInputBytes = 64 * 1024;
+final _gatewayToolName = RegExp(r'^[a-z0-9_]{1,64}$');
+
+List<int> _readToolInput(String path) {
+  try {
+    final file = File(path);
+    if (FileSystemEntity.typeSync(path) != FileSystemEntityType.file) {
+      throw const FormatException();
+    }
+    final handle = file.openSync();
+    try {
+      return handle.readSync(_maxToolInputBytes + 1);
+    } finally {
+      handle.closeSync();
+    }
+  } on FileSystemException {
+    throw const FormatException();
+  }
 }

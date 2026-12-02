@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
+import 'package:skills_cloud/skills_cloud.dart' show CloudApi, GatewayApi;
+import 'package:skills_manager/features/cloud/cloud_providers.dart';
+import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
+import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
 import 'package:skills_manager/features/settings/settings_providers.dart';
 import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/skills/activation_location_providers.dart';
@@ -18,6 +22,7 @@ import '../data/command_approval_registry.dart';
 import '../data/command_host_dispatcher.dart';
 import '../data/command_host_server.dart';
 import '../data/read_command_handlers.dart';
+import '../data/gateway_command_handlers.dart';
 import '../data/skill_selector_resolver.dart';
 import '../data/skills_lock_reader.dart';
 import '../data/write_command_handlers.dart';
@@ -103,6 +108,21 @@ final commandHostProvider = FutureProvider<CommandHostServer?>((ref) async {
       appVersion: () async => version,
       bundleIdentifier: configuration.bundleIdentifier,
       dispatcher: CommandHostDispatcher({
+        ...gatewayCommandHandlers(() async {
+          final origin = ref.read(cloudOriginProvider);
+          final client = ref.read(cloudHttpClientProvider);
+          if (origin == null || client == null) return null;
+          final session = await ref.read(cloudSignInViewModelProvider.future);
+          final account = session.verifiedAccount;
+          if (!ref.mounted || closing || account == null) return null;
+          return GatewayApi(
+            CloudApi(
+              client: client,
+              origin: origin,
+              sessions: ref.read(cloudAccountSessionStoreProvider(account.id)),
+            ),
+          );
+        }),
         ...readCommandHandlers(
           snapshot: () => ref.read(workspaceSnapshotProvider).asData?.value,
           repository: () => ref.read(skillsWorkspaceRepositoryProvider),
