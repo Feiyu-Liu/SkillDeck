@@ -15,6 +15,7 @@ import 'metadata_values.dart';
 import 'store_values.dart';
 
 part 'gateway_api.dart';
+part 'resource_sync_api.dart';
 part 'store_api.dart';
 
 /// Cloud API over the App's injected platform client. Owns no HTTP client.

@@ -456,6 +456,43 @@ class $ResourcesTable extends Resources
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _heldMeta = const VerificationMeta('held');
+  @override
+  late final GeneratedColumn<bool> held = GeneratedColumn<bool>(
+    'held',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("held" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _listedMeta = const VerificationMeta('listed');
+  @override
+  late final GeneratedColumn<bool> listed = GeneratedColumn<bool>(
+    'listed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("listed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _syncIssueMeta = const VerificationMeta(
+    'syncIssue',
+  );
+  @override
+  late final GeneratedColumn<String> syncIssue = GeneratedColumn<String>(
+    'sync_issue',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -470,6 +507,9 @@ class $ResourcesTable extends Resources
     deleted,
     syncedVersion,
     dirty,
+    held,
+    listed,
+    syncIssue,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -572,6 +612,24 @@ class $ResourcesTable extends Resources
         dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
       );
     }
+    if (data.containsKey('held')) {
+      context.handle(
+        _heldMeta,
+        held.isAcceptableOrUnknown(data['held']!, _heldMeta),
+      );
+    }
+    if (data.containsKey('listed')) {
+      context.handle(
+        _listedMeta,
+        listed.isAcceptableOrUnknown(data['listed']!, _listedMeta),
+      );
+    }
+    if (data.containsKey('sync_issue')) {
+      context.handle(
+        _syncIssueMeta,
+        syncIssue.isAcceptableOrUnknown(data['sync_issue']!, _syncIssueMeta),
+      );
+    }
     return context;
   }
 
@@ -629,6 +687,18 @@ class $ResourcesTable extends Resources
         DriftSqlType.bool,
         data['${effectivePrefix}dirty'],
       )!,
+      held: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}held'],
+      )!,
+      listed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}listed'],
+      )!,
+      syncIssue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_issue'],
+      ),
     );
   }
 
@@ -651,6 +721,9 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
   final bool deleted;
   final int? syncedVersion;
   final bool dirty;
+  final bool held;
+  final bool listed;
+  final String? syncIssue;
   const ResourceRow({
     required this.id,
     required this.kind,
@@ -664,6 +737,9 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
     required this.deleted,
     this.syncedVersion,
     required this.dirty,
+    required this.held,
+    required this.listed,
+    this.syncIssue,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -686,6 +762,11 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
       map['synced_version'] = Variable<int>(syncedVersion);
     }
     map['dirty'] = Variable<bool>(dirty);
+    map['held'] = Variable<bool>(held);
+    map['listed'] = Variable<bool>(listed);
+    if (!nullToAbsent || syncIssue != null) {
+      map['sync_issue'] = Variable<String>(syncIssue);
+    }
     return map;
   }
 
@@ -709,6 +790,11 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
           ? const Value.absent()
           : Value(syncedVersion),
       dirty: Value(dirty),
+      held: Value(held),
+      listed: Value(listed),
+      syncIssue: syncIssue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncIssue),
     );
   }
 
@@ -730,6 +816,9 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
       deleted: serializer.fromJson<bool>(json['deleted']),
       syncedVersion: serializer.fromJson<int?>(json['syncedVersion']),
       dirty: serializer.fromJson<bool>(json['dirty']),
+      held: serializer.fromJson<bool>(json['held']),
+      listed: serializer.fromJson<bool>(json['listed']),
+      syncIssue: serializer.fromJson<String?>(json['syncIssue']),
     );
   }
   @override
@@ -748,6 +837,9 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
       'deleted': serializer.toJson<bool>(deleted),
       'syncedVersion': serializer.toJson<int?>(syncedVersion),
       'dirty': serializer.toJson<bool>(dirty),
+      'held': serializer.toJson<bool>(held),
+      'listed': serializer.toJson<bool>(listed),
+      'syncIssue': serializer.toJson<String?>(syncIssue),
     };
   }
 
@@ -764,6 +856,9 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
     bool? deleted,
     Value<int?> syncedVersion = const Value.absent(),
     bool? dirty,
+    bool? held,
+    bool? listed,
+    Value<String?> syncIssue = const Value.absent(),
   }) => ResourceRow(
     id: id ?? this.id,
     kind: kind ?? this.kind,
@@ -779,6 +874,9 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
         ? syncedVersion.value
         : this.syncedVersion,
     dirty: dirty ?? this.dirty,
+    held: held ?? this.held,
+    listed: listed ?? this.listed,
+    syncIssue: syncIssue.present ? syncIssue.value : this.syncIssue,
   );
   ResourceRow copyWithCompanion(ResourcesCompanion data) {
     return ResourceRow(
@@ -800,6 +898,9 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
           ? data.syncedVersion.value
           : this.syncedVersion,
       dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      held: data.held.present ? data.held.value : this.held,
+      listed: data.listed.present ? data.listed.value : this.listed,
+      syncIssue: data.syncIssue.present ? data.syncIssue.value : this.syncIssue,
     );
   }
 
@@ -817,7 +918,10 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
           ..write('fileSha256: $fileSha256, ')
           ..write('deleted: $deleted, ')
           ..write('syncedVersion: $syncedVersion, ')
-          ..write('dirty: $dirty')
+          ..write('dirty: $dirty, ')
+          ..write('held: $held, ')
+          ..write('listed: $listed, ')
+          ..write('syncIssue: $syncIssue')
           ..write(')'))
         .toString();
   }
@@ -836,6 +940,9 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
     deleted,
     syncedVersion,
     dirty,
+    held,
+    listed,
+    syncIssue,
   );
   @override
   bool operator ==(Object other) =>
@@ -852,7 +959,10 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
           other.fileSha256 == this.fileSha256 &&
           other.deleted == this.deleted &&
           other.syncedVersion == this.syncedVersion &&
-          other.dirty == this.dirty);
+          other.dirty == this.dirty &&
+          other.held == this.held &&
+          other.listed == this.listed &&
+          other.syncIssue == this.syncIssue);
 }
 
 class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
@@ -868,6 +978,9 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
   final Value<bool> deleted;
   final Value<int?> syncedVersion;
   final Value<bool> dirty;
+  final Value<bool> held;
+  final Value<bool> listed;
+  final Value<String?> syncIssue;
   final Value<int> rowid;
   const ResourcesCompanion({
     this.id = const Value.absent(),
@@ -882,6 +995,9 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     this.deleted = const Value.absent(),
     this.syncedVersion = const Value.absent(),
     this.dirty = const Value.absent(),
+    this.held = const Value.absent(),
+    this.listed = const Value.absent(),
+    this.syncIssue = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ResourcesCompanion.insert({
@@ -897,6 +1013,9 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     this.deleted = const Value.absent(),
     this.syncedVersion = const Value.absent(),
     this.dirty = const Value.absent(),
+    this.held = const Value.absent(),
+    this.listed = const Value.absent(),
+    this.syncIssue = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        kind = Value(kind),
@@ -918,6 +1037,9 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     Expression<bool>? deleted,
     Expression<int>? syncedVersion,
     Expression<bool>? dirty,
+    Expression<bool>? held,
+    Expression<bool>? listed,
+    Expression<String>? syncIssue,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -933,6 +1055,9 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
       if (deleted != null) 'deleted': deleted,
       if (syncedVersion != null) 'synced_version': syncedVersion,
       if (dirty != null) 'dirty': dirty,
+      if (held != null) 'held': held,
+      if (listed != null) 'listed': listed,
+      if (syncIssue != null) 'sync_issue': syncIssue,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -950,6 +1075,9 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     Value<bool>? deleted,
     Value<int?>? syncedVersion,
     Value<bool>? dirty,
+    Value<bool>? held,
+    Value<bool>? listed,
+    Value<String?>? syncIssue,
     Value<int>? rowid,
   }) {
     return ResourcesCompanion(
@@ -965,6 +1093,9 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
       deleted: deleted ?? this.deleted,
       syncedVersion: syncedVersion ?? this.syncedVersion,
       dirty: dirty ?? this.dirty,
+      held: held ?? this.held,
+      listed: listed ?? this.listed,
+      syncIssue: syncIssue ?? this.syncIssue,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1008,6 +1139,15 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     if (dirty.present) {
       map['dirty'] = Variable<bool>(dirty.value);
     }
+    if (held.present) {
+      map['held'] = Variable<bool>(held.value);
+    }
+    if (listed.present) {
+      map['listed'] = Variable<bool>(listed.value);
+    }
+    if (syncIssue.present) {
+      map['sync_issue'] = Variable<String>(syncIssue.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1029,7 +1169,362 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
           ..write('deleted: $deleted, ')
           ..write('syncedVersion: $syncedVersion, ')
           ..write('dirty: $dirty, ')
+          ..write('held: $held, ')
+          ..write('listed: $listed, ')
+          ..write('syncIssue: $syncIssue, ')
           ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ResourceCheckpointsTable extends ResourceCheckpoints
+    with TableInfo<$ResourceCheckpointsTable, ResourceCheckpoint> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ResourceCheckpointsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+    'scope',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cursorMeta = const VerificationMeta('cursor');
+  @override
+  late final GeneratedColumn<String> cursor = GeneratedColumn<String>(
+    'cursor',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _listingMeta = const VerificationMeta(
+    'listing',
+  );
+  @override
+  late final GeneratedColumn<bool> listing = GeneratedColumn<bool>(
+    'listing',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("listing" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _catchingUpMeta = const VerificationMeta(
+    'catchingUp',
+  );
+  @override
+  late final GeneratedColumn<bool> catchingUp = GeneratedColumn<bool>(
+    'catching_up',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("catching_up" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    scope,
+    cursor,
+    listing,
+    catchingUp,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'resource_checkpoints';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ResourceCheckpoint> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+        _scopeMeta,
+        scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_scopeMeta);
+    }
+    if (data.containsKey('cursor')) {
+      context.handle(
+        _cursorMeta,
+        cursor.isAcceptableOrUnknown(data['cursor']!, _cursorMeta),
+      );
+    }
+    if (data.containsKey('listing')) {
+      context.handle(
+        _listingMeta,
+        listing.isAcceptableOrUnknown(data['listing']!, _listingMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_listingMeta);
+    }
+    if (data.containsKey('catching_up')) {
+      context.handle(
+        _catchingUpMeta,
+        catchingUp.isAcceptableOrUnknown(data['catching_up']!, _catchingUpMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ResourceCheckpoint map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ResourceCheckpoint(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      scope: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope'],
+      )!,
+      cursor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cursor'],
+      ),
+      listing: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}listing'],
+      )!,
+      catchingUp: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}catching_up'],
+      )!,
+    );
+  }
+
+  @override
+  $ResourceCheckpointsTable createAlias(String alias) {
+    return $ResourceCheckpointsTable(attachedDatabase, alias);
+  }
+}
+
+class ResourceCheckpoint extends DataClass
+    implements Insertable<ResourceCheckpoint> {
+  final int id;
+  final String scope;
+  final String? cursor;
+  final bool listing;
+  final bool catchingUp;
+  const ResourceCheckpoint({
+    required this.id,
+    required this.scope,
+    this.cursor,
+    required this.listing,
+    required this.catchingUp,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['scope'] = Variable<String>(scope);
+    if (!nullToAbsent || cursor != null) {
+      map['cursor'] = Variable<String>(cursor);
+    }
+    map['listing'] = Variable<bool>(listing);
+    map['catching_up'] = Variable<bool>(catchingUp);
+    return map;
+  }
+
+  ResourceCheckpointsCompanion toCompanion(bool nullToAbsent) {
+    return ResourceCheckpointsCompanion(
+      id: Value(id),
+      scope: Value(scope),
+      cursor: cursor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cursor),
+      listing: Value(listing),
+      catchingUp: Value(catchingUp),
+    );
+  }
+
+  factory ResourceCheckpoint.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ResourceCheckpoint(
+      id: serializer.fromJson<int>(json['id']),
+      scope: serializer.fromJson<String>(json['scope']),
+      cursor: serializer.fromJson<String?>(json['cursor']),
+      listing: serializer.fromJson<bool>(json['listing']),
+      catchingUp: serializer.fromJson<bool>(json['catchingUp']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'scope': serializer.toJson<String>(scope),
+      'cursor': serializer.toJson<String?>(cursor),
+      'listing': serializer.toJson<bool>(listing),
+      'catchingUp': serializer.toJson<bool>(catchingUp),
+    };
+  }
+
+  ResourceCheckpoint copyWith({
+    int? id,
+    String? scope,
+    Value<String?> cursor = const Value.absent(),
+    bool? listing,
+    bool? catchingUp,
+  }) => ResourceCheckpoint(
+    id: id ?? this.id,
+    scope: scope ?? this.scope,
+    cursor: cursor.present ? cursor.value : this.cursor,
+    listing: listing ?? this.listing,
+    catchingUp: catchingUp ?? this.catchingUp,
+  );
+  ResourceCheckpoint copyWithCompanion(ResourceCheckpointsCompanion data) {
+    return ResourceCheckpoint(
+      id: data.id.present ? data.id.value : this.id,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+      listing: data.listing.present ? data.listing.value : this.listing,
+      catchingUp: data.catchingUp.present
+          ? data.catchingUp.value
+          : this.catchingUp,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ResourceCheckpoint(')
+          ..write('id: $id, ')
+          ..write('scope: $scope, ')
+          ..write('cursor: $cursor, ')
+          ..write('listing: $listing, ')
+          ..write('catchingUp: $catchingUp')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, scope, cursor, listing, catchingUp);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ResourceCheckpoint &&
+          other.id == this.id &&
+          other.scope == this.scope &&
+          other.cursor == this.cursor &&
+          other.listing == this.listing &&
+          other.catchingUp == this.catchingUp);
+}
+
+class ResourceCheckpointsCompanion extends UpdateCompanion<ResourceCheckpoint> {
+  final Value<int> id;
+  final Value<String> scope;
+  final Value<String?> cursor;
+  final Value<bool> listing;
+  final Value<bool> catchingUp;
+  const ResourceCheckpointsCompanion({
+    this.id = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.listing = const Value.absent(),
+    this.catchingUp = const Value.absent(),
+  });
+  ResourceCheckpointsCompanion.insert({
+    this.id = const Value.absent(),
+    required String scope,
+    this.cursor = const Value.absent(),
+    required bool listing,
+    this.catchingUp = const Value.absent(),
+  }) : scope = Value(scope),
+       listing = Value(listing);
+  static Insertable<ResourceCheckpoint> custom({
+    Expression<int>? id,
+    Expression<String>? scope,
+    Expression<String>? cursor,
+    Expression<bool>? listing,
+    Expression<bool>? catchingUp,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (scope != null) 'scope': scope,
+      if (cursor != null) 'cursor': cursor,
+      if (listing != null) 'listing': listing,
+      if (catchingUp != null) 'catching_up': catchingUp,
+    });
+  }
+
+  ResourceCheckpointsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? scope,
+    Value<String?>? cursor,
+    Value<bool>? listing,
+    Value<bool>? catchingUp,
+  }) {
+    return ResourceCheckpointsCompanion(
+      id: id ?? this.id,
+      scope: scope ?? this.scope,
+      cursor: cursor ?? this.cursor,
+      listing: listing ?? this.listing,
+      catchingUp: catchingUp ?? this.catchingUp,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (cursor.present) {
+      map['cursor'] = Variable<String>(cursor.value);
+    }
+    if (listing.present) {
+      map['listing'] = Variable<bool>(listing.value);
+    }
+    if (catchingUp.present) {
+      map['catching_up'] = Variable<bool>(catchingUp.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ResourceCheckpointsCompanion(')
+          ..write('id: $id, ')
+          ..write('scope: $scope, ')
+          ..write('cursor: $cursor, ')
+          ..write('listing: $listing, ')
+          ..write('catchingUp: $catchingUp')
           ..write(')'))
         .toString();
   }
@@ -1040,6 +1535,8 @@ abstract class _$ResourceDatabase extends GeneratedDatabase {
   $ResourceDatabaseManager get managers => $ResourceDatabaseManager(this);
   late final $ResourceFilesTable resourceFiles = $ResourceFilesTable(this);
   late final $ResourcesTable resources = $ResourcesTable(this);
+  late final $ResourceCheckpointsTable resourceCheckpoints =
+      $ResourceCheckpointsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1047,6 +1544,7 @@ abstract class _$ResourceDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     resourceFiles,
     resources,
+    resourceCheckpoints,
   ];
 }
 
@@ -1359,6 +1857,9 @@ typedef $$ResourcesTableCreateCompanionBuilder = ResourcesCompanion Function({
   Value<bool> deleted,
   Value<int?> syncedVersion,
   Value<bool> dirty,
+  Value<bool> held,
+  Value<bool> listed,
+  Value<String?> syncIssue,
   Value<int> rowid,
 });
 typedef $$ResourcesTableUpdateCompanionBuilder = ResourcesCompanion Function({
@@ -1374,6 +1875,9 @@ typedef $$ResourcesTableUpdateCompanionBuilder = ResourcesCompanion Function({
   Value<bool> deleted,
   Value<int?> syncedVersion,
   Value<bool> dirty,
+  Value<bool> held,
+  Value<bool> listed,
+  Value<String?> syncIssue,
   Value<int> rowid,
 });
 
@@ -1461,6 +1965,21 @@ class $$ResourcesTableFilterComposer
 
   ColumnFilters<bool> get dirty => $composableBuilder(
     column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get held => $composableBuilder(
+    column: $table.held,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get listed => $composableBuilder(
+    column: $table.listed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncIssue => $composableBuilder(
+    column: $table.syncIssue,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1552,6 +2071,21 @@ class $$ResourcesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get held => $composableBuilder(
+    column: $table.held,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get listed => $composableBuilder(
+    column: $table.listed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncIssue => $composableBuilder(
+    column: $table.syncIssue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ResourceFilesTableOrderingComposer get fileSha256 {
     final $$ResourceFilesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -1622,6 +2156,15 @@ class $$ResourcesTableAnnotationComposer
   GeneratedColumn<bool> get dirty =>
       $composableBuilder(column: $table.dirty, builder: (column) => column);
 
+  GeneratedColumn<bool> get held =>
+      $composableBuilder(column: $table.held, builder: (column) => column);
+
+  GeneratedColumn<bool> get listed =>
+      $composableBuilder(column: $table.listed, builder: (column) => column);
+
+  GeneratedColumn<String> get syncIssue =>
+      $composableBuilder(column: $table.syncIssue, builder: (column) => column);
+
   $$ResourceFilesTableAnnotationComposer get fileSha256 {
     final $$ResourceFilesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -1686,6 +2229,9 @@ class $$ResourcesTableTableManager
                 Value<bool> deleted = const Value.absent(),
                 Value<int?> syncedVersion = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
+                Value<bool> held = const Value.absent(),
+                Value<bool> listed = const Value.absent(),
+                Value<String?> syncIssue = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ResourcesCompanion(
                 id: id,
@@ -1700,6 +2246,9 @@ class $$ResourcesTableTableManager
                 deleted: deleted,
                 syncedVersion: syncedVersion,
                 dirty: dirty,
+                held: held,
+                listed: listed,
+                syncIssue: syncIssue,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1716,6 +2265,9 @@ class $$ResourcesTableTableManager
                 Value<bool> deleted = const Value.absent(),
                 Value<int?> syncedVersion = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
+                Value<bool> held = const Value.absent(),
+                Value<bool> listed = const Value.absent(),
+                Value<String?> syncIssue = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ResourcesCompanion.insert(
                 id: id,
@@ -1730,6 +2282,9 @@ class $$ResourcesTableTableManager
                 deleted: deleted,
                 syncedVersion: syncedVersion,
                 dirty: dirty,
+                held: held,
+                listed: listed,
+                syncIssue: syncIssue,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -1797,6 +2352,218 @@ typedef $$ResourcesTableProcessedTableManager =
       ResourceRow,
       PrefetchHooks Function({bool fileSha256})
     >;
+typedef $$ResourceCheckpointsTableCreateCompanionBuilder =
+    ResourceCheckpointsCompanion Function({
+      Value<int> id,
+      required String scope,
+      Value<String?> cursor,
+      required bool listing,
+      Value<bool> catchingUp,
+    });
+typedef $$ResourceCheckpointsTableUpdateCompanionBuilder =
+    ResourceCheckpointsCompanion Function({
+      Value<int> id,
+      Value<String> scope,
+      Value<String?> cursor,
+      Value<bool> listing,
+      Value<bool> catchingUp,
+    });
+
+class $$ResourceCheckpointsTableFilterComposer
+    extends Composer<_$ResourceDatabase, $ResourceCheckpointsTable> {
+  $$ResourceCheckpointsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get listing => $composableBuilder(
+    column: $table.listing,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get catchingUp => $composableBuilder(
+    column: $table.catchingUp,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ResourceCheckpointsTableOrderingComposer
+    extends Composer<_$ResourceDatabase, $ResourceCheckpointsTable> {
+  $$ResourceCheckpointsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get listing => $composableBuilder(
+    column: $table.listing,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get catchingUp => $composableBuilder(
+    column: $table.catchingUp,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ResourceCheckpointsTableAnnotationComposer
+    extends Composer<_$ResourceDatabase, $ResourceCheckpointsTable> {
+  $$ResourceCheckpointsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<String> get cursor =>
+      $composableBuilder(column: $table.cursor, builder: (column) => column);
+
+  GeneratedColumn<bool> get listing =>
+      $composableBuilder(column: $table.listing, builder: (column) => column);
+
+  GeneratedColumn<bool> get catchingUp => $composableBuilder(
+    column: $table.catchingUp,
+    builder: (column) => column,
+  );
+}
+
+class $$ResourceCheckpointsTableTableManager
+    extends
+        RootTableManager<
+          _$ResourceDatabase,
+          $ResourceCheckpointsTable,
+          ResourceCheckpoint,
+          $$ResourceCheckpointsTableFilterComposer,
+          $$ResourceCheckpointsTableOrderingComposer,
+          $$ResourceCheckpointsTableAnnotationComposer,
+          $$ResourceCheckpointsTableCreateCompanionBuilder,
+          $$ResourceCheckpointsTableUpdateCompanionBuilder,
+          (
+            ResourceCheckpoint,
+            BaseReferences<
+              _$ResourceDatabase,
+              $ResourceCheckpointsTable,
+              ResourceCheckpoint
+            >,
+          ),
+          ResourceCheckpoint,
+          PrefetchHooks Function()
+        > {
+  $$ResourceCheckpointsTableTableManager(
+    _$ResourceDatabase db,
+    $ResourceCheckpointsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ResourceCheckpointsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ResourceCheckpointsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ResourceCheckpointsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> scope = const Value.absent(),
+                Value<String?> cursor = const Value.absent(),
+                Value<bool> listing = const Value.absent(),
+                Value<bool> catchingUp = const Value.absent(),
+              }) => ResourceCheckpointsCompanion(
+                id: id,
+                scope: scope,
+                cursor: cursor,
+                listing: listing,
+                catchingUp: catchingUp,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String scope,
+                Value<String?> cursor = const Value.absent(),
+                required bool listing,
+                Value<bool> catchingUp = const Value.absent(),
+              }) => ResourceCheckpointsCompanion.insert(
+                id: id,
+                scope: scope,
+                cursor: cursor,
+                listing: listing,
+                catchingUp: catchingUp,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ResourceCheckpointsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$ResourceDatabase,
+      $ResourceCheckpointsTable,
+      ResourceCheckpoint,
+      $$ResourceCheckpointsTableFilterComposer,
+      $$ResourceCheckpointsTableOrderingComposer,
+      $$ResourceCheckpointsTableAnnotationComposer,
+      $$ResourceCheckpointsTableCreateCompanionBuilder,
+      $$ResourceCheckpointsTableUpdateCompanionBuilder,
+      (
+        ResourceCheckpoint,
+        BaseReferences<
+          _$ResourceDatabase,
+          $ResourceCheckpointsTable,
+          ResourceCheckpoint
+        >,
+      ),
+      ResourceCheckpoint,
+      PrefetchHooks Function()
+    >;
 
 class $ResourceDatabaseManager {
   final _$ResourceDatabase _db;
@@ -1805,4 +2572,6 @@ class $ResourceDatabaseManager {
       $$ResourceFilesTableTableManager(_db, _db.resourceFiles);
   $$ResourcesTableTableManager get resources =>
       $$ResourcesTableTableManager(_db, _db.resources);
+  $$ResourceCheckpointsTableTableManager get resourceCheckpoints =>
+      $$ResourceCheckpointsTableTableManager(_db, _db.resourceCheckpoints);
 }

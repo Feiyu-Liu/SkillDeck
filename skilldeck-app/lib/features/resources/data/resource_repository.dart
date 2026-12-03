@@ -22,6 +22,8 @@ final class ResourceRepository {
     };
   }
 
+  ResourceLibrary get syncLibrary => _library;
+
   Future<void> close() => _library.close();
 
   Future<ResourceResult<List<Resource>>> list({

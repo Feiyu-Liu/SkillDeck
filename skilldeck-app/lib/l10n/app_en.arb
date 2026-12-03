@@ -1032,6 +1032,8 @@
   "cloudIncomingDraftWarning": "Updating replaces your Draft with this version. Your Draft can't be recovered.",
   "cloudDiscardDraftAndUpdate": "Discard Draft and update",
   "cloudConflictTitle": "Resolve conflict",
+  "cloudResourceSyncTitle": "Sync Resources",
+  "cloudResourceSyncDetail": "Logos, colours, fonts and other Resources sync with your SkillDeck account.",
   "cloudSyncAllTitle": "Sync all Skills",
   "cloudSyncAllOn": "Every Skill on this Mac syncs, including ones you add later. You can still turn off sync for a single Skill.",
   "cloudSyncAllOff": "Only the Skills you turn on sync.",

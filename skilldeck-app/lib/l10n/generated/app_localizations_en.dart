@@ -3268,6 +3268,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudConflictTitle => 'Resolve conflict';
 
   @override
+  String get cloudResourceSyncTitle => 'Sync Resources';
+
+  @override
+  String get cloudResourceSyncDetail =>
+      'Logos, colours, fonts and other Resources sync with your SkillDeck account.';
+
+  @override
   String get cloudSyncAllTitle => 'Sync all Skills';
 
   @override

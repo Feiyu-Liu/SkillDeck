@@ -2989,6 +2989,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudConflictTitle => '解决冲突';
 
   @override
+  String get cloudResourceSyncTitle => '同步素材';
+
+  @override
+  String get cloudResourceSyncDetail => '标志、颜色、字体等素材会与你的 SkillDeck 账号同步。';
+
+  @override
   String get cloudSyncAllTitle => '同步所有 Skill';
 
   @override

@@ -5493,6 +5493,18 @@ abstract class AppLocalizations {
   /// **'Resolve conflict'**
   String get cloudConflictTitle;
 
+  /// No description provided for @cloudResourceSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Resources'**
+  String get cloudResourceSyncTitle;
+
+  /// No description provided for @cloudResourceSyncDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Logos, colours, fonts and other Resources sync with your SkillDeck account.'**
+  String get cloudResourceSyncDetail;
+
   /// No description provided for @cloudSyncAllTitle.
   ///
   /// In en, this message translates to:

@@ -35,3 +35,4 @@ export 'src/sync/sync_state_store.dart';
 export 'src/sync/sync_metadata_state.dart' show SyncMetadataState;
 export 'src/sync/sync_outcome.dart';
 export 'src/sync/reconciler.dart';
+export 'src/sync/resource_reconciler.dart';

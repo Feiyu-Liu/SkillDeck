@@ -13,6 +13,7 @@ import 'fake_pack.dart';
 part 'fake_gateway_service.dart';
 part 'fake_metadata_service.dart';
 part 'fake_store_service.dart';
+part 'fake_resource_service.dart';
 
 /// Contract fake behind a real package:http client, with explicit fault controls.
 final class FakeCloudService {
@@ -58,6 +59,21 @@ final class FakeCloudService {
   final gatewayJobs = <String, Map<String, Object?> Function()>{};
   final gatewayUploads = <List<int>>[];
   final gatewayFiles = <String, ({List<int> bytes, String contentType})>{};
+  final _resources = <String, _FakeResources>{};
+  int resourcePageSize = 500;
+  int resourceCountLimit = 2000;
+  int resourceBytesLimit = 1024 * 1024 * 1024;
+  bool loseResourceFileOnPut = false;
+  int resourceUploads = 0;
+
+  void expireResourceCursors(String account, {bool purgeTombstones = true}) {
+    final resources = _resources.putIfAbsent(account, _FakeResources.new);
+    resources.floor = resources.sequence;
+    if (purgeTombstones) {
+      resources.rows.removeWhere((_, row) => row.body['deleted'] == true);
+    }
+  }
+
   int storeFeedFloor = 0;
   int storeFeedPageSize = 1000;
 
@@ -176,6 +192,9 @@ final class FakeCloudService {
       return _json({'error': 'unauthorized'}, 401);
     }
     if (path.startsWith('/v0/gateway/')) return _gateway(r);
+    if (path == '/v0/resources' || path.startsWith('/v0/resources/')) {
+      return _resourceRoute(r, session.account);
+    }
     final a = _accounts.putIfAbsent(session.account, _Account.new);
     _sweep(a);
     if (path == '/v0/billing/account' && r.method == 'GET') {

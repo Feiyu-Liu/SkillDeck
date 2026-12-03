@@ -35,14 +35,42 @@ class Resources extends Table {
   IntColumn get syncedVersion => integer().nullable()();
   BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 
+  BoolColumn get held => boolean().withDefault(const Constant(false))();
+  BoolColumn get listed => boolean().withDefault(const Constant(false))();
+  TextColumn get syncIssue => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Resources, ResourceFiles])
+@DataClassName('ResourceCheckpoint')
+class ResourceCheckpoints extends Table {
+  IntColumn get id => integer()();
+  TextColumn get scope => text()();
+  TextColumn get cursor => text().nullable()();
+  BoolColumn get listing => boolean()();
+  BoolColumn get catchingUp => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Resources, ResourceFiles, ResourceCheckpoints])
 class ResourceDatabase extends _$ResourceDatabase {
   ResourceDatabase(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(resources, resources.held);
+        await m.addColumn(resources, resources.listed);
+        await m.addColumn(resources, resources.syncIssue);
+        await m.createTable(resourceCheckpoints);
+      }
+    },
+  );
 }

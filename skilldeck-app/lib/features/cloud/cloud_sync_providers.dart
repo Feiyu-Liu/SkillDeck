@@ -1,9 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:skills_resources/skills_resources.dart';
+import 'package:skills_manager/features/cloud/data/resource_sync_adapter.dart';
+import 'package:skills_manager/features/cloud/data/resource_sync_runtime.dart';
+import 'package:skills_manager/features/cloud/resource_sync_providers.dart';
+import 'package:skills_manager/features/resources/resource_providers.dart';
+import 'package:skills_manager/features/settings/models/app_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -78,6 +86,7 @@ final class CloudSyncRuntimeController
     extends Notifier<CloudSyncLifecycleState> {
   Future<void> _transition = Future.value();
   CloudSyncRuntime? _current;
+  ResourceSyncRuntime? _resources;
   bool _closing = false;
   int _epoch = 0;
   void Function()? _restart;
@@ -97,12 +106,21 @@ final class CloudSyncRuntimeController
     final repository = ref.watch(skillsWorkspaceRepositoryProvider);
     final device = ref.watch(cloudDeviceProvider);
 
+    ref.listen(resourceSyncEnabledProvider, (_, next) {
+      if (next case AsyncData(:final value)) _resources?.setEnabled(value);
+    });
+
     void changeAccount(String? accountId, {required bool explicitSignIn}) {
       final epoch = ++_epoch;
       final old = _current;
+      final oldResources = _resources;
       _current = null;
+      _resources = null;
       if (old != null) state = _idle;
-      final drained = old?.close();
+      final drained = Future.wait([
+        if (old != null) old.close(),
+        if (oldResources != null) oldResources.close(),
+      ]);
       _transition = _transition.then((_) async {
         await drained;
         if (!_active(epoch)) return;
@@ -110,6 +128,77 @@ final class CloudSyncRuntimeController
         if (accountId == null) return;
         try {
           final support = await getApplicationSupportDirectory();
+          final api = CloudApi(
+            client: client,
+            origin: origin,
+            sessions: ref.read(cloudAccountSessionStoreProvider(accountId)),
+          );
+
+          void onSignInRequired() {
+            if (_active(epoch)) {
+              unawaited(
+                ref
+                    .read(cloudSignInViewModelProvider.notifier)
+                    .sessionExpired(accountId),
+              );
+            }
+          }
+
+          try {
+            final resources = await ref.read(resourceRepositoryProvider.future);
+            if (!_active(epoch)) return;
+            if (resources case ResourceSuccess(:final value)) {
+              final adapter = ResourceSyncAdapter(value);
+              final scope = sha256
+                  .convert(
+                    utf8.encode(jsonEncode([origin.toString(), accountId])),
+                  )
+                  .toString();
+              await adapter.selectAccount(scope);
+              if (!_active(epoch)) return;
+              final resourceRuntime = ResourceSyncRuntime(
+                reconciler: ResourceReconciler(
+                  ResourceSyncApi(api),
+                  adapter,
+                  Directory(p.join(support.path, 'cloud', 'resource-scratch')),
+                ),
+                diagnostics: diagnostics,
+                conflictSuffix: () {
+                  final locale = ref
+                      .read(appSettingsViewModelProvider)
+                      .settings
+                      .localePreference;
+                  final chinese = switch (locale) {
+                    AppLocalePreference.zh => true,
+                    AppLocalePreference.en => false,
+                    AppLocalePreference.system =>
+                      WidgetsBinding.instance.platformDispatcher.locales
+                              .map((locale) => locale.languageCode)
+                              .where(
+                                (language) =>
+                                    language == 'zh' || language == 'en',
+                              )
+                              .firstOrNull ==
+                          'zh',
+                  };
+                  return chinese ? ' (此 Mac)' : ' (this Mac)';
+                },
+                onSignInRequired: onSignInRequired,
+                changes: adapter.watch(),
+              );
+              _resources = resourceRuntime;
+              resourceRuntime.setEnabled(
+                ref.read(resourceSyncEnabledProvider).value == true,
+              );
+            }
+          } on Object {
+            diagnostics.info(
+              'cloud.resources.pass',
+              context: {'outcome': 'stopped', 'code': 'startup'},
+            );
+          }
+
+          if (!_active(epoch)) return;
           final label = (await device()).name;
           if (!_active(epoch)) return;
           await ref.read(workspaceSnapshotProvider.future);
@@ -127,11 +216,6 @@ final class CloudSyncRuntimeController
               'cloud.state.recovered',
               context: {'code': code.name},
             ),
-          );
-          final api = CloudApi(
-            client: client,
-            origin: origin,
-            sessions: ref.read(cloudAccountSessionStoreProvider(accountId)),
           );
           late final CloudSyncRuntime runtime;
           runtime = CloudSyncRuntime(
@@ -156,15 +240,8 @@ final class CloudSyncRuntimeController
               },
             ),
             diagnostics: diagnostics,
-            onSignInRequired: () {
-              if (_active(epoch) && identical(_current, runtime)) {
-                unawaited(
-                  ref
-                      .read(cloudSignInViewModelProvider.notifier)
-                      .sessionExpired(accountId),
-                );
-              }
-            },
+            onSignInRequired: onSignInRequired,
+            onFeedCheck: _resources?.check,
           );
           _current = runtime;
           state = (runtime: runtime, startupFailed: false);
@@ -233,9 +310,14 @@ final class CloudSyncRuntimeController
       _epoch++;
       _wakeChannel.setMethodCallHandler(null);
       final old = _current;
+      final oldResources = _resources;
       _current = null;
+      _resources = null;
       await connection.cancel();
-      await old?.close();
+      await Future.wait([
+        if (old != null) old.close(),
+        if (oldResources != null) oldResources.close(),
+      ]);
       await _transition;
     }
 
