@@ -1,11 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 
-enum NavSection { installed, favorites, updates, store, settings }
+enum NavSection { installed, favorites, updates, settings, store }
 
 extension NavSectionIcon on NavSection {
   IconData get icon => switch (this) {
@@ -22,6 +21,7 @@ class AppSidebar extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.updatePromptBuilder,
+    this.showStore = false,
     this.width = AppSizes.sidebarWidth,
     this.progress = 1,
     super.key,
@@ -29,6 +29,7 @@ class AppSidebar extends StatelessWidget {
 
   final NavSection selected;
   final ValueChanged<NavSection> onSelected;
+  final bool showStore;
 
   /// Builds the app-update prompt above Settings; `rail` is true once the
   /// sidebar has collapsed past the icon-rail threshold.
@@ -121,7 +122,7 @@ class AppSidebar extends StatelessWidget {
             onTap: () => onSelected(NavSection.updates),
             progress: progress,
           ),
-          if (defaultTargetPlatform == TargetPlatform.macOS) ...[
+          if (showStore) ...[
             const SizedBox(height: AppSpacing.xs),
             _NavItem(
               key: const Key('nav-item-store'),

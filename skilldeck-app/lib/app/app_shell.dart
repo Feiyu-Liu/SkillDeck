@@ -16,6 +16,7 @@ import 'package:skills_manager/features/self_update/self_update_providers.dart';
 import 'package:skills_manager/features/self_update/presentation/widgets/self_update_sidebar_button.dart';
 import 'package:skills_manager/features/settings/presentation/view_models/app_settings_view_model.dart';
 import 'package:skills_manager/features/settings/settings_providers.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/whats_new/presentation/whats_new_dialog.dart';
 import 'package:skills_manager/features/whats_new/whats_new_catalog.dart';
 import 'package:skills_manager/shared/widgets/app_dialog_motion.dart';
@@ -130,6 +131,7 @@ class _SkillsManagerShellState extends ConsumerState<SkillsManagerShell> {
           sidebarBuilder: (context, width, progress) => AppSidebar(
             width: width,
             progress: progress,
+            showStore: ref.watch(storeWebOriginProvider) != null,
             selected: NavSection.values[widget.navigationShell.currentIndex],
             onSelected: (section) => widget.navigationShell.goBranch(
               section.index,

@@ -1,6 +1,12 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skills_manager/app/app_router.dart';
+import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/store/presentation/store_web_view.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
+import 'package:skills_manager/shared/navigation/app_routes.dart';
+import 'package:skills_manager/shared/widgets/app_sidebar.dart';
 
 import '../../../support/fake_skill_browser_repository.dart';
 import '../../../support/skills_manager_test_app.dart';
@@ -56,6 +62,46 @@ void main() {
     );
   });
 
+  for (final (name, store, cloud) in [
+    ('missing Store origin', '', 'https://cloud.example.test'),
+    (
+      'invalid Store origin',
+      'https://store.example.test/skills',
+      'https://cloud.example.test',
+    ),
+    ('missing Cloud origin', 'https://store.example.test', ''),
+  ]) {
+    testWidgets('hides the Store entry and route with $name', (tester) async {
+      await tester.pumpWidget(
+        skillsManagerTestApp(
+          browserRepository: FakeSkillBrowserRepository(),
+          overrides: [
+            cloudIsMacOSProvider.overrideWithValue(true),
+            storeWebOriginDefineProvider.overrideWithValue(store),
+            cloudOriginDefineProvider.overrideWithValue(cloud),
+            cloudHttpClientProvider.overrideWithValue(null),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nav-item-store')), findsNothing);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AppSidebar)),
+      );
+      final router = container.read(skillsRouterProvider);
+      expect(
+        router.configuration.findMatch(Uri.parse(AppRoutePaths.store)).isError,
+        isTrue,
+      );
+      await tester.tap(find.byKey(const Key('nav-item-settings')));
+      await tester.pumpAndSettle();
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        AppRoutePaths.settings,
+      );
+    });
+  }
+
   testWidgets('Store in the sidebar opens the retained web view host', (
     tester,
   ) async {
@@ -64,9 +110,18 @@ void main() {
       skillsManagerTestApp(
         browserRepository: FakeSkillBrowserRepository(),
         overrides: [
-          storeWebViewContentProvider.overrideWithValue(
-            const SizedBox(key: pageKey),
+          cloudIsMacOSProvider.overrideWithValue(true),
+          storeWebOriginDefineProvider.overrideWithValue(
+            'https://store.example.test',
           ),
+          cloudOriginDefineProvider.overrideWithValue(
+            'https://cloud.example.test',
+          ),
+          cloudHttpClientProvider.overrideWithValue(null),
+          storeWebViewContentProvider.overrideWithValue((origin) {
+            expect(origin, Uri.parse('https://store.example.test'));
+            return const SizedBox(key: pageKey);
+          }),
         ],
       ),
     );

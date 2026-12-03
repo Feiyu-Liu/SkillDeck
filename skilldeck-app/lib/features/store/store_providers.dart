@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' show Locale, PlatformDispatcher;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
@@ -23,6 +24,26 @@ import 'data/store_check_runtime.dart';
 final storeAppVersionProvider = FutureProvider<String>(
   (ref) async => (await PackageInfo.fromPlatform()).version,
 );
+
+final storeWebOriginDefineProvider = Provider<String>(
+  (ref) => const String.fromEnvironment(
+    'SKILLDECK_STORE_WEB_ORIGIN',
+    defaultValue: kDebugMode ? 'http://localhost:3000' : '',
+  ),
+);
+
+/// The Web Store needs both a configured site and Cloud for Add to SkillDeck.
+final storeWebOriginProvider = Provider<Uri?>((ref) {
+  if (ref.watch(cloudOriginProvider) == null) return null;
+  final configured = ref.watch(storeWebOriginDefineProvider);
+  try {
+    return Uri.parse(CloudServiceOrigin.parse(configured).toString());
+  } on ArgumentError {
+    return null;
+  } on FormatException {
+    return null;
+  }
+});
 
 final storePublicApiProvider = Provider<StoreApi?>((ref) {
   final origin = ref.watch(cloudOriginProvider);

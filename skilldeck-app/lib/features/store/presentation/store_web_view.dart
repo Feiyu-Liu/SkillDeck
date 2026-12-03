@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:skills_manager/features/store/presentation/store_deep_link.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
@@ -60,41 +60,37 @@ StoreNavigation dispatchStoreNavigation(
 String storeUserAgent(String defaultAgent, String version) =>
     '$defaultAgent SkillDeckApp/$version';
 
-final storeWebViewContentProvider = Provider<Widget>(
-  (ref) => const _StoreWebView(),
+final storeWebViewContentProvider = Provider<Widget Function(Uri)>(
+  (ref) =>
+      (origin) => _StoreWebView(key: ValueKey(origin), origin: origin),
 );
 
 class StoreWebViewHost extends ConsumerWidget {
   const StoreWebViewHost({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      defaultTargetPlatform == TargetPlatform.macOS
-      ? ref.watch(storeWebViewContentProvider)
-      : const SizedBox.shrink();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final origin = ref.watch(storeWebOriginProvider);
+    if (origin == null) return const SizedBox.shrink();
+    return ref.watch(storeWebViewContentProvider)(origin);
+  }
 }
 
 enum _PageState { loading, ready, failed }
 
 class _StoreWebView extends ConsumerStatefulWidget {
-  const _StoreWebView();
+  const _StoreWebView({required this.origin, super.key});
+
+  final Uri origin;
 
   @override
   ConsumerState<_StoreWebView> createState() => _StoreWebViewState();
 }
 
 class _StoreWebViewState extends ConsumerState<_StoreWebView> {
-  static const _configuredOrigin = String.fromEnvironment(
-    'SKILLDECK_STORE_WEB_ORIGIN',
-    defaultValue: kReleaseMode
-        ? 'https://skilldeck.cc'
-        : 'http://localhost:3000',
-  );
-
   static const _nativeView = MethodChannel('skilldeck/store_web_view');
 
   late final WebViewController _controller = WebViewController();
-  late final Uri? _origin = _parseOrigin();
   late final Future<void> _configure = _initialize();
   _PageState _state = _PageState.loading;
   Uri? _home;
@@ -105,17 +101,6 @@ class _StoreWebViewState extends ConsumerState<_StoreWebView> {
   WebKitWebViewController get _webKit =>
       _controller.platform as WebKitWebViewController;
 
-  static Uri? _parseOrigin() {
-    final uri = Uri.tryParse(_configuredOrigin);
-    if (uri == null ||
-        !(uri.isScheme('http') || uri.isScheme('https')) ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty) {
-      return null;
-    }
-    return Uri.parse(uri.origin);
-  }
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -124,13 +109,13 @@ class _StoreWebViewState extends ConsumerState<_StoreWebView> {
     if (_active != active || _brightness != brightness) {
       _active = active;
       _brightness = brightness;
-      if (_origin != null && _home != null) unawaited(_updateNativeView());
+      if (_home != null) unawaited(_updateNativeView());
     }
     final path = Localizations.localeOf(context).languageCode == 'zh'
         ? '/zh/skills'
         : '/skills';
-    final home = _origin?.resolve(path);
-    if (home == _home && home != null) return;
+    final home = widget.origin.resolve(path);
+    if (home == _home) return;
     _home = home;
     unawaited(_load(home));
   }
@@ -167,7 +152,7 @@ class _StoreWebViewState extends ConsumerState<_StoreWebView> {
     if (!mounted) return NavigationDecision.prevent;
     final target = Uri.tryParse(request.url);
     switch (dispatchStoreNavigation(
-      _origin!,
+      widget.origin,
       request,
       ref.read(storeWebLinkProvider).add,
     )) {
@@ -244,12 +229,11 @@ class _StoreWebViewState extends ConsumerState<_StoreWebView> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (_origin != null)
-          Visibility(
-            visible: _state == _PageState.ready,
-            maintainState: true,
-            child: WebViewWidget(controller: _controller),
-          ),
+        Visibility(
+          visible: _state == _PageState.ready,
+          maintainState: true,
+          child: WebViewWidget(controller: _controller),
+        ),
         if (_state == _PageState.loading)
           const Center(child: CupertinoActivityIndicator()),
         if (_state == _PageState.failed)

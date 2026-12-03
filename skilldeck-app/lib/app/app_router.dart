@@ -16,6 +16,7 @@ import 'package:skills_manager/features/settings/presentation/views/settings_scr
 import 'package:skills_manager/features/settings/presentation/settings_section.dart';
 import 'package:skills_manager/features/updates/presentation/views/updates_panel.dart';
 import 'package:skills_manager/features/store/presentation/store_web_view.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -40,6 +41,7 @@ final skillsRootObserverProvider = Provider<SkillsRootObserver>((ref) {
 });
 
 final skillsRouterProvider = Provider<GoRouter>((ref) {
+  final showStore = ref.watch(storeWebOriginProvider) != null;
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     observers: [ref.watch(skillsRootObserverProvider)],
@@ -180,17 +182,6 @@ final skillsRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutePaths.store,
-                pageBuilder: (context, state) => NoTransitionPage<void>(
-                  key: state.pageKey,
-                  child: const StoreWebViewHost(),
-                ),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
             navigatorKey: _settingsNavigatorKey,
             routes: [
               GoRoute(
@@ -207,6 +198,19 @@ final skillsRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          // Keep the optional branch last so Settings keeps its index.
+          if (showStore)
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: AppRoutePaths.store,
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: const StoreWebViewHost(),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     ],
