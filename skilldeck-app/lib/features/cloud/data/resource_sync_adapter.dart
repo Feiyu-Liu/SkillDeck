@@ -39,6 +39,14 @@ final class ResourceSyncAdapter implements SyncResourceStore {
   }
 
   @override
+  Future<SyncResourceRow?> readRemote(String remoteId) async {
+    final row = await _library.resourceSyncRemoteRow(remoteId);
+    return row == null
+        ? null
+        : _wireRow(row, matchesRemote: row.remoteId == remoteId);
+  }
+
+  @override
   Future<List<SyncResourceRow>> dirtyRows() async =>
       (await _library.dirtyResources()).map(_wireRow).toList();
 
@@ -70,6 +78,7 @@ final class ResourceSyncAdapter implements SyncResourceStore {
   }) => _library.applyResourceSync(
     id: id,
     expectedRevision: revision,
+    remoteId: record?.id,
     syncedVersion: record?.version,
     incoming: record == null || record.deleted ? null : _resource(record),
     downloaded: downloaded,
@@ -79,44 +88,51 @@ final class ResourceSyncAdapter implements SyncResourceStore {
   );
 }
 
-SyncResourceRow _wireRow(LocalResourceSyncRow row) => (
+SyncResourceRow _wireRow(
+  LocalResourceSyncRow row, {
+  bool matchesRemote = true,
+}) => (
   id: row.id,
-  record: row.resource == null ? null : _wireRecord(row.resource!),
+  remoteId: row.remoteId,
+  record: row.resource == null
+      ? null
+      : _wireRecord(row.resource!, row.remoteId),
   revision: row.revision,
   syncedVersion: row.syncedVersion,
   createAttempted: row.createAttempted,
-  dirty: row.dirty && !row.held,
+  dirty: row.dirty && !row.held && matchesRemote,
 );
 
-ResourceSyncRecord _wireRecord(Resource resource) => ResourceSyncRecord(
-  id: resource.id,
-  version: resource.version,
-  updatedAt: resource.updatedAt,
-  kind: resource.kind.name,
-  name: resource.name,
-  description: resource.description,
-  tags: resource.tags,
-  value: switch (resource.value) {
-    ResourceText(:final text) => {'text': text},
-    ResourceColor(:final hex, :final role) => {'hex': hex, 'role': ?role},
-    ResourceFileValue(
-      :final sha256,
-      :final size,
-      :final contentType,
-      :final fileName,
-      :final family,
-      :final style,
-    ) =>
-      {
-        'sha256': sha256,
-        'size': size,
-        'contentType': contentType,
-        'fileName': fileName,
-        'family': ?family,
-        'style': ?style,
+ResourceSyncRecord _wireRecord(Resource resource, String remoteId) =>
+    ResourceSyncRecord(
+      id: remoteId,
+      version: resource.version,
+      updatedAt: resource.updatedAt,
+      kind: resource.kind.name,
+      name: resource.name,
+      description: resource.description,
+      tags: resource.tags,
+      value: switch (resource.value) {
+        ResourceText(:final text) => {'text': text},
+        ResourceColor(:final hex, :final role) => {'hex': hex, 'role': ?role},
+        ResourceFileValue(
+          :final sha256,
+          :final size,
+          :final contentType,
+          :final fileName,
+          :final family,
+          :final style,
+        ) =>
+          {
+            'sha256': sha256,
+            'size': size,
+            'contentType': contentType,
+            'fileName': fileName,
+            'family': ?family,
+            'style': ?style,
+          },
       },
-  },
-);
+    );
 
 Resource _resource(ResourceSyncRecord row) {
   final kind = ResourceKind.values.byName(row.kind!);

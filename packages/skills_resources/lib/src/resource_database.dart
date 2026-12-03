@@ -35,6 +35,8 @@ class Resources extends Table {
   IntColumn get syncedVersion => integer().nullable()();
   BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 
+  TextColumn get scope => text().nullable()();
+  TextColumn get remoteId => text().nullable()();
   BoolColumn get held => boolean().withDefault(const Constant(false))();
   BoolColumn get listed => boolean().withDefault(const Constant(false))();
   TextColumn get syncIssue => text().nullable()();
@@ -60,7 +62,7 @@ class ResourceDatabase extends _$ResourceDatabase {
   ResourceDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -70,6 +72,14 @@ class ResourceDatabase extends _$ResourceDatabase {
         await m.addColumn(resources, resources.listed);
         await m.addColumn(resources, resources.syncIssue);
         await m.createTable(resourceCheckpoints);
+      }
+      if (from < 3) {
+        await m.addColumn(resources, resources.scope);
+        await m.addColumn(resources, resources.remoteId);
+        // A v2 held row no longer carries evidence of which account owned it.
+        await customStatement(
+          'UPDATE resource SET scope = (SELECT scope FROM resource_checkpoints) WHERE held = 0',
+        );
       }
     },
   );

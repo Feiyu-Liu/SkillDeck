@@ -9,6 +9,7 @@ typedef ResourceSyncCheckpoint = ({
 });
 typedef SyncResourceRow = ({
   String id,
+  String remoteId,
   ResourceSyncRecord? record,
   int revision,
   int? syncedVersion,
@@ -25,6 +26,7 @@ abstract interface class SyncResourceStore {
     required bool catchingUp,
   });
   Future<SyncResourceRow?> read(String id);
+  Future<SyncResourceRow?> readRemote(String remoteId);
   Future<List<SyncResourceRow>> dirtyRows();
   Future<File?> verifiedFile(String sha, int size);
   Future<bool> markCreating(String id, int revision);
@@ -107,9 +109,9 @@ final class ResourceReconciler {
       }
       for (final record in page.changes) {
         if (!active()) return;
-        final row = await store.read(record.id);
+        final row = await store.readRemote(record.id);
         if (row?.dirty == true) continue;
-        await _apply(record.id, row?.revision, record, active);
+        await _apply(row?.id ?? record.id, row?.revision, record, active);
       }
       if (!active()) return;
       // A row moved beyond the snapshot ceiling may only appear in the
@@ -146,7 +148,7 @@ final class ResourceReconciler {
         await store.acknowledge(row.id, row.revision, null);
         return null;
       }
-      result = await api.delete(row.id, version);
+      result = await api.delete(row.remoteId, version);
     } else {
       final sha = local.sha256;
       if (sha != null && !_value(await api.hasFile(sha))) {
@@ -180,7 +182,7 @@ final class ResourceReconciler {
     final failure = result as ResourceSyncFailure<void>;
     if (failure.code != ResourceSyncError.staleVersion) throw failure;
     final remote = failure.current;
-    if (remote != null && remote.id != row.id) {
+    if (remote != null && remote.id != row.remoteId) {
       throw const ResourceSyncFailure<void>(ResourceSyncError.unavailable);
     }
     final live = remote != null && !remote.deleted;

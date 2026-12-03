@@ -18,7 +18,7 @@ void main() {
     addTearDown(library.close);
   }
 
-  test('opens a populated T77 database at schema v2', () async {
+  void seedVersionOne() {
     final db = sqlite3.open('${root.path}/resources.sqlite');
     db.execute('''
       CREATE TABLE resourceFile (sha256 TEXT NOT NULL PRIMARY KEY, size INTEGER NOT NULL,
@@ -35,6 +35,10 @@ void main() {
         VALUES ('fixture','text','Existing','[]','{"text":"data"}',3,1);
     ''');
     db.close();
+  }
+
+  test('opens a populated T77 database at schema v3', () async {
+    seedVersionOne();
     await open();
     await library.selectSyncAccount('account');
     expect((await library.resourceCheckpoint()).cursor, isNull);
@@ -43,6 +47,39 @@ void main() {
     expect(row.revision, 3);
     expect(row.held, isFalse);
   });
+
+  test(
+    'v2 migration resumes known ownership and keeps unknown held rows local',
+    () async {
+      seedVersionOne();
+      final db = sqlite3.open('${root.path}/resources.sqlite');
+      db.execute('''
+      ALTER TABLE resource ADD COLUMN held INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE resource ADD COLUMN listed INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE resource ADD COLUMN sync_issue TEXT;
+      CREATE TABLE resource_checkpoints (id INTEGER NOT NULL PRIMARY KEY,
+        scope TEXT NOT NULL, cursor TEXT, listing INTEGER NOT NULL,
+        catching_up INTEGER NOT NULL DEFAULT 0);
+      PRAGMA user_version = 2;
+      INSERT INTO resource_checkpoints (id,scope,cursor,listing)
+        VALUES (1,'original','saved-cursor',0);
+      UPDATE resource SET synced_version=4 WHERE id='fixture';
+      INSERT INTO resource (id,kind,name,tags,value,version,updated_at,held)
+        VALUES ('unknown','text','Held','[]','{"text":"local"}',1,1,1);
+    ''');
+      db.close();
+
+      await open();
+      expect((await library.resourceCheckpoint()).cursor, 'saved-cursor');
+      await library.selectSyncAccount('another');
+      expect(await library.dirtyResources(), isEmpty);
+      await library.selectSyncAccount('original');
+      final pending = (await library.dirtyResources()).single;
+      expect(pending.id, 'fixture');
+      expect(pending.syncedVersion, 4);
+      expect((await library.resourceSyncRow('unknown'))!.held, isTrue);
+    },
+  );
 
   test(
     'add, update and delete are dirty; a stale acknowledgement preserves edits',

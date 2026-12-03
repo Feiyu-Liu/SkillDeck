@@ -176,6 +176,7 @@ final class ResourceSyncApi {
   }
 
   static const maxFileBytes = 50 * 1024 * 1024;
+  static const _timeout = Duration(seconds: 40);
   static const _root = '/v0/resources';
 
   Future<ResourceSyncResult<ResourceSyncPage>> changes(
@@ -248,6 +249,7 @@ final class ResourceSyncApi {
       'PUT',
       _filePath(sha),
       success: 201,
+      transfer: true,
       file: file,
       size: size,
       contentType: type,
@@ -268,6 +270,7 @@ final class ResourceSyncApi {
       final result = await _request<void>(
         'GET',
         _filePath(sha),
+        transfer: true,
         read: (response) async {
           if (response.contentLength != size) {
             throw const FormatException('resource_size');
@@ -279,16 +282,14 @@ final class ResourceSyncApi {
             var received = 0;
             final digest = await sha256
                 .bind(
-                  response.stream.timeout(const Duration(seconds: 40)).asyncMap(
-                    (bytes) async {
-                      received += bytes.length;
-                      if (received > size) {
-                        throw const FormatException('resource_size');
-                      }
-                      await file.writeFrom(bytes);
-                      return bytes;
-                    },
-                  ),
+                  response.stream.asyncMap((bytes) async {
+                    received += bytes.length;
+                    if (received > size) {
+                      throw const FormatException('resource_size');
+                    }
+                    await file.writeFrom(bytes);
+                    return bytes;
+                  }),
                 )
                 .single;
             if (received != size || digest.toString() != sha) {
@@ -326,18 +327,21 @@ final class ResourceSyncApi {
     int? size,
     String? contentType,
     bool missingIsFalse = false,
+    bool transfer = false,
     required Future<T> Function(http.StreamedResponse) read,
   }) async {
     final abort = Completer<void>();
     _inFlight.add(abort);
-    final timer = Timer(
-      Duration(
-        seconds: file != null || path.startsWith('$_root/files/') ? 180 : 40,
-      ),
-      () {
+    Timer? timer;
+    void armTimeout() {
+      if (abort.isCompleted) return;
+      timer?.cancel();
+      timer = Timer(_timeout, () {
         if (!abort.isCompleted) abort.complete();
-      },
-    );
+      });
+    }
+
+    armTimeout();
     try {
       final session = await _api._session();
       if (abort.isCompleted) {
@@ -349,7 +353,8 @@ final class ResourceSyncApi {
       final uri = _api.origin.resolve(path).replace(queryParameters: query);
       final request = file == null
           ? http.AbortableRequest(method, uri, abortTrigger: abort.future)
-          : (_FileRequest(uri, file, abort.future)..contentLength = size);
+          : (_FileRequest(uri, file, abort.future, onProgress: armTimeout)
+              ..contentLength = size);
       request.followRedirects = false;
       request.headers['authorization'] = 'Bearer ${session.token}';
       if (body != null) {
@@ -357,9 +362,29 @@ final class ResourceSyncApi {
         request.headers['content-type'] = 'application/json';
       }
       if (contentType != null) request.headers['content-type'] = contentType;
-      final response = await _api._client
-          .send(request)
-          .timeout(const Duration(seconds: 40));
+      final received = await Future.any([
+        _api._client.send(request).then((response) async {
+          if (abort.isCompleted) {
+            await response.stream.listen((_) {}).cancel();
+            throw ResourceSyncError.unavailable;
+          }
+          return response;
+        }),
+        abort.future.then<http.StreamedResponse>(
+          (_) => throw ResourceSyncError.unavailable,
+        ),
+      ]);
+      if (transfer) timer?.cancel();
+      final response = transfer
+          ? http.StreamedResponse(
+              received.stream
+                  .where((bytes) => bytes.isNotEmpty)
+                  .timeout(_timeout),
+              received.statusCode,
+              headers: received.headers,
+              contentLength: received.contentLength,
+            )
+          : received;
       final status = response.statusCode;
       if (status == success) return ResourceSyncSuccess(await read(response));
       if (missingIsFalse && status == 404) {
@@ -404,7 +429,7 @@ final class ResourceSyncApi {
       return const ResourceSyncFailure(ResourceSyncError.unavailable);
     } finally {
       _inFlight.remove(abort);
-      timer.cancel();
+      timer?.cancel();
       if (!abort.isCompleted) abort.complete();
     }
   }

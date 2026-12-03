@@ -109,6 +109,7 @@ final class ResourceLibrary {
           .insertReturning(
             ResourcesCompanion.insert(
               id: const Uuid().v4(),
+              scope: Value(await _syncScope()),
               kind: kind.name,
               name: trimmed,
               description: Value(description),

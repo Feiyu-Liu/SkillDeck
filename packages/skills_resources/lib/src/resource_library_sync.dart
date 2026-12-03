@@ -2,6 +2,7 @@ part of 'resource_library.dart';
 
 typedef LocalResourceSyncRow = ({
   String id,
+  String remoteId,
   Resource? resource,
   int revision,
   int? syncedVersion,
@@ -16,26 +17,18 @@ typedef LocalResourceSyncRow = ({
 /// transaction as edits made locally.
 extension ResourceLibrarySync on ResourceLibrary {
   Future<void> selectSyncAccount(String scope) => _write(() async {
-    final checkpoint = await _db
-        .select(_db.resourceCheckpoints)
-        .getSingleOrNull();
-    if (checkpoint?.scope == scope) return;
-    if (checkpoint != null) {
-      await (_db.delete(
-        _db.resources,
-      )..where((row) => row.deleted.equals(true))).go();
-      await _db
-          .update(_db.resources)
-          .write(
-            const ResourcesCompanion(
-              held: Value(true),
-              dirty: Value(false),
-              syncedVersion: Value(null),
-              syncIssue: Value(null),
-              listed: Value(false),
-            ),
-          );
-    }
+    if (await _syncScope() == scope) return;
+    await (_db.update(_db.resources)
+          ..where((row) => row.scope.isNull() & row.held.equals(false)))
+        .write(ResourcesCompanion(scope: Value(scope)));
+    await (_db.update(
+      _db.resources,
+    )..where((row) => row.scope.equals(scope))).write(
+      const ResourcesCompanion(held: Value(false), listed: Value(false)),
+    );
+    await (_db.update(_db.resources)
+          ..where((row) => row.scope.isNotValue(scope)))
+        .write(const ResourcesCompanion(held: Value(true)));
     await _db
         .into(_db.resourceCheckpoints)
         .insertOnConflictUpdate(
@@ -49,6 +42,9 @@ extension ResourceLibrarySync on ResourceLibrary {
         );
   });
 
+  Future<String?> _syncScope() async =>
+      (await _db.select(_db.resourceCheckpoints).getSingleOrNull())?.scope;
+
   Future<({String? cursor, bool listing, bool catchingUp})>
   resourceCheckpoint() async {
     final state = await _db.select(_db.resourceCheckpoints).getSingle();
@@ -60,8 +56,7 @@ extension ResourceLibrarySync on ResourceLibrary {
   }
 
   Future<void> restartResourceListing() => _write(() async {
-    await _db
-        .update(_db.resources)
+    await (_db.update(_db.resources)..where((row) => row.held.equals(false)))
         .write(const ResourcesCompanion(listed: Value(false)));
     await _db
         .update(_db.resourceCheckpoints)
@@ -106,6 +101,7 @@ extension ResourceLibrarySync on ResourceLibrary {
 
   LocalResourceSyncRow _syncView(ResourceRow row) => (
     id: row.id,
+    remoteId: row.remoteId ?? row.id,
     resource: row.deleted ? null : _fromRow(row),
     revision: row.version,
     syncedVersion: row.syncedVersion == 0 ? null : row.syncedVersion,
@@ -120,6 +116,18 @@ extension ResourceLibrarySync on ResourceLibrary {
     final row = await _syncRead(id);
     return row == null ? null : _syncView(row);
   }
+
+  Future<LocalResourceSyncRow?> resourceSyncRemoteRow(String remoteId) async {
+    final alias = await _syncAlias(remoteId);
+    final row = alias ?? await _syncRead(remoteId);
+    return row == null ? null : _syncView(row);
+  }
+
+  Future<ResourceRow?> _syncAlias(String remoteId) =>
+      (_db.select(_db.resources)..where(
+            (row) => row.held.equals(false) & row.remoteId.equals(remoteId),
+          ))
+          .getSingleOrNull();
 
   Future<List<LocalResourceSyncRow>> dirtyResources() async {
     final rows =
@@ -191,6 +199,7 @@ extension ResourceLibrarySync on ResourceLibrary {
   Future<String?> applyResourceSync({
     required String id,
     required int? expectedRevision,
+    String? remoteId,
     required int? syncedVersion,
     required Resource? incoming,
     File? downloaded,
@@ -200,10 +209,16 @@ extension ResourceLibrarySync on ResourceLibrary {
   }) => _write(() async {
     final row = await _syncRead(id);
     if (row?.version != expectedRevision) return null;
-    if (row != null && !resolveConflict && !row.held && row.dirty) return null;
-    if (row?.held == true && incoming == null) return null;
+    final foreign =
+        row != null &&
+        (row.held ||
+            (remoteId != null && (row.remoteId ?? row.id) != remoteId));
+    if (foreign && (incoming == null || _sameResource(row, incoming))) {
+      return null;
+    }
+    if (row != null && !foreign && !resolveConflict && row.dirty) return null;
     if (row != null &&
-        !row.held &&
+        !foreign &&
         !row.deleted &&
         !resolveConflict &&
         incoming != null &&
@@ -215,7 +230,7 @@ extension ResourceLibrarySync on ResourceLibrary {
     }
 
     String? copied;
-    if (row != null && !row.deleted && (copyLocal || row.held)) {
+    if (row != null && !row.deleted && copyLocal) {
       copied = const Uuid().v4();
       final name = suffix == null
           ? row.name
@@ -230,7 +245,8 @@ extension ResourceLibrarySync on ResourceLibrary {
               name: name,
               version: 1,
               syncedVersion: const Value(null),
-              dirty: !row.held,
+              dirty: true,
+              remoteId: const Value(null),
               listed: false,
               syncIssue: const Value(null),
             ),
@@ -241,6 +257,8 @@ extension ResourceLibrarySync on ResourceLibrary {
       if (row != null) await _db.delete(_db.resources).delete(row);
       return copied;
     }
+    final targetId = foreign ? const Uuid().v4() : id;
+    final remoteAlias = foreign ? remoteId ?? id : row?.remoteId;
     final value = incoming.value;
     String? sha;
     if (value is ResourceFileValue) {
@@ -262,13 +280,15 @@ extension ResourceLibrarySync on ResourceLibrary {
         .into(_db.resources)
         .insertOnConflictUpdate(
           ResourcesCompanion.insert(
-            id: id,
+            id: targetId,
+            scope: Value(await _syncScope()),
+            remoteId: Value(remoteAlias),
             kind: incoming.kind.name,
             name: incoming.name,
             description: Value(incoming.description),
             tags: jsonEncode(incoming.tags),
             value: _encodedValue(value),
-            version: (row?.version ?? 0) + 1,
+            version: foreign ? 1 : (row?.version ?? 0) + 1,
             updatedAt: incoming.updatedAt.microsecondsSinceEpoch,
             fileSha256: Value(sha),
             syncedVersion: Value(syncedVersion),
@@ -282,3 +302,16 @@ extension ResourceLibrarySync on ResourceLibrary {
     return copied;
   });
 }
+
+bool _sameResource(ResourceRow row, Resource incoming) =>
+    !row.deleted &&
+    row.kind == incoming.kind.name &&
+    row.name == incoming.name &&
+    row.description == incoming.description &&
+    row.tags == jsonEncode(incoming.tags) &&
+    row.value == _encodedValue(incoming.value) &&
+    row.fileSha256 ==
+        (switch (incoming.value) {
+          ResourceFileValue(:final sha256) => sha256,
+          _ => null,
+        });

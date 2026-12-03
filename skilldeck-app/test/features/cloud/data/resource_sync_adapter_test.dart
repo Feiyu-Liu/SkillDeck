@@ -259,23 +259,27 @@ void main() {
     expect((await b.store.checkpoint()).listing, isFalse);
   });
 
-  test('switching accounts holds all live resources, including edits after the switch', () async {
-    final synced = await a.add('Synced', 'first account');
+  test('account round trip preserves pending edits and deletes and holds the other account', () async {
+    final retained = await a.add('Retained', 'original');
+    final edited = await a.add('Edited', 'original');
+    final deleted = await a.add('Deleted', 'original');
     await a.pass();
+    await b.pass();
     final sameAccount = await a.store.checkpoint();
     await a.store.selectAccount('fixture');
     expect(await a.store.checkpoint(), sameAccount);
-    final pending = await a.add('Pending', 'local only');
+
+    await a.edit(edited.id, 'offline');
+    _success(await a.repo.remove(deleted.id));
     final other = await open('other', 'other-account');
-    // Another account can legitimately hold the same ID from another Device.
-    final record = (await a.store.read(synced.id))!.record!;
-    await other.reconciler.api.put(record, null);
-    await other.pass();
+    final matching = (await a.store.read(retained.id))!.record!;
+    expect(
+      await other.reconciler.api.put(matching, null),
+      isA<ResourceSyncSuccess>(),
+    );
     await a.store.selectAccount('other-account');
     expect((await a.store.checkpoint()).cursor, isNull);
-    await a.edit(pending.id, 'edited after switching');
-    expect((await a.store.read(pending.id))!.dirty, isFalse);
-    expect((await a.store.read(synced.id))!.syncedVersion, isNull);
+    expect(await a.store.dirtyRows(), isEmpty);
     final switched = _Device(
       a.repo,
       a.store,
@@ -288,19 +292,86 @@ void main() {
     final requestsBefore = service.requests.length;
     await switched.pass();
     expect(
-      service.requests.skip(requestsBefore).where((r) => r.method == 'PUT'),
+      service.requests.skip(requestsBefore).where((r) => r.method != 'GET'),
       isEmpty,
     );
-    expect(await a.names(), ['Pending', 'Synced', 'Synced']);
+    expect(await a.names(), ['Edited', 'Retained']);
     expect(
-      (await a.repo.syncLibrary.watchResourceSyncRows().first).where(
-        (row) => row.held,
-      ),
-      hasLength(2),
+      (await a.repo.syncLibrary.resourceSyncRow(retained.id))!.held,
+      isTrue,
     );
+    expect((await a.store.read(edited.id))!.syncedVersion, 1);
+    expect((await a.store.read(deleted.id))!.syncedVersion, 1);
+    final onlyB = await switched.add('Only B', 'private to B');
+    await switched.pass();
+    await switched.edit(onlyB.id, 'still private');
+
     await a.store.selectAccount('fixture');
-    expect(await a.store.dirtyRows(), isEmpty);
+    expect((await a.repo.syncLibrary.resourceSyncRow(onlyB.id))!.held, isTrue);
+    expect(
+      (await a.store.dirtyRows()).map((row) => row.id),
+      unorderedEquals([edited.id, deleted.id]),
+    );
+    await a.pass();
+    await b.pass();
+    expect(await a.names(), ['Edited', 'Only B', 'Retained']);
+    expect(await b.names(), ['Edited', 'Retained']);
+    expect(await b.text(edited.id), 'offline');
+    expect((await a.repo.syncLibrary.resourceSyncRow(onlyB.id))!.dirty, isTrue);
+    expect((await a.repo.syncLibrary.resourceSyncRow(onlyB.id))!.held, isTrue);
   });
+
+  test(
+    'different accounts can update the same remote ID independently',
+    () async {
+      final original = await a.add('Shared ID', 'account A');
+      await a.pass();
+      final other = await open('other', 'other-account');
+      expect(
+        await other.reconciler.api.put(
+          ResourceSyncRecord(
+            id: original.id,
+            version: 0,
+            updatedAt: DateTime.utc(2026),
+            kind: 'text',
+            name: 'Shared ID',
+            value: {'text': 'account B'},
+          ),
+          null,
+        ),
+        isA<ResourceSyncSuccess>(),
+      );
+      await a.store.selectAccount('other-account');
+      final switched = _Device(
+        a.repo,
+        a.store,
+        ResourceReconciler(
+          other.reconciler.api,
+          a.store,
+          a.reconciler.scratchDirectory,
+        ),
+      );
+      await switched.pass();
+      final otherRow = (await a.store.readRemote(original.id))!;
+      expect(otherRow.id, isNot(original.id));
+      await switched.edit(otherRow.id, 'account B revised');
+      await switched.pass();
+      expect(await a.text(original.id), 'account A');
+      await other.pass();
+      expect(await other.text(original.id), 'account B revised');
+      await a.store.selectAccount('fixture');
+      await a.pass();
+      expect(await a.names(), ['Shared ID', 'Shared ID']);
+      await a.store.selectAccount('other-account');
+      await switched.pass();
+      expect((await a.store.readRemote(original.id))!.id, otherRow.id);
+      _success(await switched.repo.remove(otherRow.id));
+      await switched.pass();
+      await other.pass();
+      expect(await other.names(), isEmpty);
+      expect(await a.text(original.id), 'account A');
+    },
+  );
 
   test(
     'runtime stops while off, debounces edits and logs only stable codes',
@@ -344,6 +415,7 @@ void main() {
       changes.add([
         (
           id: row.id,
+          remoteId: row.remoteId,
           resource: row.resource,
           revision: row.revision + 1,
           syncedVersion: row.syncedVersion,

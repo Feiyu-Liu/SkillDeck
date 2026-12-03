@@ -456,6 +456,26 @@ class $ResourcesTable extends Resources
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+    'scope',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _heldMeta = const VerificationMeta('held');
   @override
   late final GeneratedColumn<bool> held = GeneratedColumn<bool>(
@@ -507,6 +527,8 @@ class $ResourcesTable extends Resources
     deleted,
     syncedVersion,
     dirty,
+    scope,
+    remoteId,
     held,
     listed,
     syncIssue,
@@ -612,6 +634,18 @@ class $ResourcesTable extends Resources
         dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
       );
     }
+    if (data.containsKey('scope')) {
+      context.handle(
+        _scopeMeta,
+        scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta),
+      );
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
     if (data.containsKey('held')) {
       context.handle(
         _heldMeta,
@@ -687,6 +721,14 @@ class $ResourcesTable extends Resources
         DriftSqlType.bool,
         data['${effectivePrefix}dirty'],
       )!,
+      scope: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope'],
+      ),
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
       held: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}held'],
@@ -721,6 +763,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
   final bool deleted;
   final int? syncedVersion;
   final bool dirty;
+  final String? scope;
+  final String? remoteId;
   final bool held;
   final bool listed;
   final String? syncIssue;
@@ -737,6 +781,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
     required this.deleted,
     this.syncedVersion,
     required this.dirty,
+    this.scope,
+    this.remoteId,
     required this.held,
     required this.listed,
     this.syncIssue,
@@ -762,6 +808,12 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
       map['synced_version'] = Variable<int>(syncedVersion);
     }
     map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || scope != null) {
+      map['scope'] = Variable<String>(scope);
+    }
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
     map['held'] = Variable<bool>(held);
     map['listed'] = Variable<bool>(listed);
     if (!nullToAbsent || syncIssue != null) {
@@ -790,6 +842,12 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
           ? const Value.absent()
           : Value(syncedVersion),
       dirty: Value(dirty),
+      scope: scope == null && nullToAbsent
+          ? const Value.absent()
+          : Value(scope),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
       held: Value(held),
       listed: Value(listed),
       syncIssue: syncIssue == null && nullToAbsent
@@ -816,6 +874,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
       deleted: serializer.fromJson<bool>(json['deleted']),
       syncedVersion: serializer.fromJson<int?>(json['syncedVersion']),
       dirty: serializer.fromJson<bool>(json['dirty']),
+      scope: serializer.fromJson<String?>(json['scope']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
       held: serializer.fromJson<bool>(json['held']),
       listed: serializer.fromJson<bool>(json['listed']),
       syncIssue: serializer.fromJson<String?>(json['syncIssue']),
@@ -837,6 +897,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
       'deleted': serializer.toJson<bool>(deleted),
       'syncedVersion': serializer.toJson<int?>(syncedVersion),
       'dirty': serializer.toJson<bool>(dirty),
+      'scope': serializer.toJson<String?>(scope),
+      'remoteId': serializer.toJson<String?>(remoteId),
       'held': serializer.toJson<bool>(held),
       'listed': serializer.toJson<bool>(listed),
       'syncIssue': serializer.toJson<String?>(syncIssue),
@@ -856,6 +918,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
     bool? deleted,
     Value<int?> syncedVersion = const Value.absent(),
     bool? dirty,
+    Value<String?> scope = const Value.absent(),
+    Value<String?> remoteId = const Value.absent(),
     bool? held,
     bool? listed,
     Value<String?> syncIssue = const Value.absent(),
@@ -874,6 +938,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
         ? syncedVersion.value
         : this.syncedVersion,
     dirty: dirty ?? this.dirty,
+    scope: scope.present ? scope.value : this.scope,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
     held: held ?? this.held,
     listed: listed ?? this.listed,
     syncIssue: syncIssue.present ? syncIssue.value : this.syncIssue,
@@ -898,6 +964,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
           ? data.syncedVersion.value
           : this.syncedVersion,
       dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
       held: data.held.present ? data.held.value : this.held,
       listed: data.listed.present ? data.listed.value : this.listed,
       syncIssue: data.syncIssue.present ? data.syncIssue.value : this.syncIssue,
@@ -919,6 +987,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
           ..write('deleted: $deleted, ')
           ..write('syncedVersion: $syncedVersion, ')
           ..write('dirty: $dirty, ')
+          ..write('scope: $scope, ')
+          ..write('remoteId: $remoteId, ')
           ..write('held: $held, ')
           ..write('listed: $listed, ')
           ..write('syncIssue: $syncIssue')
@@ -940,6 +1010,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
     deleted,
     syncedVersion,
     dirty,
+    scope,
+    remoteId,
     held,
     listed,
     syncIssue,
@@ -960,6 +1032,8 @@ class ResourceRow extends DataClass implements Insertable<ResourceRow> {
           other.deleted == this.deleted &&
           other.syncedVersion == this.syncedVersion &&
           other.dirty == this.dirty &&
+          other.scope == this.scope &&
+          other.remoteId == this.remoteId &&
           other.held == this.held &&
           other.listed == this.listed &&
           other.syncIssue == this.syncIssue);
@@ -978,6 +1052,8 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
   final Value<bool> deleted;
   final Value<int?> syncedVersion;
   final Value<bool> dirty;
+  final Value<String?> scope;
+  final Value<String?> remoteId;
   final Value<bool> held;
   final Value<bool> listed;
   final Value<String?> syncIssue;
@@ -995,6 +1071,8 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     this.deleted = const Value.absent(),
     this.syncedVersion = const Value.absent(),
     this.dirty = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.held = const Value.absent(),
     this.listed = const Value.absent(),
     this.syncIssue = const Value.absent(),
@@ -1013,6 +1091,8 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     this.deleted = const Value.absent(),
     this.syncedVersion = const Value.absent(),
     this.dirty = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.held = const Value.absent(),
     this.listed = const Value.absent(),
     this.syncIssue = const Value.absent(),
@@ -1037,6 +1117,8 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     Expression<bool>? deleted,
     Expression<int>? syncedVersion,
     Expression<bool>? dirty,
+    Expression<String>? scope,
+    Expression<String>? remoteId,
     Expression<bool>? held,
     Expression<bool>? listed,
     Expression<String>? syncIssue,
@@ -1055,6 +1137,8 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
       if (deleted != null) 'deleted': deleted,
       if (syncedVersion != null) 'synced_version': syncedVersion,
       if (dirty != null) 'dirty': dirty,
+      if (scope != null) 'scope': scope,
+      if (remoteId != null) 'remote_id': remoteId,
       if (held != null) 'held': held,
       if (listed != null) 'listed': listed,
       if (syncIssue != null) 'sync_issue': syncIssue,
@@ -1075,6 +1159,8 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     Value<bool>? deleted,
     Value<int?>? syncedVersion,
     Value<bool>? dirty,
+    Value<String?>? scope,
+    Value<String?>? remoteId,
     Value<bool>? held,
     Value<bool>? listed,
     Value<String?>? syncIssue,
@@ -1093,6 +1179,8 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
       deleted: deleted ?? this.deleted,
       syncedVersion: syncedVersion ?? this.syncedVersion,
       dirty: dirty ?? this.dirty,
+      scope: scope ?? this.scope,
+      remoteId: remoteId ?? this.remoteId,
       held: held ?? this.held,
       listed: listed ?? this.listed,
       syncIssue: syncIssue ?? this.syncIssue,
@@ -1139,6 +1227,12 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
     if (dirty.present) {
       map['dirty'] = Variable<bool>(dirty.value);
     }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
     if (held.present) {
       map['held'] = Variable<bool>(held.value);
     }
@@ -1169,6 +1263,8 @@ class ResourcesCompanion extends UpdateCompanion<ResourceRow> {
           ..write('deleted: $deleted, ')
           ..write('syncedVersion: $syncedVersion, ')
           ..write('dirty: $dirty, ')
+          ..write('scope: $scope, ')
+          ..write('remoteId: $remoteId, ')
           ..write('held: $held, ')
           ..write('listed: $listed, ')
           ..write('syncIssue: $syncIssue, ')
@@ -1857,6 +1953,8 @@ typedef $$ResourcesTableCreateCompanionBuilder = ResourcesCompanion Function({
   Value<bool> deleted,
   Value<int?> syncedVersion,
   Value<bool> dirty,
+  Value<String?> scope,
+  Value<String?> remoteId,
   Value<bool> held,
   Value<bool> listed,
   Value<String?> syncIssue,
@@ -1875,6 +1973,8 @@ typedef $$ResourcesTableUpdateCompanionBuilder = ResourcesCompanion Function({
   Value<bool> deleted,
   Value<int?> syncedVersion,
   Value<bool> dirty,
+  Value<String?> scope,
+  Value<String?> remoteId,
   Value<bool> held,
   Value<bool> listed,
   Value<String?> syncIssue,
@@ -1965,6 +2065,16 @@ class $$ResourcesTableFilterComposer
 
   ColumnFilters<bool> get dirty => $composableBuilder(
     column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2071,6 +2181,16 @@ class $$ResourcesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get held => $composableBuilder(
     column: $table.held,
     builder: (column) => ColumnOrderings(column),
@@ -2156,6 +2276,12 @@ class $$ResourcesTableAnnotationComposer
   GeneratedColumn<bool> get dirty =>
       $composableBuilder(column: $table.dirty, builder: (column) => column);
 
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
   GeneratedColumn<bool> get held =>
       $composableBuilder(column: $table.held, builder: (column) => column);
 
@@ -2229,6 +2355,8 @@ class $$ResourcesTableTableManager
                 Value<bool> deleted = const Value.absent(),
                 Value<int?> syncedVersion = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
+                Value<String?> scope = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> held = const Value.absent(),
                 Value<bool> listed = const Value.absent(),
                 Value<String?> syncIssue = const Value.absent(),
@@ -2246,6 +2374,8 @@ class $$ResourcesTableTableManager
                 deleted: deleted,
                 syncedVersion: syncedVersion,
                 dirty: dirty,
+                scope: scope,
+                remoteId: remoteId,
                 held: held,
                 listed: listed,
                 syncIssue: syncIssue,
@@ -2265,6 +2395,8 @@ class $$ResourcesTableTableManager
                 Value<bool> deleted = const Value.absent(),
                 Value<int?> syncedVersion = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
+                Value<String?> scope = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> held = const Value.absent(),
                 Value<bool> listed = const Value.absent(),
                 Value<String?> syncIssue = const Value.absent(),
@@ -2282,6 +2414,8 @@ class $$ResourcesTableTableManager
                 deleted: deleted,
                 syncedVersion: syncedVersion,
                 dirty: dirty,
+                scope: scope,
+                remoteId: remoteId,
                 held: held,
                 listed: listed,
                 syncIssue: syncIssue,

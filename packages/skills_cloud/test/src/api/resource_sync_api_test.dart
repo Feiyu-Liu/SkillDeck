@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:skills_cloud/skills_cloud.dart';
@@ -100,6 +102,90 @@ void main() {
     expect(await target.exists(), isFalse);
   });
 
+  for (final stalled in [false, true]) {
+    test(
+      'upload ${stalled ? 'times out on a stall' : 'can exceed the former total deadline'}',
+      () async {
+        final bytes = List<int>.filled(512 * 1024, 37);
+        final sha = sha256.convert(bytes).toString();
+        final file = await File.fromUri(scratch.uri.resolve('upload'))
+            .writeAsBytes(bytes);
+        final clock = FakeAsync();
+        var received = 0;
+        final client = _StreamClient((request) async {
+          await for (final chunk in request.finalize()) {
+            received += chunk.length;
+            clock.elapse(Duration(seconds: stalled ? 41 : 30));
+            if (stalled) {
+              await (request as http.Abortable).abortTrigger;
+              break;
+            }
+          }
+          return http.StreamedResponse(const Stream.empty(), 201);
+        });
+        final transfer = ResourceSyncApi(
+          CloudApi(client: client, origin: origin, sessions: sessions),
+        );
+        final result = await _withTransferClock(
+          clock,
+          () => transfer.uploadFile(sha, file, 'image/png', bytes.length),
+        );
+        if (stalled) {
+          expect(
+            (result as ResourceSyncFailure).code,
+            ResourceSyncError.unavailable,
+          );
+          expect(received, lessThan(bytes.length));
+        } else {
+          expect(result, isA<ResourceSyncSuccess<void>>());
+          expect(received, bytes.length);
+          expect(clock.elapsed, greaterThan(const Duration(seconds: 180)));
+        }
+      },
+      timeout: const Timeout(Duration(seconds: 8)),
+    );
+
+    test(
+      'download ${stalled ? 'times out and removes the partial file' : 'can exceed the former total deadline'}',
+      () async {
+        final target = File.fromUri(scratch.uri.resolve('download'));
+        final bytes = List.generate(8, (i) => i);
+        final sha = sha256.convert(bytes).toString();
+        final clock = FakeAsync();
+        Stream<List<int>> chunks() async* {
+          for (final byte in bytes) {
+            clock.elapse(Duration(seconds: stalled && byte == 1 ? 41 : 30));
+            yield [byte];
+          }
+        }
+
+        final client = _StreamClient(
+          (_) async =>
+              http.StreamedResponse(chunks(), 200, contentLength: bytes.length),
+        );
+        final transfer = ResourceSyncApi(
+          CloudApi(client: client, origin: origin, sessions: sessions),
+        );
+        final result = await _withTransferClock(
+          clock,
+          () => transfer.downloadFile(sha, target, bytes.length),
+        );
+        if (stalled) {
+          expect(
+            (result as ResourceSyncFailure).code,
+            ResourceSyncError.unavailable,
+          );
+          expect(await target.exists(), isFalse);
+        } else {
+          expect(result, isA<ResourceSyncSuccess<void>>());
+          expect(await target.readAsBytes(), bytes);
+          expect(clock.elapsed, greaterThan(const Duration(seconds: 180)));
+        }
+      },
+      timeout: const Timeout(Duration(seconds: 8)),
+    );
+  }
+
   test('maps every response code and redacts raw messages', () async {
     for (final error in ResourceSyncError.values) {
       await sessions.write(
@@ -145,3 +231,22 @@ void main() {
 
 T success<T>(ResourceSyncResult<T> result) =>
     (result as ResourceSyncSuccess<T>).value;
+
+// Use virtual deadlines with real streaming file I/O.
+Future<T> _withTransferClock<T>(FakeAsync clock, Future<T> Function() run) =>
+    runZoned(
+      run,
+      zoneSpecification: ZoneSpecification(
+        createTimer: (_, _, zone, duration, callback) =>
+            clock.run((_) => Timer(duration, zone.bindCallback(callback))),
+      ),
+    );
+
+final class _StreamClient extends http.BaseClient {
+  _StreamClient(this.respond);
+  final Future<http.StreamedResponse> Function(http.BaseRequest) respond;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      respond(request);
+}
