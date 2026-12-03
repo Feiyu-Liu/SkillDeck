@@ -11,6 +11,8 @@ import 'resource_database.dart';
 import 'resource_file_store.dart';
 import 'resource_models.dart';
 
+part 'resource_library_sync.dart';
+
 const _unchanged = Object();
 
 /// The local authority for Resource metadata and stored file bytes.
@@ -107,6 +109,7 @@ final class ResourceLibrary {
           .insertReturning(
             ResourcesCompanion.insert(
               id: const Uuid().v4(),
+              scope: Value(await _syncScope()),
               kind: kind.name,
               name: trimmed,
               description: Value(description),
@@ -158,6 +161,7 @@ final class ResourceLibrary {
         version: row.version + 1,
         updatedAt: DateTime.now().toUtc().microsecondsSinceEpoch,
         dirty: true,
+        syncIssue: const Value(null),
       );
       await _db.update(_db.resources).replace(next);
       if (changedValue is ResourceFileValue) {

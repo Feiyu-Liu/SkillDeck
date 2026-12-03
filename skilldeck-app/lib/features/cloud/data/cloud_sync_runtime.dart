@@ -106,6 +106,7 @@ final class CloudSyncRuntime {
     required Reconciler reconciler,
     required AppDiagnostics diagnostics,
     required void Function() onSignInRequired,
+    void Function()? onFeedCheck,
     bool rebaselineTagsOnStart = false,
     Duration Function()? elapsed,
     Timer Function(Duration, void Function()) createTimer = Timer.new,
@@ -117,7 +118,10 @@ final class CloudSyncRuntime {
        _createTimer = createTimer {
     _snapshot = CloudSyncState(accountId: accountId);
     _scheduler = FeedCheckScheduler(
-      check: _feedCheck,
+      check: () {
+        onFeedCheck?.call();
+        return _feedCheck();
+      },
       elapsed: _elapsed,
       createTimer: createTimer,
     );

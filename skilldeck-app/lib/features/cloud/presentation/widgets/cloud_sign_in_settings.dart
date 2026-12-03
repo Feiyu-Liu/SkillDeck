@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_all.dart';
+import 'package:skills_manager/features/cloud/resource_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
 import 'package:skills_manager/shared/widgets/app_dialog.dart';
@@ -133,15 +134,47 @@ class CloudSignInSettings extends ConsumerWidget {
                       children: [action!, additionalAction],
                     ),
             ),
-            if (state?.verifiedAccount case final account?)
+            if (state?.verifiedAccount case final account?) ...[
               _SyncAllSettings(
                 key: ValueKey(account.id),
                 accountId: account.id,
               ),
+              const _ResourceSyncSettings(),
+            ],
           ],
         ),
         if (state?.verifiedAccount != null) const CloudDeviceExclusions(),
       ],
+    );
+  }
+}
+
+class _ResourceSyncSettings extends ConsumerWidget {
+  const _ResourceSyncSettings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final preference = ref.watch(resourceSyncEnabledProvider);
+    final l10n = context.l10n;
+    return SettingsRow(
+      title: l10n.cloudResourceSyncTitle,
+      description: l10n.cloudResourceSyncDetail,
+      trailing: Semantics(
+        label: l10n.cloudResourceSyncTitle,
+        child: CupertinoSwitch(
+          key: const Key('cloud-sync-resources'),
+          value: preference.value ?? true,
+          onChanged: preference.isLoading
+              ? null
+              : (value) {
+                  unawaited(
+                    ref
+                        .read(resourceSyncEnabledProvider.notifier)
+                        .setEnabled(value),
+                  );
+                },
+        ),
+      ),
     );
   }
 }

@@ -15,6 +15,7 @@ import 'metadata_values.dart';
 import 'store_values.dart';
 
 part 'gateway_api.dart';
+part 'resource_sync_api.dart';
 part 'store_api.dart';
 
 /// Cloud API over the App's injected platform client. Owns no HTTP client.
@@ -559,16 +560,29 @@ final class _PackOverBound implements Exception {
 /// File.openRead is consumed only after the client finalizes the request. This
 /// preserves backpressure and cannot strand a producer after an early refusal.
 final class _FileRequest extends http.BaseRequest with http.Abortable {
-  _FileRequest(Uri uri, this._file, this.abortTrigger, {String method = 'PUT'})
-    : super(method, uri);
+  _FileRequest(
+    Uri uri,
+    this._file,
+    this.abortTrigger, {
+    String method = 'PUT',
+    this.onProgress,
+  }) : super(method, uri);
   final File _file;
+  final void Function()? onProgress;
   @override
   final Future<void> abortTrigger;
   @override
   http.ByteStream finalize() {
     super.finalize();
+    final stream = _file.openRead(0, method == 'POST' ? contentLength : null);
+    final progress = onProgress;
     return http.ByteStream(
-      _file.openRead(0, method == 'POST' ? contentLength : null),
+      progress == null
+          ? stream
+          : stream.map((bytes) {
+              if (bytes.isNotEmpty) progress();
+              return bytes;
+            }),
     );
   }
 }

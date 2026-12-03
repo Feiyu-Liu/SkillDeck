@@ -18,6 +18,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
@@ -143,6 +146,54 @@ void main() {
       expect(find.byKey(const Key('settings-section-cloud')), findsNothing);
       expect(clientBuilds, 0);
     });
+  }
+
+  for (final (locale, title, detail) in [
+    (
+      'en',
+      'Sync Resources',
+      'Logos, colours, fonts and other Resources sync with your SkillDeck account.',
+    ),
+    ('zh', '同步素材', '标志、颜色、字体等素材会与你的 SkillDeck 账号同步。'),
+  ]) {
+    testWidgets(
+      'Resource Sync defaults on and can be turned off and on ($locale)',
+      (tester) async {
+        final previous = SharedPreferencesAsyncPlatform.instance;
+        SharedPreferencesAsyncPlatform.instance =
+            InMemorySharedPreferencesAsync.empty();
+        addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+        final store = InMemoryCloudSessionStore();
+        final client = _cloudClient((request) async {
+          expect(request.url.path, '/api/auth/get-session');
+          return _json({
+            'user': {'id': 'resource-account', 'email': _email},
+            'session': {'expiresAt': '2027-01-01T00:00:00Z'},
+          });
+        });
+        addTearDown(client.close);
+        final toggle = find.byKey(const Key('cloud-sync-resources'));
+        await _pumpSettings(tester, store, client, locale: Locale(locale));
+        expect(toggle, findsNothing);
+        await store.write(
+          StoredCloudSession(origin: _originValue, token: _token),
+        );
+        // Reopen the settings with a fresh session owner.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        await _pumpSettings(tester, store, client, locale: Locale(locale));
+        expect(find.text(title), findsOneWidget);
+        expect(find.text(detail), findsOneWidget);
+        expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+      },
+    );
   }
 
   testWidgets('system sign-in stores credentials securely and signs out', (

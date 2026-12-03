@@ -96,6 +96,38 @@ final class ResourceFileStore {
     }
   }
 
+  Future<File?> verifiedFile(String sha, int size) async {
+    if (await _type(_files.path) != FileSystemEntityType.directory) {
+      throw const ResourceRejection(ResourceFailureCode.ioFailure);
+    }
+    final file = _digestFile(sha);
+    if (await _type(file.path) != FileSystemEntityType.file ||
+        await file.length() != size) {
+      return null;
+    }
+    final digest = await sha256.bind(file.openRead(0, size)).single;
+    return digest.toString() == sha ? file : null;
+  }
+
+  Future<void> importSynced(ResourceFileValue value, File? downloaded) async {
+    if (await verifiedFile(value.sha256, value.size) != null) return;
+    await prepare();
+    if (downloaded == null) {
+      throw const ResourceRejection(ResourceFailureCode.ioFailure);
+    }
+    final staging = File(p.join(_staging.path, const Uuid().v4()));
+    await staging.create(exclusive: true);
+    try {
+      final (digest, size) = await _copyAndHash(downloaded, staging);
+      if (digest != value.sha256 || size != value.size) {
+        throw const ResourceRejection(ResourceFailureCode.invalidValue);
+      }
+      await staging.rename(_digestFile(digest).path);
+    } finally {
+      if (await staging.exists()) await staging.delete();
+    }
+  }
+
   Future<String> export(ResourceFileValue value, Directory directory) async {
     final source = _digestFile(value.sha256);
     if (await _type(_files.path) != FileSystemEntityType.directory ||
