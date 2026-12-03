@@ -31,6 +31,12 @@ String? parseStoreDeepLink(String raw) {
   return match?.end == raw.length ? match?.group(1) : null;
 }
 
+final storeWebLinkProvider = Provider<StreamController<String>>((ref) {
+  final links = StreamController<String>.broadcast(sync: true);
+  ref.onDispose(() => unawaited(links.close()));
+  return links;
+});
+
 class StoreDeepLinkHost extends ConsumerStatefulWidget {
   const StoreDeepLinkHost({super.key});
 
@@ -41,6 +47,7 @@ class StoreDeepLinkHost extends ConsumerStatefulWidget {
 class _StoreDeepLinkHostState extends ConsumerState<StoreDeepLinkHost> {
   static const _channel = MethodChannel('skilldeck/store_links');
   late final GoRouter _router;
+  late final StreamSubscription<String> _webLinks;
   late final ValueNotifier<Route<dynamic>?> _top;
   ValueNotifier<String>? _visible;
   Route<dynamic>? _sheetRoute;
@@ -54,6 +61,7 @@ class _StoreDeepLinkHostState extends ConsumerState<StoreDeepLinkHost> {
     super.initState();
     _router = ref.read(skillsRouterProvider);
     _top = ref.read(skillsRootObserverProvider).top;
+    _webLinks = ref.read(storeWebLinkProvider).stream.listen(_receive);
     _top.addListener(_schedule);
     _router.routeInformationProvider.addListener(_schedule);
     _channel.setMethodCallHandler((call) async {
@@ -179,6 +187,7 @@ class _StoreDeepLinkHostState extends ConsumerState<StoreDeepLinkHost> {
 
   @override
   void dispose() {
+    unawaited(_webLinks.cancel());
     _channel.setMethodCallHandler(null);
     _top.removeListener(_schedule);
     _router.routeInformationProvider.removeListener(_schedule);

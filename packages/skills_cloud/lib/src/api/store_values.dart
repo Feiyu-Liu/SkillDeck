@@ -4,7 +4,7 @@ enum StoreTier { free, pro }
 
 enum StoreReleaseState { available, withdrawn }
 
-enum StoreMediaKind { image, video }
+enum StoreMediaKind { image, video, html }
 
 enum BillingPlanStatus { none, active, pastDue, canceled }
 
@@ -59,15 +59,13 @@ final class StoreListing {
       usesCredits = json.containsKey('usesCredits')
           ? json['usesCredits'] as bool
           : false,
-      templates = _optionalList(json, 'templates', StoreTemplate.fromJson),
       locales = Map.unmodifiable(
         jsonObject(json['locales']).map(
           (locale, value) => MapEntry(locale, StoreListingText.fromJson(value)),
         ),
       ),
-      media = List.unmodifiable(
-        jsonList(json['media']).map(StoreMedia.fromJson),
-      );
+      media = _readMedia(jsonList(json['media'])),
+      templates = _readTemplates(json);
 
   final bool listed;
   final int rank;
@@ -90,6 +88,35 @@ final class StoreListing {
     }
     return unlocalized ?? english;
   }
+}
+
+List<StoreMedia> _readMedia(List<Object?> entries) => List.unmodifiable([
+  for (final entry in entries)
+    if (StoreMediaKind.values.asNameMap().containsKey(
+      jsonObject(entry)['kind'],
+    ))
+      StoreMedia.fromJson(entry),
+]);
+
+List<StoreTemplate> _readTemplates(Map<String, Object?> json) {
+  if (!json.containsKey('templates')) return const [];
+  final unreadable = {
+    for (final entry in jsonList(json['media']).map(jsonObject))
+      if (!StoreMediaKind.values.asNameMap().containsKey(entry['kind']))
+        entry['sha256'],
+  };
+  final templates = <StoreTemplate>[];
+  for (final entry in jsonList(json['templates'])) {
+    final template = jsonObject(entry);
+    final digest = template['media'];
+    if (digest is! String ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(digest) ||
+        unreadable.contains(digest)) {
+      continue;
+    }
+    templates.add(StoreTemplate.fromJson(entry));
+  }
+  return List.unmodifiable(templates);
 }
 
 final class StoreConnector {
@@ -162,12 +189,16 @@ final class StoreMedia {
     : sha256 = PackDigest(jsonString(json['sha256'])),
       kind = StoreMediaKind.values.byName(jsonString(json['kind'])),
       role = jsonString(json['role']),
+      poster = json['poster'] == null
+          ? null
+          : PackDigest(jsonString(json['poster'])),
       locale = nullableString(json['locale']),
       label = json['label'] == null ? null : _localeText(json['label']),
       alt = _localeText(json['alt']);
 
   final PackDigest sha256;
   final StoreMediaKind kind;
+  final PackDigest? poster;
   final String role;
   final String? locale;
   final Map<String, String>? label;

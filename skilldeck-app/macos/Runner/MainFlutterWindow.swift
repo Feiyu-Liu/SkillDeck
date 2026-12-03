@@ -1,6 +1,8 @@
 import AuthenticationServices
 import Cocoa
 import FlutterMacOS
+import WebKit
+import webview_flutter_wkwebview
 
 class MainFlutterWindow: NSWindow, ASWebAuthenticationPresentationContextProviding {
   private var webAuthSession: ASWebAuthenticationSession?
@@ -9,6 +11,8 @@ class MainFlutterWindow: NSWindow, ASWebAuthenticationPresentationContextProvidi
     return self
   }
   private var wakeObserver: NSObjectProtocol?
+  private weak var activeStoreView: WKWebView?
+  private var storeKeys: Any?
 
   override func awakeFromNib() {
     // Flutter does not forward macOS launch arguments to Dart by default.
@@ -39,6 +43,50 @@ class MainFlutterWindow: NSWindow, ASWebAuthenticationPresentationContextProvidi
     (NSApp.delegate as? AppDelegate)?.bindStoreLinks(
       to: flutterViewController.engine.binaryMessenger
     )
+
+    FlutterMethodChannel(
+      name: "skilldeck/store_web_view",
+      binaryMessenger: flutterViewController.engine.binaryMessenger
+    ).setMethodCallHandler { [weak self, weak flutterViewController] call, result in
+      guard call.method == "configure" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let self, let flutterViewController,
+            let values = call.arguments as? [String: Any],
+            let identifier = values["id"] as? Int64,
+            let dark = values["dark"] as? Bool,
+            let active = values["active"] as? Bool,
+            let radius = values["radius"] as? Double,
+            let view = FWFWebViewFlutterWKWebViewExternalAPI.webView(
+              forIdentifier: identifier, withPluginRegistry: flutterViewController
+            ) else {
+        result(FlutterError(code: "store_view_unavailable", message: nil, details: nil))
+        return
+      }
+      view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      view.wantsLayer = true
+      view.layer?.cornerRadius = radius
+      view.layer?.masksToBounds = true
+      if active || self.activeStoreView === view {
+        self.activeStoreView = active ? view : nil
+      }
+      result(nil)
+    }
+
+    storeKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+      guard let self, event.window === self,
+            let view = self.activeStoreView,
+            !view.isHiddenOrHasHiddenAncestor,
+            event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command
+      else { return event }
+      switch event.charactersIgnoringModifiers {
+      case "[": view.goBack()
+      case "]": view.goForward()
+      default: return event
+      }
+      return nil
+    }
 
     let cloudLifecycle = FlutterMethodChannel(
       name: "skilldeck/cloud_lifecycle",
@@ -121,6 +169,7 @@ class MainFlutterWindow: NSWindow, ASWebAuthenticationPresentationContextProvidi
   }
 
   deinit {
+    if let storeKeys { NSEvent.removeMonitor(storeKeys) }
     if let observer = wakeObserver {
       NSWorkspace.shared.notificationCenter.removeObserver(observer)
     }
