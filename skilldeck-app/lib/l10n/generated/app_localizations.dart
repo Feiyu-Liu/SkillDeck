@@ -142,6 +142,24 @@ abstract class AppLocalizations {
   /// **'Updates'**
   String get navUpdates;
 
+  /// No description provided for @navStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get navStore;
+
+  /// No description provided for @storeWebUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The Store can\'t be reached right now.'**
+  String get storeWebUnavailable;
+
+  /// No description provided for @storeWebRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get storeWebRetry;
+
   /// No description provided for @navFavorites.
   ///
   /// In en, this message translates to:

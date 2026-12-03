@@ -1,16 +1,18 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 
-enum NavSection { installed, favorites, updates, settings }
+enum NavSection { installed, favorites, updates, store, settings }
 
 extension NavSectionIcon on NavSection {
   IconData get icon => switch (this) {
     NavSection.installed => LucideIcons.squareLibrary,
     NavSection.favorites => LucideIcons.star,
     NavSection.updates => LucideIcons.arrowDownToLine,
+    NavSection.store => LucideIcons.store,
     NavSection.settings => LucideIcons.settings2,
   };
 }
@@ -119,6 +121,17 @@ class AppSidebar extends StatelessWidget {
             onTap: () => onSelected(NavSection.updates),
             progress: progress,
           ),
+          if (defaultTargetPlatform == TargetPlatform.macOS) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _NavItem(
+              key: const Key('nav-item-store'),
+              label: l10n.navStore,
+              icon: NavSection.store.icon,
+              selected: selected == NavSection.store,
+              onTap: () => onSelected(NavSection.store),
+              progress: progress,
+            ),
+          ],
           const Spacer(),
           ?updatePromptBuilder?.call(progress < AppSizes.sidebarRailThreshold),
           _NavItem(

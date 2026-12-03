@@ -33,6 +33,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navUpdates => 'Updates';
 
   @override
+  String get navStore => 'Store';
+
+  @override
+  String get storeWebUnavailable => 'The Store can\'t be reached right now.';
+
+  @override
+  String get storeWebRetry => 'Retry';
+
+  @override
   String get navFavorites => 'Favorites';
 
   @override

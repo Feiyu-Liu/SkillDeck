@@ -33,6 +33,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navUpdates => '更新';
 
   @override
+  String get navStore => '商店';
+
+  @override
+  String get storeWebUnavailable => '暂时无法打开商店。';
+
+  @override
+  String get storeWebRetry => '重试';
+
+  @override
   String get navFavorites => '收藏';
 
   @override
