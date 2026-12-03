@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
 import 'package:skilldeck_cli/src/cli/runner.dart';
@@ -78,6 +79,8 @@ void main() {
         final tools = (await response(2))['result']['tools'] as List;
         expect(tools.map((tool) => tool['name']), [
           'list_skills',
+          'list_resources',
+          'get_resource',
           if (signedIn) ...['job_status', 'fixture_echo', 'fixture_job'],
         ]);
         expect(tools.first['annotations']['readOnlyHint'], isTrue);
@@ -184,6 +187,76 @@ void main() {
         expect(out.toString(), isNot(contains('/private')));
         expect(out.toString(), isNot(contains('secret')));
         expect(err.toString(), isEmpty);
+        if (failure == null && !signedIn) {
+          final temp = await Directory.systemTemp.createTemp('mcp-resource-');
+          addTearDown(() => temp.delete(recursive: true));
+          final image = await File('${temp.path}/logo.png')
+              .writeAsBytes([1, 2, 3]);
+          host.resourcePath = image.path;
+          for (final (id, ref, blocks) in [
+            (20, 'text', 1),
+            (21, 'small', 2),
+            (22, 'large', 1),
+            (23, 'svg', 1),
+            (24, 'heic', 1),
+            (25, 'a name', 1),
+          ]) {
+            send({
+              'jsonrpc': '2.0',
+              'id': id,
+              'method': 'tools/call',
+              'params': {
+                'name': 'get_resource',
+                'arguments': {'resourceId': ref},
+              },
+            });
+            final reply = (await response(id))['result'] as Map;
+            expect(host.requests.last.arguments, {'ref': ref, 'idOnly': true});
+            final content = reply['content'] as List;
+            expect(content.length, blocks);
+            if (ref == 'a name') {
+              expect(reply['isError'], isTrue);
+              expect(
+                content.first['text'],
+                resourceFailureMessages['resourceNotFound'],
+              );
+            } else if (ref == 'text') {
+              expect(jsonDecode(content.first['text'] as String)['value'], {
+                'text': 'fixture',
+              });
+            } else {
+              expect(
+                jsonDecode(content.first['text'] as String)['path'],
+                image.path,
+              );
+              if (blocks == 2) {
+                expect(content.last['type'], 'image');
+                expect(content.last['mimeType'], 'image/png');
+                expect(base64Decode(content.last['data'] as String), [1, 2, 3]);
+              }
+            }
+          }
+          send({
+            'jsonrpc': '2.0',
+            'id': 26,
+            'method': 'tools/call',
+            'params': {
+              'name': 'list_resources',
+              'arguments': {
+                'kind': 'logo',
+                'tags': ['brand'],
+              },
+            },
+          });
+          final reply = (await response(26))['result'];
+          expect(jsonDecode(reply['content'][0]['text'] as String), {
+            'resources': [],
+          });
+          expect(host.requests.last.arguments, {
+            'kind': 'logo',
+            'tags': ['brand'],
+          });
+        }
         await input.close();
         expect(await running.timeout(const Duration(seconds: 3)), 0);
       },
@@ -203,9 +276,46 @@ final class _Host implements CommandHostConnection {
   final bool signedIn;
   final requests = <CommandRequest>[];
   bool closed = false;
+  String? resourcePath;
   @override
   Future<CommandResult> execute(CommandRequest request) async {
     requests.add(request);
+    if (request.command == 'resource.list') {
+      return CommandResult(
+        ok: true,
+        command: request.command,
+        data: {'resources': []},
+      );
+    }
+    if (request.command == 'resource.get') {
+      final ref = request.arguments['ref'];
+      if (ref == 'a name') {
+        return CommandResult.failure(
+          request.command,
+          'resourceNotFound',
+          'missing',
+        );
+      }
+      return CommandResult(
+        ok: true,
+        command: request.command,
+        data: ref == 'text'
+            ? {
+                'kind': 'text',
+                'value': {'text': 'fixture'},
+              }
+            : {
+                'kind': 'logo',
+                'path': resourcePath,
+                'size': ref == 'large' ? 1024 * 1024 + 1 : 3,
+                'contentType': switch (ref) {
+                  'svg' => 'image/svg+xml',
+                  'heic' => 'image/heic',
+                  _ => 'image/png',
+                },
+              },
+      );
+    }
     if (request.command == 'tool.list') {
       if (!signedIn) {
         return CommandResult.failure(request.command, 'signInRequired', 'fake');

@@ -2650,6 +2650,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commandLineApprovalStale => '内容已更新，请重新确认。';
 
   @override
+  String get commandLineApprovalRemoveResourceTitle => '删除素材？';
+
+  @override
   String get commandLineApprovalDeny => '拒绝';
 
   @override

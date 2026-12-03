@@ -2,6 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:skills_resources/skills_resources.dart' show ResourceSuccess;
+
+import '../../resources/resource_providers.dart';
+import '../../resources/data/resource_repository.dart';
+import '../data/resource_command_handlers.dart';
+
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
 import 'package:skills_cloud/skills_cloud.dart' show CloudApi, GatewayApi;
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
@@ -64,9 +71,11 @@ final commandHostProvider = FutureProvider<CommandHostServer?>((ref) async {
   final runtime = ref.watch(skillsManagerRuntimeProvider);
   CommandHostServer? server;
   CommandApprovalRegistry? approvals;
+  Timer? cacheSweep;
   var closing = false;
   Future<void> stop() async {
     closing = true;
+    cacheSweep?.cancel();
     await approvals?.close();
     await server?.stop();
   }
@@ -93,12 +102,22 @@ final commandHostProvider = FutureProvider<CommandHostServer?>((ref) async {
               ?.displayName ??
           id,
     );
+    Future<ResourceRepository?> resources() async {
+      final result = await ref.read(resourceRepositoryProvider.future);
+      return switch (result) {
+        ResourceSuccess(:final value) => value,
+        _ => null,
+      };
+    }
+
     final registry = CommandApprovalRegistry(
+      resourceRepository: resources,
       presenter: ref.read(commandApprovalPresenterProvider),
       repository: () => ref.read(skillsWorkspaceRepositoryProvider),
       activity: activity,
     );
     approvals = registry;
+    final cache = ResourceExportCache(getApplicationCacheDirectory);
     server = CommandHostServer(
       runDirectory: commandHostRunDirectory(
         environment: configuration.environment,
@@ -108,6 +127,11 @@ final commandHostProvider = FutureProvider<CommandHostServer?>((ref) async {
       appVersion: () async => version,
       bundleIdentifier: configuration.bundleIdentifier,
       dispatcher: CommandHostDispatcher({
+        ...resourceCommandHandlers(
+          repository: resources,
+          approvals: registry,
+          cache: cache,
+        ),
         ...gatewayCommandHandlers(() async {
           final origin = ref.read(cloudOriginProvider);
           final client = ref.read(cloudHttpClientProvider);
@@ -170,6 +194,13 @@ final commandHostProvider = FutureProvider<CommandHostServer?>((ref) async {
     if (!ref.mounted || closing) {
       await server.stop();
       return null;
+    }
+    if (ref.read(resourceSupportDirectoryProvider) != null) {
+      unawaited(cache.sweep());
+      cacheSweep = Timer.periodic(
+        const Duration(hours: 1),
+        (_) => unawaited(cache.sweep()),
+      );
     }
     // Distribution is App-owned and cannot make an otherwise healthy host fail.
     try {

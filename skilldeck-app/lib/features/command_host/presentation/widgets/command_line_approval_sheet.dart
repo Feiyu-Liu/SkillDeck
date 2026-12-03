@@ -53,7 +53,10 @@ class CommandLineApprovalSheet extends ConsumerWidget {
     });
     final request = ref.watch(commandLineApprovalProvider);
     final snapshot = ref.watch(workspaceSnapshotProvider).value;
-    if (request == null || snapshot == null) return const SizedBox.shrink();
+    if (request == null ||
+        snapshot == null && request.subject is! CommandApprovalRemoveResource) {
+      return const SizedBox.shrink();
+    }
     final l10n = context.l10n;
     final controller = ref.read(commandLineApprovalProvider.notifier);
     final agentNames = {
@@ -62,7 +65,7 @@ class CommandLineApprovalSheet extends ConsumerWidget {
               const <WorkspaceAgentInfo>[])
         agent.id: agent.displayName,
     };
-    final revision = snapshot.revision;
+    late final int revision;
 
     final String title;
     final String confirmLabel;
@@ -70,7 +73,18 @@ class CommandLineApprovalSheet extends ConsumerWidget {
     var confirmIcon = LucideIcons.trash2;
     final List<Widget> targets;
     switch (request.subject) {
+      case CommandApprovalRemoveResource(
+        :final name,
+        :final kind,
+        :final version,
+      ):
+        revision = version;
+        title = l10n.commandLineApprovalRemoveResourceTitle;
+        confirmLabel = l10n.tagsDelete;
+        warning = '$kind · $name';
+        targets = const [];
       case CommandApprovalRemoveSkills(:final skillIds):
+        revision = snapshot!.revision;
         title = l10n.commandLineApprovalRemoveTitle(skillIds.length);
         confirmLabel = l10n.commandLineApprovalConfirmRemove(skillIds.length);
         warning = l10n.commandLineApprovalRemoveWarning;
@@ -86,6 +100,7 @@ class CommandLineApprovalSheet extends ConsumerWidget {
             ),
         ];
       case CommandApprovalDeleteTag(:final tagId):
+        revision = snapshot!.revision;
         final tag = snapshot.findPersonalTag(tagId);
         final count = snapshot.skills
             .where((skill) => skill.personalTagIds.contains(tagId))
@@ -95,6 +110,7 @@ class CommandLineApprovalSheet extends ConsumerWidget {
         warning = l10n.commandLineApprovalTagWarning(count);
         targets = const [];
       case CommandApprovalReplaceSource(:final items):
+        revision = snapshot!.revision;
         title = l10n.commandLineApprovalReplaceSourceTitle(items.length);
         confirmLabel = l10n.commandLineApprovalConfirmReplaceSource;
         confirmIcon = LucideIcons.arrowLeftRight;

@@ -31,7 +31,9 @@ Future<int> runSkilldeck(
     if (json) {
       out.writeln(
         jsonEncode(
-          result.ok && result.command.startsWith('tool.')
+          result.ok &&
+                  (result.command.startsWith('tool.') ||
+                      result.command.startsWith('resource.'))
               ? result.data
               : result.toOutputJson(),
         ),
@@ -39,6 +41,7 @@ Future<int> runSkilldeck(
     } else if (!result.ok) {
       if (result.results.isNotEmpty ||
           result.error?.code == 'ambiguousSource' ||
+          result.error?.code == 'ambiguousResource' ||
           result.error?.code == 'waitTimedOut') {
         out.writeln(renderHumanResult(result, arguments: requestArguments));
       }
@@ -46,7 +49,9 @@ Future<int> runSkilldeck(
     } else {
       final text =
           human ?? renderHumanResult(result, arguments: requestArguments);
-      if (result.command == 'show' && result.data.containsKey('document')) {
+      if (result.command == 'resource.remove') return;
+      if (result.command == 'resource.get' && result.data['kind'] == 'text' ||
+          result.command == 'show' && result.data.containsKey('document')) {
         out.write(text);
       } else {
         out.writeln(text);
@@ -162,6 +167,15 @@ Future<int> runSkilldeck(
     }
     emit(result);
     return commandExitCode(result);
+  } on InvalidResourceValue {
+    emit(
+      CommandResult.failure(
+        'resource.add',
+        'invalidValue',
+        resourceFailureMessages['invalidValue']!,
+      ),
+    );
+    return CliExitCode.usage.value;
   } on FormatException {
     // Never echo parser exception text: it can contain arbitrary arguments.
     if (command.isEmpty) {

@@ -93,6 +93,9 @@ final class ResourceRepository {
 
   Future<ResourceResult<void>> remove(String id) => _library.remove(id);
 
+  Future<ResourceResult<bool>> removeIfVersion(String id, int version) =>
+      _library.removeIfVersion(id, expectedVersion: version);
+
   Future<ResourceResult<String>> export(String id, Directory directory) =>
       _library.export(id, directory);
 }

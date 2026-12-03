@@ -16,6 +16,12 @@ enum CliExitCode {
 int commandExitCode(CommandResult result) {
   if (result.ok) return CliExitCode.success.value;
   return switch (result.error?.code) {
+    'ambiguousResource' ||
+    'invalidName' ||
+    'invalidTags' ||
+    'invalidValue' ||
+    'unsupportedFileType' ||
+    'fileTooLarge' ||
     'usage' ||
     'invalidInput' ||
     'toolNotFound' ||
@@ -24,6 +30,7 @@ int commandExitCode(CommandResult result) {
     'ambiguousSource' ||
     'replacementCandidateAmbiguous' => CliExitCode.usage.value,
     'partialBatch' => CliExitCode.partialBatch.value,
+    'resourceNotFound' ||
     'approvalPending' ||
     'approvalAlreadyPending' ||
     'actionRequired' ||

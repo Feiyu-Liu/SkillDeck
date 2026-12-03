@@ -10,6 +10,19 @@ sealed class CommandApprovalSubject {
   const CommandApprovalSubject();
 }
 
+final class CommandApprovalRemoveResource extends CommandApprovalSubject {
+  const CommandApprovalRemoveResource(
+    this.id,
+    this.kind,
+    this.name,
+    this.version,
+  );
+  final String id;
+  final String kind;
+  final String name;
+  final int version;
+}
+
 /// Removal of Managed Skills. The sheet derives each Skill's one-line
 /// disclosure from the current Snapshot, so it stays current while open.
 final class CommandApprovalRemoveSkills extends CommandApprovalSubject {

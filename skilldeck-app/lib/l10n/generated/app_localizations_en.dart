@@ -2881,6 +2881,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This changed after you looked. Review it again.';
 
   @override
+  String get commandLineApprovalRemoveResourceTitle => 'Remove Resource?';
+
+  @override
   String get commandLineApprovalDeny => 'Deny';
 
   @override

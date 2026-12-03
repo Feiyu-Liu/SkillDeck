@@ -894,6 +894,7 @@
   "commandLineApprovalTagWarning": "The tag is removed from {count, plural, =1{1 Skill} other{{count} Skills}}. This can’t be undone.",
   "@commandLineApprovalTagWarning": {"placeholders": {"count": {"type": "int"}}},
   "commandLineApprovalStale": "This changed after you looked. Review it again.",
+  "commandLineApprovalRemoveResourceTitle": "Remove Resource?",
   "commandLineApprovalDeny": "Deny",
   "commandLineApprovalConfirmRemove": "Delete {count, plural, =1{1 Skill} other{{count} Skills}}",
   "@commandLineApprovalConfirmRemove": {"placeholders": {"count": {"type": "int"}}},

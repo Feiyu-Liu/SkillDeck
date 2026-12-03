@@ -7,6 +7,10 @@ import 'package:skills_manager/features/skills/data/repositories/skills_workspac
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 
+import 'package:skills_resources/skills_resources.dart';
+
+import '../../resources/data/resource_repository.dart';
+import 'resource_command_handlers.dart' show resourceFailure;
 import 'command_approval.dart';
 import 'command_cancellation.dart';
 import 'write_command_handlers.dart';
@@ -17,6 +21,7 @@ final class CommandApprovalRegistry {
     required CommandApprovalPresenter presenter,
     required SkillsWorkspaceRepository Function() repository,
     this.activity,
+    this.resourceRepository,
     DateTime Function()? clock,
     Timer Function(Duration, void Function())? timer,
     String Function()? nextId,
@@ -29,6 +34,7 @@ final class CommandApprovalRegistry {
   final CommandApprovalPresenter _presenter;
   final SkillsWorkspaceRepository Function() _repository;
   final WriteActivityReporter? activity;
+  final Future<ResourceRepository?> Function()? resourceRepository;
   final DateTime Function() _clock;
   final Timer Function(Duration, void Function()) _timer;
   final String Function() _nextId;
@@ -290,6 +296,44 @@ final class CommandApprovalRegistry {
 
   Future<CommandResult> _execute(_Approval entry, int revision) async {
     final subject = entry.request.subject;
+    if (subject is CommandApprovalRemoveResource) {
+      final repo = await resourceRepository?.call();
+      if (repo == null) {
+        return resourceFailure(entry.command, ResourceFailureCode.ioFailure);
+      }
+      final result = await repo.removeIfVersion(subject.id, revision);
+      switch (result) {
+        case ResourceFailure(:final code):
+          return resourceFailure(entry.command, code);
+        case ResourceSuccess(value: true):
+          return CommandResult(
+            ok: true,
+            command: entry.command,
+            data: {'resourceId': subject.id},
+          );
+        case ResourceSuccess():
+          switch (await repo.get(subject.id)) {
+            case ResourceFailure(:final code):
+              return resourceFailure(entry.command, code);
+            case ResourceSuccess(:final value):
+              entry.request = CommandApprovalRequest(
+                id: entry.request.id,
+                expiresAt: entry.request.expiresAt,
+                subject: CommandApprovalRemoveResource(
+                  value.id,
+                  value.kind.name,
+                  value.name,
+                  value.version,
+                ),
+              );
+              return CommandResult.failure(
+                entry.command,
+                'staleSnapshot',
+                'Review the Resource again in SkillDeck.',
+              );
+          }
+      }
+    }
     if (subject is CommandApprovalReplaceSource) {
       return _executeReplacement(entry, subject, revision);
     }
@@ -316,7 +360,8 @@ final class CommandApprovalRegistry {
           expectedRevision: revision,
         ),
         CommandApprovalDeleteTag(:final tagId) => repo.deletePersonalTag(tagId),
-        CommandApprovalReplaceSource() => throw StateError('Unreachable'),
+        CommandApprovalReplaceSource() ||
+        CommandApprovalRemoveResource() => throw StateError('Unreachable'),
       };
       operationId = task.current.operationId;
       final completion = await entry.cancellation.complete(task);

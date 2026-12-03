@@ -93,11 +93,76 @@ final tagSelectionFlags = <String, Object?>{
   'all': selectorFlags['all'],
 };
 
+const _resourceKind = {
+  'type': 'string',
+  'description': 'Resource kind: logo, image, font, color, text or document.',
+};
+const _resourceTag = {
+  'type': 'string',
+  'repeatable': true,
+  'description': 'Resource tag.',
+};
+
 final commandCatalog = <String, Map<String, Object?>>{
   'mcp': {
     'description': 'Serve SkillDeck Library and gateway tools over MCP stdio.',
     'arguments': <Object?>[],
     'flags': <String, Object?>{},
+  },
+  'resource': {
+    'description': 'Read and manage the device Resource Library.',
+    'arguments': <Object?>[],
+    'flags': commonFlags,
+    'subcommands': {
+      'list': {
+        'description': 'List matching Resources, newest first.',
+        'arguments': <Object?>[],
+        'flags': {...commonFlags, 'kind': _resourceKind, 'tag': _resourceTag},
+      },
+      'get': {
+        'description':
+            'Read a Resource by id or name; export a copy of file values.',
+        'arguments': [
+          {'name': 'ref', 'type': 'idOrName', 'required': true},
+        ],
+        'flags': {
+          ...commonFlags,
+          'out': {'type': 'path', 'description': 'Export into this directory.'},
+        },
+      },
+      'add': {
+        'description': 'Add a file, color or text Resource.',
+        'arguments': [
+          {'name': 'path', 'type': 'path', 'required': false},
+        ],
+        'flags': {
+          ...commonFlags,
+          'family': {
+            'type': 'string',
+            'description': 'Font family (required for font).',
+          },
+          'style': {
+            'type': 'string',
+            'description': 'Font style (required for font).',
+          },
+          'kind': _resourceKind,
+          'tag': _resourceTag,
+          for (final key in ['name', 'description', 'hex', 'role', 'text'])
+            key: {'type': 'string', 'description': 'Resource $key.'},
+          'text-file': {
+            'type': 'path',
+            'description': 'Read up to 16 KiB of UTF-8 text.',
+          },
+        },
+      },
+      'remove': {
+        'description': 'Request approval in the App to remove a Resource.',
+        'arguments': [
+          {'name': 'resourceId', 'type': 'id', 'required': true},
+        ],
+        'flags': {...commonFlags, ...approvalTimeoutFlag},
+      },
+    },
   },
   'tool': {
     'description': 'Run or quote a gateway tool through the App. Use --wait <seconds> to wait for a job.',
@@ -539,7 +604,11 @@ Map<String, Object?> helpCatalog([String? command]) {
       'checkFailed',
     ],
     'exitCodes': exitCodeCatalog,
-    'errorCodes': {...knownErrorCodes, ...gatewayFailureMessages.keys}.toList(),
+    'errorCodes': {
+      ...knownErrorCodes,
+      ...gatewayFailureMessages.keys,
+      ...resourceFailureMessages.keys,
+    }.toList(),
   };
 }
 

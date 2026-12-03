@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dart_mcp/server.dart';
 import 'package:dart_mcp/stdio.dart';
@@ -37,6 +38,37 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
       ),
       _listSkills,
     );
+    registerTool(
+      Tool(
+        name: 'list_resources',
+        description: "List the person's saved Resources before asking them for logos, brand assets or text snippets.",
+        inputSchema: Schema.object(
+          properties: {
+            'kind': Schema.string(enumValues: resourceKinds.toList()),
+            'tags': Schema.list(items: Schema.string()),
+          },
+          additionalProperties: false,
+        ),
+        annotations: ToolAnnotations(readOnlyHint: true),
+      ),
+      (request) => _resource('resource.list', request.arguments ?? {}),
+    );
+    registerTool(
+      Tool(
+        name: 'get_resource',
+        description: 'Get a saved Resource by the resourceId from list_resources. File Resources are exported as private local copies.',
+        inputSchema: Schema.object(
+          properties: {'resourceId': Schema.string()},
+          required: ['resourceId'],
+          additionalProperties: false,
+        ),
+        annotations: ToolAnnotations(readOnlyHint: true),
+      ),
+      (request) => _resource('resource.get', {
+        'ref': request.arguments?['resourceId'],
+        'idOnly': true,
+      }),
+    );
   }
 
   final AppLauncher launcher;
@@ -52,7 +84,12 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
       if (catalog.ok) {
         final tools = catalog.data['tools'];
         if (tools is! List) return initialized;
-        final registered = {'list_skills', 'job_status'};
+        final registered = {
+          'list_skills',
+          'list_resources',
+          'get_resource',
+          'job_status',
+        };
         registerTool(
           Tool(
             name: 'job_status',
@@ -99,6 +136,82 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
       // App unavailable, so continue with the built-in Library tool.
     }
     return initialized;
+  }
+
+  Future<CallToolResult> _resource(
+    String command,
+    Map<String, Object?> args,
+  ) async {
+    try {
+      final reply = await launcher.execute(
+        CommandRequest(command: command, arguments: args),
+      );
+      if (!reply.ok) {
+        return CallToolResult(
+          isError: true,
+          content: [
+            TextContent(
+              text:
+                  resourceFailureMessages[reply.error?.code] ??
+                  resourceFailureMessages['resourceUnavailable']!,
+            ),
+          ],
+        );
+      }
+      final data = reply.data;
+      final path = data['path'],
+          mime = data['contentType'],
+          size = data['size'];
+      final content = <Content>[
+        TextContent(
+          text: jsonEncode(
+            path == null
+                ? data
+                : {'path': path, 'contentType': mime, 'size': size},
+          ),
+        ),
+      ];
+      if (path is String &&
+          size is int &&
+          size >= 0 &&
+          size <= 1024 * 1024 &&
+          (data['kind'] == 'image' || data['kind'] == 'logo') &&
+          mime is String &&
+          const {
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+            'image/gif',
+          }.contains(mime)) {
+        if (await FileSystemEntity.type(path, followLinks: false) !=
+            FileSystemEntityType.file) {
+          throw const FileSystemException();
+        }
+        final file = await File(path).open();
+        try {
+          final bytes = await file.read(size + 1);
+          if (bytes.length != size) throw const FileSystemException();
+          content.add(ImageContent(data: base64Encode(bytes), mimeType: mime));
+        } finally {
+          await file.close();
+        }
+      }
+      return CallToolResult(content: content);
+    } on ClientFailure catch (failure) {
+      return _failure(switch (failure.code) {
+        ClientFailureCode.appUnavailable ||
+        ClientFailureCode.appNotInstalled ||
+        ClientFailureCode.appLaunchTimeout => true,
+        _ => false,
+      });
+    } on Object {
+      return CallToolResult(
+        isError: true,
+        content: [
+          TextContent(text: resourceFailureMessages['resourceUnavailable']!),
+        ],
+      );
+    }
   }
 
   Future<CallToolResult> _gatewayCommand(
