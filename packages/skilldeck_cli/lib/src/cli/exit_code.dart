@@ -19,6 +19,7 @@ int commandExitCode(CommandResult result) {
     'usage' ||
     'invalidInput' ||
     'toolNotFound' ||
+    'jobNotFound' ||
     'unknownAgent' ||
     'ambiguousSource' ||
     'replacementCandidateAmbiguous' => CliExitCode.usage.value,

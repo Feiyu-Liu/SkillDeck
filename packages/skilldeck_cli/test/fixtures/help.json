@@ -11,7 +11,7 @@
         "flags": {}
       },
       "tool": {
-        "description": "Run or quote a gateway tool through the App.",
+        "description": "Run or quote a gateway tool through the App. Use --wait <seconds> to wait for a job.",
         "arguments": [
           {
             "name": "name",
@@ -32,12 +32,45 @@
             "type": "path",
             "description": "Read the JSON object from a file."
           },
+          "file": {
+            "type": "string",
+            "repeatable": true,
+            "description": "Upload a regular file as <field>=<path>."
+          },
+          "out": {
+            "type": "path",
+            "description": "Save the resulting files in this directory."
+          },
+          "wait": {
+            "type": "seconds",
+            "description": "Maximum seconds to wait for a job. Omit to return immediately."
+          },
           "quote": {
             "type": "bool",
             "description": "Show the cost without spending credits."
           }
         },
         "subcommands": {
+          "job": {
+            "description": "Read a gateway job and optionally save its files.",
+            "arguments": [
+              {
+                "name": "jobId",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "flags": {
+              "json": {
+                "type": "bool",
+                "description": "Print one stable JSON document."
+              },
+              "out": {
+                "type": "path",
+                "description": "Save the resulting files in this directory."
+              }
+            }
+          },
           "list": {
             "description": "List the gateway tools available to the signed-in account.",
             "arguments": [],
@@ -1494,6 +1527,9 @@
       "rateLimited",
       "toolUnavailable",
       "toolFailed",
+      "tooManyJobs",
+      "jobNotFound",
+      "waitTimedOut",
       "gatewayUnavailable"
     ]
   },

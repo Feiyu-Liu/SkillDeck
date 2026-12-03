@@ -14,12 +14,16 @@ final class SkilldeckCommandLine {
     required this.requestArguments,
     this.helpCommand,
     this.noLaunch = false,
+    this.gatewayWait,
+    this.gatewayOut,
   });
   final String command;
   final bool json;
   final bool noLaunch;
   final Map<String, Object?> requestArguments;
   final String? helpCommand;
+  final Duration? gatewayWait;
+  final String? gatewayOut;
 }
 
 SkilldeckCommandLine parseSkilldeckCommandLine(
@@ -105,31 +109,61 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
   if (sub.command != null && sub.rest.isNotEmpty) throw const FormatException();
   final command = sub.command == null ? sub.name! : '${sub.name} ${leaf.name}';
   if (sub.name == 'tool') {
-    if (levels.any((level) => level.wasParsed('wait'))) {
-      throw const FormatException();
-    }
+    final explicitWait = levels
+        .where((level) => level.wasParsed('wait'))
+        .lastOrNull;
+    final wait = explicitWait == null
+        ? null
+        : Duration(seconds: int.parse(explicitWait.option('wait')!));
     final inline = sub.option('input');
     final file = sub.option('input-file');
+    final references = sub.multiOption('file');
     final quote = sub.flag('quote');
     final noLaunch = levels.any((level) => !level.flag('launch'));
-    if (leaf.name == 'list') {
-      if (leaf.rest.isNotEmpty || inline != null || file != null || quote) {
-        throw const FormatException();
-      }
-      return SkilldeckCommandLine(
-        command: 'tool.list',
-        json: json,
-        requestArguments: const {},
-        noLaunch: noLaunch,
-      );
-    }
-    if (leaf.rest.length != 1 || (inline == null) == (file == null)) {
-      throw const FormatException();
-    }
     final paths = p.Context(
       style: isWindows ? p.Style.windows : p.Style.posix,
       current: cwd,
     );
+    String? outputDirectory(String? value) {
+      if (value == null) return null;
+      if (value.trim().isEmpty) throw const FormatException();
+      return paths.normalize(paths.absolute(value));
+    }
+
+    final out = outputDirectory(sub.option('out'));
+    if (leaf.name == 'list' || leaf.name == 'job') {
+      if (inline != null ||
+          file != null ||
+          references.isNotEmpty ||
+          quote ||
+          wait != null ||
+          out != null) {
+        throw const FormatException();
+      }
+      if (leaf.name == 'list') {
+        if (leaf.rest.isNotEmpty) throw const FormatException();
+        return SkilldeckCommandLine(
+          command: 'tool.list',
+          json: json,
+          requestArguments: const {},
+          noLaunch: noLaunch,
+        );
+      }
+      if (leaf.rest.length != 1) throw const FormatException();
+      final jobOut = outputDirectory(leaf.option('out'));
+      return SkilldeckCommandLine(
+        command: 'tool.job',
+        json: json,
+        noLaunch: noLaunch,
+        requestArguments: {'jobId': leaf.rest.single, 'out': ?jobOut},
+      );
+    }
+    if (leaf.rest.length != 1 ||
+        (inline == null) == (file == null) ||
+        (out != null && wait == null) ||
+        (quote && (wait != null || references.isNotEmpty))) {
+      throw const FormatException();
+    }
     final bytes = inline == null
         ? _readToolInput(paths.absolute(file!))
         : utf8.encode(inline);
@@ -140,11 +174,34 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
     if (_gatewayToolName.firstMatch(name)?.end != name.length) {
       throw const FormatException();
     }
+    final files = <String, Object?>{};
+    for (final reference in references) {
+      final equals = reference.indexOf('=');
+      if (equals <= 0 || equals == reference.length - 1) {
+        throw const FormatException();
+      }
+      final key = reference.substring(0, equals);
+      if (files.containsKey(key)) throw const FormatException();
+      final absolute = paths.normalize(
+        paths.absolute(reference.substring(equals + 1)),
+      );
+      if (FileSystemEntity.typeSync(absolute, followLinks: false) !=
+          FileSystemEntityType.file) {
+        throw const FormatException();
+      }
+      files[key] = absolute;
+    }
     return SkilldeckCommandLine(
       command: quote ? 'tool.quote' : 'tool.call',
       json: json,
-      requestArguments: {'name': name, 'input': input},
       noLaunch: noLaunch,
+      requestArguments: {
+        'name': name,
+        'input': input,
+        if (files.isNotEmpty) 'files': files,
+      },
+      gatewayWait: wait,
+      gatewayOut: out,
     );
   }
   if (command == 'mcp') {
@@ -297,7 +354,7 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
   );
 }
 
-const _maxToolInputBytes = 64 * 1024;
+const _maxToolInputBytes = 16 * 1024;
 final _gatewayToolName = RegExp(r'^[a-z0-9_]{1,64}$');
 
 List<int> _readToolInput(String path) {

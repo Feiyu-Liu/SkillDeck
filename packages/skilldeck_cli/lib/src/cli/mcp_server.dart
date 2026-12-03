@@ -52,12 +52,28 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
       if (catalog.ok) {
         final tools = catalog.data['tools'];
         if (tools is! List) return initialized;
-        final registered = {'list_skills'};
+        final registered = {'list_skills', 'job_status'};
+        registerTool(
+          Tool(
+            name: 'job_status',
+            description: 'Read a SkillDeck job status for free.',
+            inputSchema: Schema.object(
+              properties: {'jobId': Schema.string()},
+              required: ['jobId'],
+              additionalProperties: false,
+            ),
+            annotations: ToolAnnotations(readOnlyHint: true),
+          ),
+          (request) => _gatewayCommand('tool.job', {
+            'jobId': request.arguments?['jobId'],
+          }),
+          validateArguments: false,
+        );
         for (final item in tools) {
           if (item
               case {
                 'name': final String name,
-                'kind': 'instant',
+                'kind': 'instant' || 'job',
                 'description': final String description,
                 'inputSchema': final Map<String, Object?> schema,
               }
@@ -68,7 +84,10 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
                 description: description,
                 inputSchema: ObjectSchema.fromMap(schema),
               ),
-              (request) => _callGateway(name, request.arguments ?? const {}),
+              (request) => _gatewayCommand('tool.call', {
+                'name': name,
+                'input': request.arguments ?? const <String, Object?>{},
+              }),
               // The service validates the complete JSON Schema and exposes a
               // stable message without printing the rejected input.
               validateArguments: false,
@@ -82,20 +101,19 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
     return initialized;
   }
 
-  Future<CallToolResult> _callGateway(
-    String name,
-    Map<String, Object?> input,
+  Future<CallToolResult> _gatewayCommand(
+    String command,
+    Map<String, Object?> arguments,
   ) async {
     final String? code;
     try {
       final reply = await launcher.execute(
-        CommandRequest(
-          command: 'tool.call',
-          arguments: {'name': name, 'input': input},
-        ),
+        CommandRequest(command: command, arguments: arguments),
       );
       if (reply.ok) {
-        final value = reply.data['result'];
+        final value = reply.data.containsKey('result')
+            ? reply.data['result']
+            : reply.data;
         return CallToolResult(
           content: [
             TextContent(text: value is String ? value : jsonEncode(value)),

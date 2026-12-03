@@ -43,6 +43,13 @@ String renderHumanResult(
       ].join('\n');
     case 'tool.quote':
       return '${data['credits']} credits';
+    case 'tool.job':
+    case 'tool.call' when data.containsKey('jobId'):
+      return [
+        '${_plain('${data['jobId']}')} ${_plain('${data['status']}')}',
+        for (final path in (data['savedFiles'] as List? ?? const []))
+          path as String,
+      ].join('\n');
     case 'tool.call':
       return switch (data['result']) {
         final String text => text.replaceAll(

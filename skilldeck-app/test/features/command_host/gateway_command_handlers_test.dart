@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -53,7 +54,12 @@ void main() {
   );
 
   test('each signed-out command makes no HTTP request', () async {
-    for (final command in ['tool.list', 'tool.quote', 'tool.call']) {
+    for (final command in [
+      'tool.list',
+      'tool.quote',
+      'tool.call',
+      'tool.job',
+    ]) {
       final result = await dispatcher.dispatch(request(command));
       expect(result.error?.code, 'signInRequired');
       expect(result.error?.message, gatewayFailureMessages['signInRequired']);
@@ -114,6 +120,83 @@ void main() {
     );
     expect(result.error?.code, 'invalidInput');
     expect(service.requests, isEmpty);
+  });
+
+  test('uploads a reference and saves job output with no overwrite or URL on the wire', () async {
+    signedIn = true;
+    const jobId = 'job_00000000-0000-4000-8000-000000000001';
+    final signature = 'opaque.${'a' * 43}';
+    final url = '$origin/v0/gateway/files/$signature';
+    final directory = await Directory.systemTemp.createTemp('t76b-app-');
+    addTearDown(() => directory.delete(recursive: true));
+    final bytes = [137, 80, 78, 71, 13, 10, 26, 10];
+    final source = await File('${directory.path}/source.png')
+        .writeAsBytes(bytes);
+    final out = Directory('${directory.path}/renders');
+    final signedUrl = {
+      'url': url,
+      'contentType': 'image/png',
+      'bytes': bytes.length,
+    };
+    service.gatewayTools['fixture_job'] = (_, input) {
+      expect(input['uploadId'], startsWith('upload_'));
+      return (202, {'jobId': jobId, 'status': 'queued', 'credits': 2});
+    };
+    service.gatewayJobs[jobId] = () => {
+      'jobId': jobId,
+      'tool': 'fixture_job',
+      'status': 'succeeded',
+      'credits': 2,
+      'createdAt': '2026-12-03T00:00:00Z',
+      'files': [signedUrl],
+    };
+    service.gatewayFiles[signature] = (bytes: bytes, contentType: 'image/png');
+    final submission = await dispatcher.dispatch(
+      CommandRequest(
+        command: 'tool.call',
+        arguments: {
+          'name': 'fixture_job',
+          'input': <String, Object?>{},
+          'files': <String, Object?>{'uploadId': source.path},
+        },
+      ),
+    );
+    expect(submission.data, {'jobId': jobId, 'status': 'queued', 'credits': 2});
+    expect(service.gatewayUploads.single, bytes);
+
+    Future<CommandResult> job({String? directory}) => dispatcher.dispatch(
+      CommandRequest(
+        command: 'tool.job',
+        arguments: {'jobId': jobId, 'out': ?directory},
+      ),
+    );
+
+    final status = await job();
+    expect(status.data['status'], 'succeeded');
+    expect(jsonEncode(status.toOutputJson()), isNot(contains(signature)));
+    expect(out.existsSync(), isFalse);
+    expect(
+      service.requests.where((item) => item.path.contains('/files/')),
+      isEmpty,
+    );
+
+    await out.create();
+    final existing = await File('${out.path}/$jobId-1.png')
+        .writeAsString('keep');
+    final exported = await job(directory: out.path);
+    final path = (exported.data['savedFiles'] as List).single as String;
+    expect(path, '${out.path}/$jobId-1-1.png');
+    expect(await File(path).readAsBytes(), bytes);
+    expect(await existing.readAsString(), 'keep');
+    expect(jsonEncode(exported.toOutputJson()), isNot(contains(signature)));
+
+    signedUrl['bytes'] = bytes.length + 1;
+    final failed = await job(directory: out.path);
+    expect(failed.error?.code, 'gatewayUnavailable');
+    expect(
+      out.listSync().map((file) => file.path),
+      unorderedEquals([existing.path, path]),
+    );
   });
 
   for (final (status, code, expected) in [

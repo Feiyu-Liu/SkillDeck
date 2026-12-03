@@ -559,14 +559,17 @@ final class _PackOverBound implements Exception {
 /// File.openRead is consumed only after the client finalizes the request. This
 /// preserves backpressure and cannot strand a producer after an early refusal.
 final class _FileRequest extends http.BaseRequest with http.Abortable {
-  _FileRequest(Uri uri, this._file, this.abortTrigger) : super('PUT', uri);
+  _FileRequest(Uri uri, this._file, this.abortTrigger, {String method = 'PUT'})
+    : super(method, uri);
   final File _file;
   @override
   final Future<void> abortTrigger;
   @override
   http.ByteStream finalize() {
     super.finalize();
-    return http.ByteStream(_file.openRead());
+    return http.ByteStream(
+      _file.openRead(0, method == 'POST' ? contentLength : null),
+    );
   }
 }
 

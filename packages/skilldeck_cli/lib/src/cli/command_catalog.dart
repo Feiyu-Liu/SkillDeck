@@ -12,6 +12,11 @@ const commonFlags = <String, Object?>{
   },
   'help': {'type': 'bool', 'description': 'Show CLI-local help.'},
 };
+const _gatewayOutFlag = {
+  'type': 'path',
+  'description': 'Save the resulting files in this directory.',
+};
+
 const selectorFlags = <String, Object?>{
   'tag': {
     'type': 'string',
@@ -95,7 +100,7 @@ final commandCatalog = <String, Map<String, Object?>>{
     'flags': <String, Object?>{},
   },
   'tool': {
-    'description': 'Run or quote a gateway tool through the App.',
+    'description': 'Run or quote a gateway tool through the App. Use --wait <seconds> to wait for a job.',
     'arguments': [
       {'name': 'name', 'type': 'toolName', 'required': true},
     ],
@@ -106,12 +111,30 @@ final commandCatalog = <String, Map<String, Object?>>{
         'type': 'path',
         'description': 'Read the JSON object from a file.',
       },
+      'file': {
+        'type': 'string',
+        'repeatable': true,
+        'description': 'Upload a regular file as <field>=<path>.',
+      },
+      'out': _gatewayOutFlag,
+      'wait': {
+        'type': 'seconds',
+        'description':
+            'Maximum seconds to wait for a job. Omit to return immediately.',
+      },
       'quote': {
         'type': 'bool',
         'description': 'Show the cost without spending credits.',
       },
     },
     'subcommands': {
+      'job': {
+        'description': 'Read a gateway job and optionally save its files.',
+        'arguments': [
+          {'name': 'jobId', 'type': 'string', 'required': true},
+        ],
+        'flags': {'json': commonFlags['json'], 'out': _gatewayOutFlag},
+      },
       'list': {
         'description':
             'List the gateway tools available to the signed-in account.',
