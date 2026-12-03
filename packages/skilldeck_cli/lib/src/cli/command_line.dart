@@ -102,12 +102,25 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
   }
   if (sub == null ||
       leaf == null ||
-      ['tag', 'approvals', 'source'].contains(sub.name) &&
+      ['tag', 'approvals', 'source', 'resource'].contains(sub.name) &&
           sub.command == null) {
     throw const FormatException();
   }
   if (sub.command != null && sub.rest.isNotEmpty) throw const FormatException();
   final command = sub.command == null ? sub.name! : '${sub.name} ${leaf.name}';
+  if (sub.name == 'resource') {
+    final paths = p.Context(
+      style: isWindows ? p.Style.windows : p.Style.posix,
+      current: cwd,
+    );
+    final request = _resourceArguments(leaf, paths);
+    return SkilldeckCommandLine(
+      command: 'resource.${leaf.name}',
+      json: json,
+      requestArguments: request,
+      noLaunch: levels.any((level) => !level.flag('launch')),
+    );
+  }
   if (sub.name == 'tool') {
     final explicitWait = levels
         .where((level) => level.wasParsed('wait'))
@@ -371,5 +384,107 @@ List<int> _readToolInput(String path) {
     }
   } on FileSystemException {
     throw const FormatException();
+  }
+}
+
+final class InvalidResourceValue implements Exception {
+  const InvalidResourceValue();
+}
+
+Map<String, Object?> _resourceArguments(ArgResults leaf, p.Context paths) {
+  String absolute(String path) {
+    if (path.trim().isEmpty) throw const FormatException();
+    return paths.normalize(paths.absolute(path));
+  }
+
+  switch (leaf.name) {
+    case 'list':
+      final kind = leaf.option('kind');
+      if (leaf.rest.isNotEmpty ||
+          (kind != null && !resourceKinds.contains(kind))) {
+        throw const FormatException();
+      }
+      return {'kind': ?kind, 'tags': leaf.multiOption('tag')};
+    case 'get':
+      if (leaf.rest.length != 1) throw const FormatException();
+      final out = leaf.option('out');
+      return {'ref': leaf.rest.single, if (out != null) 'out': absolute(out)};
+    case 'remove':
+      if (leaf.rest.length != 1) throw const FormatException();
+      final timeout = int.tryParse(leaf.option('approval-timeout') ?? '90');
+      if (timeout == null || timeout < 0 || timeout > 600) {
+        throw const FormatException();
+      }
+      return {'resourceId': leaf.rest.single, 'approvalTimeout': timeout};
+    case 'add':
+      final kind = leaf.option('kind'), name = leaf.option('name');
+      if (!resourceKinds.contains(kind) || name == null) {
+        throw const FormatException();
+      }
+      final args = <String, Object?>{
+        'kind': kind,
+        'name': name,
+        'tags': leaf.multiOption('tag'),
+        'description': ?leaf.option('description'),
+      };
+      final family = leaf.option('family'), style = leaf.option('style');
+      if (kind == 'font') {
+        if (family == null ||
+            family.trim().isEmpty ||
+            style == null ||
+            style.trim().isEmpty) {
+          throw const FormatException();
+        }
+        args.addAll({'family': family, 'style': style});
+      } else if (family != null || style != null) {
+        throw const FormatException();
+      }
+      final hex = leaf.option('hex'), role = leaf.option('role');
+      final text = leaf.option('text'), file = leaf.option('text-file');
+      if (kind != 'color' && (hex != null || role != null) ||
+          kind != 'text' && (text != null || file != null)) {
+        throw const FormatException();
+      }
+      if (kind == 'color') {
+        if (leaf.rest.isNotEmpty || hex == null) throw const FormatException();
+        args.addAll({'hex': hex, 'role': ?role});
+      } else if (kind == 'text') {
+        if (leaf.rest.isNotEmpty || (text == null) == (file == null)) {
+          throw const FormatException();
+        }
+        final String value;
+        if (text != null) {
+          value = text;
+        } else {
+          try {
+            final path = absolute(file!);
+            if (FileSystemEntity.typeSync(path) != FileSystemEntityType.file) {
+              throw const InvalidResourceValue();
+            }
+            final handle = File(path).openSync();
+            try {
+              final bytes = handle.readSync(16 * 1024 + 1);
+              if (bytes.length > 16 * 1024) throw const InvalidResourceValue();
+              value = utf8.decode(bytes);
+            } finally {
+              handle.closeSync();
+            }
+          } on FileSystemException {
+            throw const InvalidResourceValue();
+          } on FormatException {
+            throw const InvalidResourceValue();
+          }
+        }
+        if (utf8.encode(value).length > 16 * 1024) {
+          throw const InvalidResourceValue();
+        }
+        args['text'] = value;
+      } else {
+        if (leaf.rest.length != 1) throw const FormatException();
+        args['path'] = absolute(leaf.rest.single);
+      }
+      return args;
+    default:
+      throw const FormatException();
   }
 }

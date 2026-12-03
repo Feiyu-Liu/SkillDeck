@@ -10,6 +10,202 @@
         "arguments": [],
         "flags": {}
       },
+      "resource": {
+        "description": "Read and manage the device Resource Library.",
+        "arguments": [],
+        "flags": {
+          "json": {
+            "type": "bool",
+            "description": "Print one stable JSON document."
+          },
+          "no-launch": {
+            "type": "bool",
+            "description": "Do not launch the App."
+          },
+          "wait": {
+            "type": "seconds",
+            "default": 30,
+            "description": "Requested lock wait budget; writes currently use the App default."
+          },
+          "help": {
+            "type": "bool",
+            "description": "Show CLI-local help."
+          }
+        },
+        "subcommands": {
+          "list": {
+            "description": "List matching Resources, newest first.",
+            "arguments": [],
+            "flags": {
+              "json": {
+                "type": "bool",
+                "description": "Print one stable JSON document."
+              },
+              "no-launch": {
+                "type": "bool",
+                "description": "Do not launch the App."
+              },
+              "wait": {
+                "type": "seconds",
+                "default": 30,
+                "description": "Requested lock wait budget; writes currently use the App default."
+              },
+              "help": {
+                "type": "bool",
+                "description": "Show CLI-local help."
+              },
+              "kind": {
+                "type": "string",
+                "description": "Resource kind: logo, image, font, color, text or document."
+              },
+              "tag": {
+                "type": "string",
+                "repeatable": true,
+                "description": "Resource tag."
+              }
+            }
+          },
+          "get": {
+            "description": "Read a Resource by id or name; export a copy of file values.",
+            "arguments": [
+              {
+                "name": "ref",
+                "type": "idOrName",
+                "required": true
+              }
+            ],
+            "flags": {
+              "json": {
+                "type": "bool",
+                "description": "Print one stable JSON document."
+              },
+              "no-launch": {
+                "type": "bool",
+                "description": "Do not launch the App."
+              },
+              "wait": {
+                "type": "seconds",
+                "default": 30,
+                "description": "Requested lock wait budget; writes currently use the App default."
+              },
+              "help": {
+                "type": "bool",
+                "description": "Show CLI-local help."
+              },
+              "out": {
+                "type": "path",
+                "description": "Export into this directory."
+              }
+            }
+          },
+          "add": {
+            "description": "Add a file, color or text Resource.",
+            "arguments": [
+              {
+                "name": "path",
+                "type": "path",
+                "required": false
+              }
+            ],
+            "flags": {
+              "json": {
+                "type": "bool",
+                "description": "Print one stable JSON document."
+              },
+              "no-launch": {
+                "type": "bool",
+                "description": "Do not launch the App."
+              },
+              "wait": {
+                "type": "seconds",
+                "default": 30,
+                "description": "Requested lock wait budget; writes currently use the App default."
+              },
+              "help": {
+                "type": "bool",
+                "description": "Show CLI-local help."
+              },
+              "family": {
+                "type": "string",
+                "description": "Font family (required for font)."
+              },
+              "style": {
+                "type": "string",
+                "description": "Font style (required for font)."
+              },
+              "kind": {
+                "type": "string",
+                "description": "Resource kind: logo, image, font, color, text or document."
+              },
+              "tag": {
+                "type": "string",
+                "repeatable": true,
+                "description": "Resource tag."
+              },
+              "name": {
+                "type": "string",
+                "description": "Resource name."
+              },
+              "description": {
+                "type": "string",
+                "description": "Resource description."
+              },
+              "hex": {
+                "type": "string",
+                "description": "Resource hex."
+              },
+              "role": {
+                "type": "string",
+                "description": "Resource role."
+              },
+              "text": {
+                "type": "string",
+                "description": "Resource text."
+              },
+              "text-file": {
+                "type": "path",
+                "description": "Read up to 16 KiB of UTF-8 text."
+              }
+            }
+          },
+          "remove": {
+            "description": "Request approval in the App to remove a Resource.",
+            "arguments": [
+              {
+                "name": "resourceId",
+                "type": "id",
+                "required": true
+              }
+            ],
+            "flags": {
+              "json": {
+                "type": "bool",
+                "description": "Print one stable JSON document."
+              },
+              "no-launch": {
+                "type": "bool",
+                "description": "Do not launch the App."
+              },
+              "wait": {
+                "type": "seconds",
+                "default": 30,
+                "description": "Requested lock wait budget; writes currently use the App default."
+              },
+              "help": {
+                "type": "bool",
+                "description": "Show CLI-local help."
+              },
+              "approval-timeout": {
+                "type": "seconds",
+                "default": 90,
+                "minimum": 0,
+                "maximum": 600,
+                "description": "Wait up to 0–600 seconds for approval in SkillDeck; timing out leaves the request pending."
+              }
+            }
+          }
+        }
+      },
       "tool": {
         "description": "Run or quote a gateway tool through the App. Use --wait <seconds> to wait for a job.",
         "arguments": [
@@ -1530,7 +1726,15 @@
       "tooManyJobs",
       "jobNotFound",
       "waitTimedOut",
-      "gatewayUnavailable"
+      "gatewayUnavailable",
+      "resourceNotFound",
+      "ambiguousResource",
+      "invalidName",
+      "invalidTags",
+      "invalidValue",
+      "unsupportedFileType",
+      "fileTooLarge",
+      "resourceUnavailable"
     ]
   },
   "error": null

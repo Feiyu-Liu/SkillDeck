@@ -167,9 +167,22 @@ final class ResourceLibrary {
     }),
   );
 
-  Future<ResourceResult<void>> remove(String id) => _result(
+  Future<ResourceResult<void>> remove(String id) async =>
+      switch (await removeIfVersion(id)) {
+        ResourceSuccess() => const ResourceSuccess(null),
+        ResourceFailure(:final code) => ResourceFailure(code),
+      };
+
+  /// Returns false when the reviewed Resource has changed.
+  Future<ResourceResult<bool>> removeIfVersion(
+    String id, {
+    int? expectedVersion,
+  }) => _result(
     () => _write(() async {
       final row = await _read(id);
+      if (expectedVersion != null && row.version != expectedVersion) {
+        return false;
+      }
       await _db
           .update(_db.resources)
           .replace(
@@ -181,6 +194,7 @@ final class ResourceLibrary {
               dirty: true,
             ),
           );
+      return true;
     }),
   );
 

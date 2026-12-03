@@ -4875,6 +4875,12 @@ abstract class AppLocalizations {
   /// **'This changed after you looked. Review it again.'**
   String get commandLineApprovalStale;
 
+  /// No description provided for @commandLineApprovalRemoveResourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Resource?'**
+  String get commandLineApprovalRemoveResourceTitle;
+
   /// No description provided for @commandLineApprovalDeny.
   ///
   /// In en, this message translates to:

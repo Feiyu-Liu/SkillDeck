@@ -7,10 +7,12 @@ final class ApprovalPresenter implements CommandApprovalPresenter {
   final withdrawn = <String>[];
   final decisions = <Completer<CommandApprovalDecision>>[];
   final presented = Completer<void>();
+  final reviewAgain = Completer<void>();
 
   @override
   Future<CommandApprovalDecision> present(CommandApprovalRequest request) {
     requests.add(request);
+    if (request.staleReview && !reviewAgain.isCompleted) reviewAgain.complete();
     final decision = Completer<CommandApprovalDecision>();
     decisions.add(decision);
     if (!presented.isCompleted) presented.complete();

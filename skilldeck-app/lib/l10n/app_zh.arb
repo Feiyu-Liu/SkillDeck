@@ -867,6 +867,7 @@
   "commandLineApprovalRemoveWarning": "删除后无法撤销：文件、版本历史、草稿、备注和标签会一起删除。",
   "commandLineApprovalTagWarning": "标签会从 {count} 个 Skill 上移除，无法撤销。",
   "commandLineApprovalStale": "内容已更新，请重新确认。",
+  "commandLineApprovalRemoveResourceTitle": "删除素材？",
   "commandLineApprovalDeny": "拒绝",
   "commandLineApprovalConfirmRemove": "删除 {count} 个 Skill",
   "commandLineApprovalConfirmDeleteTag": "删除标签",

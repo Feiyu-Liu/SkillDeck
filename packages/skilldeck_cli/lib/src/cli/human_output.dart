@@ -31,11 +31,37 @@ String renderHumanResult(
     return 'Pass --skill <name> or --all-skills. Candidates: '
         '${candidates.cast<Map>().map((c) => _plain('${c['slotKey']}')).join(', ')}';
   }
+  if (result.error?.code == 'ambiguousResource') {
+    final matches = result.error!.details['matches'] as List;
+    return [
+      for (final row in matches.cast<Map>())
+        _plain('${row['id']}  ${row['kind']}  ${row['name']}'),
+    ].join('\n');
+  }
   final data = result.data;
   if (_writeCommands.contains(result.command)) {
     return _renderWrite(result, arguments);
   }
   switch (result.command) {
+    case 'resource.list':
+      return [
+        for (final row in (data['resources'] as List).cast<Map>()) ...[
+          _plain(
+            "${row['id']}  ${row['kind']}  ${row['name']}  ${(row['tags'] as List).join(', ')}",
+          ).trimRight(),
+          if (row['description'] != null)
+            '  ${_plain(row['description'] as String)}',
+        ],
+      ].join('\n');
+    case 'resource.get':
+      if (data['path'] case final String path) return path;
+      final value = data['value'] as Map;
+      if (data['kind'] == 'text') return value['text'] as String;
+      return [value['hex'], if (value['role'] != null) value['role']].join(' ');
+    case 'resource.add':
+      return data['id'] as String;
+    case 'resource.remove':
+      return '';
     case 'tool.list':
       return [
         for (final tool in (data['tools'] as List).cast<Map>())
