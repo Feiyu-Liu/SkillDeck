@@ -18,6 +18,8 @@ import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/skills_providers.dart';
 import 'package:skills_manager/features/store/data/store_repository.dart';
 import 'package:skills_manager/features/store/presentation/store_deep_link.dart';
+import 'package:skills_manager/features/store/presentation/store_web_view.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
@@ -81,6 +83,34 @@ void main() {
     expect(f.service.requests, isEmpty);
     expect(f.logs.join(), isNot(contains('skilldeck://')));
     expect(f.logs.join(), isNot(contains(f.token)));
+  });
+
+  testWidgets('a Store web view navigation opens the existing confirmation', (
+    tester,
+  ) async {
+    await f.mount(tester);
+    final links = f.container.read(storeWebLinkProvider);
+    final origin = Uri.parse('http://localhost:3000');
+    expect(
+      dispatchStoreNavigation(
+        origin,
+        const NavigationRequest(url: _free, isMainFrame: false),
+        links.add,
+      ),
+      StoreNavigation.blockFrame,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(StoreDeepLinkSheet), findsNothing);
+    expect(
+      dispatchStoreNavigation(
+        origin,
+        const NavigationRequest(url: _free, isMainFrame: true),
+        links.add,
+      ),
+      StoreNavigation.handoff,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_ready), findsOneWidget);
   });
 
   testWidgets('holds only the newest cold or warm link behind approval', (

@@ -4,13 +4,14 @@ import 'package:next_ui/next_ui.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 
-enum NavSection { installed, favorites, updates, settings }
+enum NavSection { installed, favorites, updates, settings, store }
 
 extension NavSectionIcon on NavSection {
   IconData get icon => switch (this) {
     NavSection.installed => LucideIcons.squareLibrary,
     NavSection.favorites => LucideIcons.star,
     NavSection.updates => LucideIcons.arrowDownToLine,
+    NavSection.store => LucideIcons.store,
     NavSection.settings => LucideIcons.settings2,
   };
 }
@@ -20,6 +21,7 @@ class AppSidebar extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.updatePromptBuilder,
+    this.showStore = false,
     this.width = AppSizes.sidebarWidth,
     this.progress = 1,
     super.key,
@@ -27,6 +29,7 @@ class AppSidebar extends StatelessWidget {
 
   final NavSection selected;
   final ValueChanged<NavSection> onSelected;
+  final bool showStore;
 
   /// Builds the app-update prompt above Settings; `rail` is true once the
   /// sidebar has collapsed past the icon-rail threshold.
@@ -119,6 +122,17 @@ class AppSidebar extends StatelessWidget {
             onTap: () => onSelected(NavSection.updates),
             progress: progress,
           ),
+          if (showStore) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _NavItem(
+              key: const Key('nav-item-store'),
+              label: l10n.navStore,
+              icon: NavSection.store.icon,
+              selected: selected == NavSection.store,
+              onTap: () => onSelected(NavSection.store),
+              progress: progress,
+            ),
+          ],
           const Spacer(),
           ?updatePromptBuilder?.call(progress < AppSizes.sidebarRailThreshold),
           _NavItem(

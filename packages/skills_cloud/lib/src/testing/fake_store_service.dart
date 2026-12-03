@@ -140,7 +140,7 @@ extension _StoreRoute on FakeCloudService {
 
 extension FakeStoreFixtures on FakeCloudService {
   /// Seeds a task Channel and a templates Channel for Store integration tests.
-  void seedStoreListings() {
+  void seedStoreListings({bool htmlMedia = false}) {
     const bytes = [1, 2, 3];
     final digest = sha256.convert(bytes).toString();
     final image = base64Decode(
@@ -148,6 +148,16 @@ extension FakeStoreFixtures on FakeCloudService {
     );
     final imageDigest = sha256.convert(image).toString();
     storeMedia[imageDigest] = (bytes: image, contentType: 'image/png');
+    final html = utf8.encode(
+      '<svg viewBox="0 0 1 1"><rect width="1" height="1" /></svg>',
+    );
+    final htmlDigest = sha256.convert(html).toString();
+    if (htmlMedia) {
+      storeMedia[htmlDigest] = (
+        bytes: html,
+        contentType: 'text/html; charset=utf-8',
+      );
+    }
     final blob = {'sha256': digest, 'size': bytes.length};
     final publishedAt = _now().toUtc().toIso8601String();
 
@@ -242,6 +252,14 @@ extension FakeStoreFixtures on FakeCloudService {
               },
           ],
           'media': [
+            if (htmlMedia)
+              {
+                'kind': 'html',
+                'role': 'hero',
+                'sha256': htmlDigest,
+                'poster': imageDigest,
+                'alt': {'en': 'HTML preview'},
+              },
             {
               'sha256': imageDigest,
               'kind': 'image',

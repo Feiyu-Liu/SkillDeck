@@ -314,6 +314,58 @@ void main() {
     expect(result.media.single.role, 'future-role');
   });
 
+  test(
+    'HTML media and its poster are readable through the fake Store',
+    () async {
+      service.seedStoreListings(htmlMedia: true);
+      final listing = _ok(await api.readChannel('expenses')).listing;
+      final html = listing.media.singleWhere(
+        (item) => item.kind == StoreMediaKind.html,
+      );
+      expect(html.poster, isNotNull);
+      expect(
+        service.storeMedia[html.sha256.value]?.contentType,
+        startsWith('text/html'),
+      );
+      expect(service.storeMedia[html.poster!.value]?.contentType, 'image/png');
+    },
+  );
+
+  test(
+    'unknown media and unreadable template covers do not invalidate a listing',
+    () {
+      final json = channel('future', null)['listing']! as Map<String, Object?>;
+      final future = 'f' * 64;
+      Map<String, Object?> template(String id, String cover) => {
+        'id': id,
+        'media': cover,
+        'locales': {
+          'en': {'title': id},
+        },
+      };
+      final listing = StoreListing.fromJson({
+        ...json,
+        'media': [
+          {'kind': 'unknown', 'sha256': future},
+          {
+            'kind': 'image',
+            'role': 'hero',
+            'sha256': digest.value,
+            'alt': {'en': 'Cover'},
+          },
+        ],
+        'templates': [
+          template('unknown-kind', future),
+          template('bad-cover', 'bad'),
+          template('usable', digest.value),
+        ],
+      });
+      expect(listing.media.single.kind, StoreMediaKind.image);
+      expect(listing.media.single.poster, isNull);
+      expect(listing.templates.single.id, 'usable');
+    },
+  );
+
   test('wrong JSON types in Store fields return protocol errors', () async {
     addChannel('wrong');
     final base = service.storeChannels['wrong']!;
