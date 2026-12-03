@@ -18,5 +18,6 @@ abstract final class AppRoutePaths {
   static const favorites = '/favorites';
   static const discoverExternalSkills = '/installed/discover';
   static const updates = '/updates';
+  static const store = '/store';
   static const settings = '/settings';
 }

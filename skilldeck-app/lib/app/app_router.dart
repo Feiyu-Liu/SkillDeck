@@ -15,6 +15,7 @@ import 'package:skills_manager/features/skills/presentation/views/project_roots_
 import 'package:skills_manager/features/settings/presentation/views/settings_screen.dart';
 import 'package:skills_manager/features/settings/presentation/settings_section.dart';
 import 'package:skills_manager/features/updates/presentation/views/updates_panel.dart';
+import 'package:skills_manager/features/store/presentation/store_web_view.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -174,6 +175,17 @@ final skillsRouterProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (context, state) => NoTransitionPage<void>(
                   key: state.pageKey,
                   child: const UpdatesPanel(),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutePaths.store,
+                pageBuilder: (context, state) => NoTransitionPage<void>(
+                  key: state.pageKey,
+                  child: const StoreWebViewHost(),
                 ),
               ),
             ],
