@@ -138,53 +138,32 @@ final class CloudSignInViewModel extends AsyncNotifier<CloudSignInState> {
     }
   }
 
-  Future<void> startSignIn({String? uiLocale}) async {
+  bool beginSignIn() {
     final phase = state.value?.phase;
     if (phase != CloudSignInPhase.signedOut &&
         phase != CloudSignInPhase.failed) {
+      return false;
+    }
+    _sessionCheck = null;
+    _set(CloudSignInPhase.signingIn);
+    return true;
+  }
+
+  void finishSignIn(CloudSignInSucceeded? result) {
+    if (state.value?.phase != CloudSignInPhase.signingIn) return;
+    if (result == null) {
+      _set(CloudSignInPhase.signedOut);
       return;
     }
-    final signIn = ref.read(cloudSignInProvider);
-    if (signIn == null) return;
-    _set(CloudSignInPhase.signingIn);
-    final readDevice = ref.read(cloudDeviceProvider);
-    final authenticator = ref.read(cloudWebAuthenticatorProvider);
-    try {
-      final device = await readDevice();
-      if (!ref.mounted) return;
-      switch (await signIn.signInWithBrowser(
-        device,
-        authenticator,
-        uiLocale: uiLocale,
-      )) {
-        case CloudSignInSucceeded(:final account, :final entitlements):
-          _set(
-            CloudSignInPhase.signedIn,
-            account: account,
-            explicitSignIn: true,
-            initialEntitlements: switch (entitlements) {
-              CloudApiSuccess<BillingAccount>(:final value) =>
-                value.entitlements,
-              _ => null,
-            },
-          );
-        case CloudSignInCancelled() || CloudSignInDenied():
-          _set(CloudSignInPhase.signedOut);
-        case CloudSignInFailed(:final code):
-          _set(
-            CloudSignInPhase.failed,
-            failure: switch (code) {
-              CloudFailureCode.network => CloudSignInFailure.network,
-              CloudFailureCode.server => CloudSignInFailure.busy,
-              CloudFailureCode.protocol => CloudSignInFailure.other,
-            },
-          );
-        case CloudSignInExpired():
-          _set(CloudSignInPhase.failed, failure: CloudSignInFailure.other);
-      }
-    } on Object {
-      _set(CloudSignInPhase.failed, failure: CloudSignInFailure.other);
-    }
+    _set(
+      CloudSignInPhase.signedIn,
+      account: result.account,
+      explicitSignIn: true,
+      initialEntitlements: switch (result.entitlements) {
+        CloudApiSuccess<BillingAccount>(:final value) => value.entitlements,
+        _ => null,
+      },
+    );
   }
 
   Future<void> signOut() async {

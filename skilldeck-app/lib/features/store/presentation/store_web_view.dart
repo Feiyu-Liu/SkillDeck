@@ -1,5 +1,10 @@
 import 'dart:async';
 
+import 'package:skills_cloud/skills_cloud.dart';
+import 'package:skills_manager/features/cloud/cloud_providers.dart';
+import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
+import 'package:skills_manager/features/cloud/presentation/widgets/cloud_sign_in_dialog.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -13,12 +18,14 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
-enum StoreNavigation { embed, browser, handoff, ignore, blockFrame }
+enum StoreNavigation { embed, browser, handoff, ignore, signIn, blockFrame }
 
 StoreNavigation storeNavigation(
   Uri origin,
   String raw, {
   required bool isMainFrame,
+  Uri? accountOrigin,
+  Uri? issuedHandoff,
 }) {
   final target = Uri.tryParse(raw);
   final web =
@@ -29,6 +36,14 @@ StoreNavigation storeNavigation(
   final sameOrigin = web && origin.origin == target.origin;
   if (!isMainFrame) {
     return sameOrigin ? StoreNavigation.embed : StoreNavigation.blockFrame;
+  }
+  if (web && accountOrigin?.origin == target.origin) {
+    if (target.path == '/web/sign-in') return StoreNavigation.signIn;
+    if (target.path == '/app/store/handoff') {
+      return target == issuedHandoff
+          ? StoreNavigation.embed
+          : StoreNavigation.ignore;
+    }
   }
   if (parseStoreDeepLink(raw) != null) return StoreNavigation.handoff;
   if (!web) return StoreNavigation.ignore;
@@ -46,12 +61,16 @@ StoreNavigation storeNavigation(
 StoreNavigation dispatchStoreNavigation(
   Uri origin,
   NavigationRequest request,
-  void Function(String) onStoreLink,
-) {
+  void Function(String) onStoreLink, {
+  Uri? accountOrigin,
+  Uri? issuedHandoff,
+}) {
   final decision = storeNavigation(
     origin,
     request.url,
     isMainFrame: request.isMainFrame,
+    accountOrigin: accountOrigin,
+    issuedHandoff: issuedHandoff,
   );
   if (decision == StoreNavigation.handoff) onStoreLink(request.url);
   return decision;
@@ -95,6 +114,9 @@ class _StoreWebViewState extends ConsumerState<_StoreWebView> {
   _PageState _state = _PageState.loading;
   Uri? _home;
   Uri? _current;
+  Uri? _handoff;
+  int _generation = 0;
+  Future<void> _loads = Future.value();
   bool _active = false;
   Brightness? _brightness;
 
@@ -155,10 +177,18 @@ class _StoreWebViewState extends ConsumerState<_StoreWebView> {
       widget.origin,
       request,
       ref.read(storeWebLinkProvider).add,
+      accountOrigin: Uri.tryParse(ref.read(cloudOriginProvider).toString()),
+      issuedHandoff: _handoff,
     )) {
       case StoreNavigation.embed:
-        if (request.isMainFrame) _current = target;
+        if (request.isMainFrame && target == _handoff) {
+          _handoff = null;
+        } else if (request.isMainFrame) {
+          _current = target;
+        }
         return NavigationDecision.navigate;
+      case StoreNavigation.signIn:
+        unawaited(showCloudSignInDialog(context, ref));
       case StoreNavigation.browser:
         unawaited(_openInBrowser(target!));
       case StoreNavigation.handoff:
@@ -182,24 +212,45 @@ class _StoreWebViewState extends ConsumerState<_StoreWebView> {
     }
   }
 
-  Future<void> _load(Uri? target) async {
-    if (target == null) {
-      _show(_PageState.failed);
-      return;
-    }
-    _current = target;
+  Future<void> _load(Uri? target) {
+    final generation = ++_generation;
+    _handoff = null;
     _show(_PageState.loading);
-    try {
-      await _configure;
-      if (mounted && _current == target) {
-        await _syncNativeView();
-        if (mounted && _current == target) {
-          await _controller.loadRequest(target);
+    _loads = _loads.then((_) async {
+      bool current() => mounted && generation == _generation;
+      try {
+        if (target == null || !current()) return;
+        await _configure;
+        if (!current()) return;
+        final session = await ref.read(cloudSignInViewModelProvider.future);
+        if (!current()) return;
+        // Remove a previous account's cookies, local storage and cached pages
+        // before allowing this view to show the next account or signed-out site.
+        await _nativeView.invokeMethod<void>('clearWebsiteData');
+        if (!current()) return;
+        Uri destination = target;
+        if (session.verifiedAccount != null) {
+          final result = await ref
+              .read(cloudSignInProvider)!
+              .storeHandoff(
+                target.path + (target.hasQuery ? '?${target.query}' : ''),
+              );
+          if (!current()) return;
+          if (result is! EmailSignInSuccess<Uri>) {
+            _show(_PageState.failed);
+            return;
+          }
+          destination = result.value;
+          _handoff = destination;
         }
+        _current = target;
+        await _syncNativeView();
+        if (current()) await _controller.loadRequest(destination);
+      } on Object {
+        if (current()) _show(_PageState.failed);
       }
-    } on Object {
-      _show(_PageState.failed);
-    }
+    });
+    return _loads;
   }
 
   Future<void> _syncNativeView() =>
@@ -225,6 +276,18 @@ class _StoreWebViewState extends ConsumerState<_StoreWebView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(cloudSignInViewModelProvider, (previous, next) {
+      if (next.isLoading || next.value == null) return;
+      final before = previous?.value;
+      final after = next.value!;
+      if (before != null &&
+              before.verifiedAccount?.id != after.verifiedAccount?.id &&
+              after.phase != CloudSignInPhase.signingOut ||
+          before?.phase == CloudSignInPhase.signingOut &&
+              after.phase == CloudSignInPhase.signedOut) {
+        unawaited(_load(_current ?? _home));
+      }
+    });
     final l10n = context.l10n;
     return Stack(
       fit: StackFit.expand,

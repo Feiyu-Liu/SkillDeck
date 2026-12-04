@@ -112,10 +112,6 @@ final class FakeCloudService {
   Iterable<http.Request> on(String path) =>
       requests.where((request) => request.url.path == path);
 
-  CloudSignIn signIn(CloudSessionStore store) => CloudSignIn(
-    client: client,
-    origin: origin,
-    store: store,
-    elapsed: _elapsed,
-  );
+  CloudSignIn signIn(CloudSessionStore store) =>
+      CloudSignIn(client: client, origin: origin, store: store);
 }
