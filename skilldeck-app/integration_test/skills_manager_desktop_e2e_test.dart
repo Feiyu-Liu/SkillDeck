@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
+import 'package:next_ui/next_ui.dart' show MyTopProgressiveBlur;
 import 'package:skills_manager/app/skills_manager_app.dart';
 import 'package:skills_manager/features/skills/data/repositories/package_skills_workspace_repository.dart';
 import 'package:skills_manager/features/skills/data/repositories/skill_acquisition_repository.dart';
@@ -34,6 +35,7 @@ void main() {
   // main.dart does this; without it the shell's window-button calls reach
   // window_manager before it has a main window and abort the process.
   setUpAll(() async {
+    await MyTopProgressiveBlur.precache();
     await windowManager.ensureInitialized();
     // Native accessibility may otherwise add its handle during the first test.
     // Enable it before leak tracking; retain semantics coverage in this suite.
@@ -117,7 +119,7 @@ void main() {
         tester,
         find.byKey(const Key('continue-acquisition')),
       );
-      await _tapWhenReady(tester, find.text('Store only'));
+      await _tapWhenHitTestable(tester, find.text('Store only'));
       await tester.pump();
       await _tapWhenReady(tester, find.byKey(const Key('install-skills')));
       await _pumpUntilGone(tester, find.byKey(const Key('acquisition-dialog')));

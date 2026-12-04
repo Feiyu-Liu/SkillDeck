@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:skills_manager/features/resources/resource_providers.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -182,6 +185,21 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
         await _pumpSettings(tester, store, client, locale: Locale(locale));
+        expect(toggle, findsNothing);
+        expect(find.text(title), findsNothing);
+        expect(
+          find.text(locale == 'zh' ? '多设备同步' : 'Multi-device sync'),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        await _pumpSettings(
+          tester,
+          store,
+          client,
+          locale: Locale(locale),
+          overrides: [resourceLibraryEnabledProvider.overrideWithValue(true)],
+        );
         expect(find.text(title), findsOneWidget);
         expect(find.text(detail), findsOneWidget);
         expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);

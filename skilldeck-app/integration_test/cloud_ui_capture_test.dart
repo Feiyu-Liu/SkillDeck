@@ -593,8 +593,10 @@ void main() {
             await tester.pumpAndSettle();
             if (syncAllCapture) {
               if (inactiveListCapture) {
+                await tester.tap(find.byKey(const Key('scope-selector')));
+                await tester.pumpAndSettle();
                 expect(
-                  find.byKey(const Key('installed-inactive-show')),
+                  find.byKey(const Key('scope-option-inactive')),
                   findsOneWidget,
                 );
               } else {

@@ -51,7 +51,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonCancel => '取消';
 
   @override
-  String get cloudSettingsTitle => 'SkillDeck Cloud';
+  String get cloudSettingsTitle => 'Cloud';
+
+  @override
+  String get cloudMultiDeviceSync => '多设备同步';
 
   @override
   String get cloudAccount => '云端账号';
@@ -3025,12 +3028,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncAllConfirmAction => '同步';
 
   @override
-  String installedInactiveHint(int count) {
-    return '另有 $count 个 Skill 未在任何 Agent 中启用。';
+  String installedMatchesIn(int count, String option) {
+    return '在「$option」中找到 $count 个结果';
   }
 
   @override
-  String get installedInactiveShow => '查看';
+  String get cloudSyncRetryPending => '同步暂不可用，请稍后重试';
+
+  @override
+  String get cloudSyncNow => '立即同步';
+
+  @override
+  String cloudLastSync(int minutes) {
+    return '上次同步：$minutes 分钟前';
+  }
 
   @override
   String get storeLinkOpening => '正在打开商店…';

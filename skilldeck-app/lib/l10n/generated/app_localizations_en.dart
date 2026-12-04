@@ -51,7 +51,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonCancel => 'Cancel';
 
   @override
-  String get cloudSettingsTitle => 'SkillDeck Cloud';
+  String get cloudSettingsTitle => 'Cloud';
+
+  @override
+  String get cloudMultiDeviceSync => 'Multi-device sync';
 
   @override
   String get cloudAccount => 'Cloud account';
@@ -3312,18 +3315,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncAllConfirmAction => 'Sync';
 
   @override
-  String installedInactiveHint(int count) {
+  String installedMatchesIn(int count, String option) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count more Skills aren\'t active for any Agent.',
-      one: '1 more Skill isn\'t active for any Agent.',
+      other: '$count results in “$option”',
+      one: '1 result in “$option”',
     );
     return '$_temp0';
   }
 
   @override
-  String get installedInactiveShow => 'Show';
+  String get cloudSyncRetryPending =>
+      'Sync is temporarily unavailable. Try again later.';
+
+  @override
+  String get cloudSyncNow => 'Sync now';
+
+  @override
+  String cloudLastSync(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes ago',
+      one: '1 minute ago',
+    );
+    return 'Last sync: $_temp0';
+  }
 
   @override
   String get storeLinkOpening => 'Opening the Store…';

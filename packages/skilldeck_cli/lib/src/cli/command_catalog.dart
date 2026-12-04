@@ -576,13 +576,20 @@ const knownErrorCodes = <String>[
   'driftResolutionUnavailable',
 ];
 
-Map<String, Object?> helpCatalog([String? command]) {
+Map<String, Object?> helpCatalog([
+  String? command,
+  bool resourcesEnabled = resourceLibraryEnabled,
+]) {
   if (command != null && !commandCatalog.containsKey(command)) {
     throw const FormatException();
   }
   return {
     'commands': command == null
-        ? commandCatalog
+        ? {
+            for (final entry in commandCatalog.entries)
+              if (resourcesEnabled || entry.key != 'resource')
+                entry.key: entry.value,
+          }
         : {command: commandCatalog[command]},
     'globalFlags': {
       ...commonFlags,
@@ -612,8 +619,11 @@ Map<String, Object?> helpCatalog([String? command]) {
   };
 }
 
-String helpText([String? command]) {
-  final catalog = helpCatalog(command)['commands'] as Map;
+String helpText([
+  String? command,
+  bool resourcesEnabled = resourceLibraryEnabled,
+]) {
+  final catalog = helpCatalog(command, resourcesEnabled)['commands'] as Map;
   List<String> describe(String name, Map spec) => [
     '$name: ${spec['description']}',
     for (final argument in (spec['arguments'] as List).cast<Map>())

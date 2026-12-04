@@ -13,19 +13,21 @@ Future<void> serveSkilldeckMcp({
   required Stream<List<int>> input,
   required StringSink output,
   required AppLauncher launcher,
+  required bool resourcesEnabled,
 }) async {
   final outgoing = StreamController<List<int>>();
   final written = outgoing.stream.transform(utf8.decoder).forEach(output.write);
   final server = _SkilldeckMcpServer(
     stdioChannel(input: input, output: outgoing.sink),
     launcher,
+    resourcesEnabled,
   );
   await server.done;
   await written;
 }
 
 final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
-  _SkilldeckMcpServer(super.channel, this.launcher)
+  _SkilldeckMcpServer(super.channel, this.launcher, this.resourcesEnabled)
     : super.fromStreamChannel(
         implementation: Implementation(name: 'skilldeck', version: cliVersion),
       ) {
@@ -38,6 +40,7 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
       ),
       _listSkills,
     );
+    if (!resourcesEnabled) return;
     registerTool(
       Tool(
         name: 'list_resources',
@@ -72,6 +75,21 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
   }
 
   final AppLauncher launcher;
+  final bool resourcesEnabled;
+
+  @override
+  Future<CallToolResult> callTool(CallToolRequest request) async {
+    if (!resourcesEnabled &&
+        (request.name == 'list_resources' || request.name == 'get_resource')) {
+      return CallToolResult(
+        isError: true,
+        content: [
+          TextContent(text: resourceFailureMessages['resourceUnavailable']!),
+        ],
+      );
+    }
+    return super.callTool(request);
+  }
 
   @override
   Future<InitializeResult> initialize(InitializeRequest request) async {

@@ -3271,7 +3271,10 @@ title: Guide
       const Key('scope-option-project-long-project'),
     );
     expect(
-      find.descendant(of: projectOption, matching: find.text('application')),
+      find.descendant(
+        of: projectOption,
+        matching: find.text('application (1)'),
+      ),
       findsOneWidget,
     );
     expect(find.text(longProjectPath), findsNothing);

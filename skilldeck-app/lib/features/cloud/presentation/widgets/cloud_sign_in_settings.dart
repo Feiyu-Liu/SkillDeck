@@ -6,6 +6,7 @@ import 'package:next_ui/next_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_all.dart';
 import 'package:skills_manager/features/cloud/resource_sync_providers.dart';
+import 'package:skills_manager/features/resources/resource_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
 import 'package:skills_manager/shared/widgets/app_dialog.dart';
@@ -44,6 +45,15 @@ class CloudSignInSettings extends ConsumerWidget {
                 sync.value?.metadataUnavailable == true,
           ),
         );
+
+    final sync = ref.watch(cloudSyncStateProvider).value;
+    final runtime = ref.watch(cloudSyncRuntimeProvider);
+    final showSync =
+        phase == CloudSignInPhase.signedIn &&
+        runtime != null &&
+        runtime.accountId == state?.account?.id &&
+        sync?.accountId == runtime.accountId &&
+        sync!.running;
 
     AppButton button(
       String label,
@@ -134,16 +144,58 @@ class CloudSignInSettings extends ConsumerWidget {
                       children: [action!, additionalAction],
                     ),
             ),
-            if (state?.verifiedAccount case final account?) ...[
+          ],
+        ),
+        if (state?.verifiedAccount case final account?) ...[
+          const SizedBox(height: AppSpacing.xl),
+          SettingsGroup(
+            label: l10n.cloudMultiDeviceSync,
+            trailing: showSync
+                ? AppButton(
+                    key: const Key('cloud-sync-now'),
+                    label: l10n.cloudSyncNow,
+                    size: NeoButtonSize.small,
+                    loading: sync.checking,
+                    onPressed: sync.checking || sync.retryPending
+                        ? null
+                        : runtime.syncNow,
+                  )
+                : null,
+            children: [
               _SyncAllSettings(
                 key: ValueKey(account.id),
                 accountId: account.id,
               ),
-              const _ResourceSyncSettings(),
+              if (ref.watch(resourceLibraryEnabledProvider))
+                const _ResourceSyncSettings(),
+              if (sync?.exclusions.isNotEmpty == true)
+                const CloudDeviceExclusions(),
+              if (showSync && sync.retryPending)
+                SettingsRow(title: l10n.cloudSyncRetryPending),
+              if (showSync && sync.lastFeedCheck != null)
+                SettingsRow(
+                  title: l10n.cloudLastSync(
+                    DateTime.now()
+                        .difference(sync.lastFeedCheck!)
+                        .inMinutes
+                        .clamp(0, 1 << 31),
+                  ),
+                ),
+              if (sync?.accountId == account.id &&
+                  sync != null &&
+                  !sync.checking &&
+                  (sync.notice != null ||
+                      (showSync && sync.checkFailed && !sync.retryPending)))
+                SettingsRow(
+                  title: switch (sync.notice) {
+                    CloudSyncNotice.stopped => l10n.cloudSyncStopped,
+                    CloudSyncNotice.storageLimit => l10n.cloudSyncStorageLimit,
+                    null => l10n.cloudSignInNetworkFailed,
+                  },
+                ),
             ],
-          ],
-        ),
-        if (state?.verifiedAccount != null) const CloudDeviceExclusions(),
+          ),
+        ],
       ],
     );
   }

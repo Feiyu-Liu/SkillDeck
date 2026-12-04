@@ -1320,7 +1320,7 @@ Future<CloudSyncState> _nextSyncState(
   CloudSyncRuntime runtime,
   void Function() trigger,
 ) {
-  final result = runtime.watch().skip(1).first;
+  final result = runtime.watch().skip(1).firstWhere((state) => !state.checking);
   trigger();
   return result;
 }

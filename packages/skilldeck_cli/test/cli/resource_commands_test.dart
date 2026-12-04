@@ -16,6 +16,7 @@ void main() {
   });
   SkilldeckCommandLine parse(List<String> args) => parseSkilldeckCommandLine(
     ['resource', ...args],
+    resourcesEnabled: true,
     cwd: temp.path,
     isWindows: Platform.isWindows,
   );
@@ -26,6 +27,7 @@ void main() {
     final out = StringBuffer(), err = StringBuffer();
     final result = await runSkilldeck(
       ['resource', ...args],
+      resourcesEnabled: true,
       environment: {'HOME': temp.path, 'USERPROFILE': temp.path},
       isWindows: Platform.isWindows,
       cwd: temp.path,
@@ -38,6 +40,35 @@ void main() {
     );
     return (exit: result, out: out.toString(), err: err.toString());
   }
+
+  test(
+    'disabled resource commands fail before reading files or connecting',
+    () async {
+      final out = StringBuffer();
+      final code = await runSkilldeck(
+        [
+          'resource',
+          'add',
+          '--kind',
+          'text',
+          '--name',
+          'x',
+          '--text-file',
+          'missing',
+          '--json',
+        ],
+        environment: const {},
+        isWindows: false,
+        out: out,
+        err: StringBuffer(),
+      );
+      expect(code, 1);
+      expect(
+        jsonDecode(out.toString())['error']['code'],
+        'resourceUnavailable',
+      );
+    },
+  );
 
   test(
     'parses filters, absolute paths, text files and font metadata',

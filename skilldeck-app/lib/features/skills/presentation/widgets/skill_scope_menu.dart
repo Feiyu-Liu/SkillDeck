@@ -9,6 +9,14 @@ import 'package:skills_manager/shared/widgets/app_tooltip.dart';
 
 sealed class SkillScopeSelection {
   const SkillScopeSelection();
+  String label(BuildContext context, List<SkillProjectRoot> roots) =>
+      switch (this) {
+        InactiveSkillScope() => context.l10n.activationInactive,
+        ProjectSkillScope(:final rootId) => p.basename(
+          p.normalize(roots.firstWhere((r) => r.id == rootId).path),
+        ),
+        GlobalSkillScope() => context.l10n.commonGlobal,
+      };
 }
 
 final class GlobalSkillScope extends SkillScopeSelection {
@@ -18,6 +26,11 @@ final class GlobalSkillScope extends SkillScopeSelection {
 final class ProjectSkillScope extends SkillScopeSelection {
   const ProjectSkillScope(this.rootId);
   final String rootId;
+  @override
+  bool operator ==(Object other) =>
+      other is ProjectSkillScope && rootId == other.rootId;
+  @override
+  int get hashCode => rootId.hashCode;
 }
 
 final class InactiveSkillScope extends SkillScopeSelection {
@@ -31,6 +44,7 @@ class SkillScopeMenu extends StatelessWidget {
     required this.projectRoots,
     required this.onSelected,
     required this.onManageProjects,
+    this.counts = const {},
     this.includeInactive = false,
     this.iconOnly = false,
     this.compact = false,
@@ -45,6 +59,7 @@ class SkillScopeMenu extends StatelessWidget {
   final ValueChanged<SkillScopeSelection> onSelected;
   final VoidCallback onManageProjects;
   final bool includeInactive;
+  final Map<SkillScopeSelection, int> counts;
   final bool iconOnly;
   final bool compact;
   final double? collapsedRadius;
@@ -53,6 +68,12 @@ class SkillScopeMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    String optionLabel(SkillScopeSelection option) {
+      final label = option.label(context, projectRoots);
+      final count = counts[option];
+      return count == null ? label : '$label ($count)';
+    }
+
     final menuStyle = SkillsButtonTheme.morphingMenuFor(context).style;
     final rootId = switch (selection) {
       ProjectSkillScope(:final rootId) => rootId,
@@ -107,7 +128,7 @@ class SkillScopeMenu extends StatelessWidget {
             children: [
               AppMorphingMenuOption(
                 key: Key('$keyPrefix-option-global'),
-                label: context.l10n.commonGlobal,
+                label: optionLabel(const GlobalSkillScope()),
                 selected: selection is GlobalSkillScope,
                 leading: const Icon(LucideIcons.globe2, size: 16),
                 onPressed: () {
@@ -123,7 +144,7 @@ class SkillScopeMenu extends StatelessWidget {
                   maxLines: null,
                   child: AppMorphingMenuOption(
                     key: Key('$keyPrefix-option-project-${project.id}'),
-                    label: p.basename(p.normalize(project.path)),
+                    label: optionLabel(ProjectSkillScope(project.id)),
                     selected: rootId == project.id,
                     leading: const Icon(LucideIcons.folder, size: 16),
                     onPressed: () {
@@ -146,7 +167,7 @@ class SkillScopeMenu extends StatelessWidget {
                 const AppMorphingMenuDivider(),
                 AppMorphingMenuOption(
                   key: Key('$keyPrefix-option-inactive'),
-                  label: context.l10n.activationInactive,
+                  label: optionLabel(const InactiveSkillScope()),
                   selected: selection is InactiveSkillScope,
                   leading: const Icon(LucideIcons.circleOff, size: 16),
                   onPressed: () {

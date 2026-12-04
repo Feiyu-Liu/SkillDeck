@@ -195,7 +195,8 @@ final commandHostProvider = FutureProvider<CommandHostServer?>((ref) async {
       await server.stop();
       return null;
     }
-    if (ref.read(resourceSupportDirectoryProvider) != null) {
+    if (ref.read(resourceLibraryEnabledProvider) &&
+        ref.read(resourceSupportDirectoryProvider) != null) {
       unawaited(cache.sweep());
       cacheSweep = Timer.periodic(
         const Duration(hours: 1),

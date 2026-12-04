@@ -83,34 +83,50 @@ class SkillBrowserScreen extends ConsumerWidget {
     final locationFilter = ref.watch(installedLocationFilterProvider);
     final tagFilter = ref.watch(personalTagFilterProvider);
     final query = searchQuery.toLowerCase();
-    final filteredSkills =
-        catalog.skills.where((skill) {
-          final matchesLocation = matchesInstalledSelection(
-            skill,
-            scope: scopeFilter,
-            projectRootId: projectRootFilter,
-            filter: locationFilter,
-          );
-          final matchesQuery =
-              searchQuery.isEmpty ||
-              skill.displayName.toLowerCase().contains(query) ||
-              skill.description.toLowerCase().contains(query);
-          return matchesLocation &&
-              matchesQuery &&
+    final matches = catalog.skills
+        .where(
+          (skill) =>
               (!favoritesOnly || skill.isFavorite) &&
-              tagFilter.every(skill.personalTagIds.contains);
-        }).toList()..sort(
-          (left, right) => compareInstalledSkills(left, right, sortMode),
-        );
-
-    final inactiveCount =
-        !favoritesOnly &&
-            scopeFilter == InstalledScopeFilter.global &&
-            locationFilter.kind == InstalledLocationFilterKind.all
-        ? catalog.skills
-              .where((skill) => skillScopeState(skill).isInactive)
-              .length
-        : 0;
+              tagFilter.every(skill.personalTagIds.contains) &&
+              (skill.displayName.toLowerCase().contains(query) ||
+                  skill.description.toLowerCase().contains(query)),
+        )
+        .toList();
+    final filteredSkills =
+        matches
+            .where(
+              (skill) => matchesInstalledSelection(
+                skill,
+                scope: scopeFilter,
+                projectRootId: projectRootFilter,
+                filter: locationFilter,
+              ),
+            )
+            .toList()
+          ..sort(
+            (left, right) => compareInstalledSkills(left, right, sortMode),
+          );
+    final counts = <SkillScopeSelection, int>{};
+    if (!favoritesOnly) {
+      for (final option in [
+        const GlobalSkillScope(),
+        for (final root in catalog.projectRoots) ProjectSkillScope(root.id),
+        const InactiveSkillScope(),
+      ]) {
+        counts[option] = matches
+            .where(
+              (skill) => matchesInstalledSelection(
+                skill,
+                scope: _installedScope(option),
+                projectRootId: option is ProjectSkillScope
+                    ? option.rootId
+                    : null,
+                filter: const InstalledLocationFilter.all(),
+              ),
+            )
+            .length;
+      }
+    }
     return switch (catalog.status) {
       CatalogStatus.loading => _LoadingBody(
         layout: layout,
@@ -150,7 +166,7 @@ class SkillBrowserScreen extends ConsumerWidget {
         ),
       _ => _ReadyBody(
         viewModel: viewModel,
-        inactiveCount: inactiveCount,
+        scopeCounts: counts,
         filteredSkills: filteredSkills,
         searchQuery: searchQuery,
         sortMode: sortMode,
@@ -219,7 +235,7 @@ class SkillBrowserScreen extends ConsumerWidget {
 class _ReadyBody extends StatefulWidget {
   const _ReadyBody({
     required this.viewModel,
-    required this.inactiveCount,
+    required this.scopeCounts,
     required this.filteredSkills,
     required this.searchQuery,
     required this.sortMode,
@@ -240,7 +256,7 @@ class _ReadyBody extends StatefulWidget {
   });
 
   final SkillBrowserViewModel viewModel;
-  final int inactiveCount;
+  final Map<SkillScopeSelection, int> scopeCounts;
   final List<InstalledSkill> filteredSkills;
   final String searchQuery;
   final SkillListSortMode sortMode;
@@ -339,6 +355,7 @@ class _ReadyBodyState extends State<_ReadyBody> {
             child: Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.lg),
               child: _FilterBar(
+                scopeCounts: widget.scopeCounts,
                 searchQuery: searchQuery,
                 onSearchChanged: widget.onSearchChanged,
                 sortMode: widget.sortMode,
@@ -349,42 +366,31 @@ class _ReadyBodyState extends State<_ReadyBody> {
             ),
           ),
         ),
-        if (widget.inactiveCount > 0)
-          AppPageSliverContent(
-            sliver: SliverToBoxAdapter(
-              child: Consumer(
-                builder: (context, ref, _) => Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          l10n.installedInactiveHint(widget.inactiveCount),
-                          style: AppTypography.of(context).bodyMuted,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      AppButton(
-                        key: const Key('installed-inactive-show'),
-                        label: l10n.installedInactiveShow,
-                        style: NeoButtonVariant.ghost,
-                        size: NeoButtonSize.small,
-                        onPressed: () => ref
-                            .read(installedScopeFilterProvider.notifier)
-                            .select(InstalledScopeFilter.inactive),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
         if (filteredSkills.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
               child: Consumer(
                 builder: (context, ref, _) {
+                  final options = widget.scopeCounts.entries.where(
+                    (entry) => entry.value > 0,
+                  );
+                  if (searchQuery.isNotEmpty && options.isNotEmpty) {
+                    final best = options.reduce(
+                      (a, b) => a.value >= b.value ? a : b,
+                    );
+                    final roots = ref
+                        .watch(skillBrowserCatalogProvider)
+                        .projectRoots;
+                    return AppButton(
+                      key: const Key('installed-search-other-scope'),
+                      label: l10n.installedMatchesIn(
+                        best.value,
+                        best.key.label(context, roots),
+                      ),
+                      onPressed: () => _selectInstalledScope(ref, best.key),
+                    );
+                  }
                   if (ref.watch(personalTagFilterProvider).isNotEmpty) {
                     return _TagFilterEmptyState(
                       onClear: ref
@@ -1490,6 +1496,7 @@ class _InstalledRefreshScanAction extends StatelessWidget {
 
 class _FilterBar extends StatelessWidget {
   const _FilterBar({
+    required this.scopeCounts,
     required this.searchQuery,
     required this.onSearchChanged,
     required this.sortMode,
@@ -1503,6 +1510,7 @@ class _FilterBar extends StatelessWidget {
   static const _searchWidth = 220.0;
   static const _compactSearchWidth = 140.0;
 
+  final Map<SkillScopeSelection, int> scopeCounts;
   final String searchQuery;
   final ValueChanged<String> onSearchChanged;
   final SkillListSortMode sortMode;
@@ -1524,7 +1532,7 @@ class _FilterBar extends StatelessWidget {
           ),
           child: KeyedSubtree(
             key: ValueKey('scope-trigger-condensed-$condensed'),
-            child: _ScopeMenuButton(iconOnly: condensed),
+            child: _ScopeMenuButton(iconOnly: condensed, counts: scopeCounts),
           ),
         );
         return SizedBox(
@@ -1883,8 +1891,25 @@ class _AgentMenuButton extends ConsumerWidget {
   }
 }
 
+InstalledScopeFilter _installedScope(SkillScopeSelection option) =>
+    switch (option) {
+      GlobalSkillScope() => InstalledScopeFilter.global,
+      ProjectSkillScope() => InstalledScopeFilter.project,
+      InactiveSkillScope() => InstalledScopeFilter.inactive,
+    };
+
+void _selectInstalledScope(WidgetRef ref, SkillScopeSelection option) {
+  ref
+      .read(installedProjectRootFilterProvider.notifier)
+      .select(option is ProjectSkillScope ? option.rootId : null);
+  ref
+      .read(installedScopeFilterProvider.notifier)
+      .select(_installedScope(option));
+}
+
 class _ScopeMenuButton extends ConsumerWidget {
-  const _ScopeMenuButton({required this.iconOnly});
+  const _ScopeMenuButton({required this.iconOnly, required this.counts});
+  final Map<SkillScopeSelection, int> counts;
   final bool iconOnly;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1892,6 +1917,7 @@ class _ScopeMenuButton extends ConsumerWidget {
     final rootId = ref.watch(installedProjectRootFilterProvider);
     return SkillScopeMenu(
       compact: true,
+      counts: counts,
       collapsedRadius: AppSizes.controlHeight / 2,
       selection: switch (selected) {
         InstalledScopeFilter.inactive => const InactiveSkillScope(),
@@ -1904,19 +1930,7 @@ class _ScopeMenuButton extends ConsumerWidget {
       includeInactive: true,
       iconOnly: iconOnly,
       onManageProjects: () => context.pushNamed(AppRouteNames.projectRoots),
-      onSelected: (value) {
-        if (value case ProjectSkillScope(:final rootId)) {
-          ref.read(installedProjectRootFilterProvider.notifier).select(rootId);
-        }
-        ref.read(installedScopeFilterProvider.notifier).select(switch (value) {
-          GlobalSkillScope() => InstalledScopeFilter.global,
-          ProjectSkillScope() => InstalledScopeFilter.project,
-          InactiveSkillScope() => InstalledScopeFilter.inactive,
-        });
-        if (value is! ProjectSkillScope) {
-          ref.read(installedProjectRootFilterProvider.notifier).select(null);
-        }
-      },
+      onSelected: (value) => _selectInstalledScope(ref, value),
     );
   }
 }

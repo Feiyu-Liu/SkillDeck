@@ -22,6 +22,11 @@ final class CloudSyncState {
     this.installedSkillIds = const {},
     this.bootstrapCompleted = false,
     this.notice,
+    this.running = false,
+    this.checking = false,
+    this.retryPending = false,
+    this.checkFailed = false,
+    this.lastFeedCheck,
   });
 
   final String? accountId;
@@ -34,6 +39,8 @@ final class CloudSyncState {
   final Set<String> exclusions, applying, starting, installedSkillIds;
   final bool bootstrapCompleted;
   final CloudSyncNotice? notice;
+  final bool running, checking, retryPending, checkFailed;
+  final DateTime? lastFeedCheck;
 
   String? occupiedLineage(String skillId) {
     for (final entry in outcomes.entries) {
@@ -118,9 +125,13 @@ final class CloudSyncRuntime {
        _createTimer = createTimer {
     _snapshot = CloudSyncState(accountId: accountId);
     _scheduler = FeedCheckScheduler(
-      check: () {
+      onStateChanged: () => _publish(_snapshot.links, _snapshot.exclusions),
+      check: () async {
         onFeedCheck?.call();
-        return _feedCheck();
+        _checkFailed = true;
+        final result = await _feedCheck();
+        _checkFailed = !result.succeeded;
+        return result;
       },
       elapsed: _elapsed,
       createTimer: createTimer,
@@ -147,6 +158,13 @@ final class CloudSyncRuntime {
   bool _bootstrapped = false;
   bool _rebaselineTags;
   bool _stopped = false;
+  DateTime? _lastFeedCheck;
+  bool _checkFailed = false;
+  Timer? _retryExpiry;
+
+  void syncNow() {
+    if (!_stopped && _elapsed() >= _retryNotBefore) _scheduler.checkNow();
+  }
 
   Stream<CloudSyncState> watch() => Stream.multi((controller) {
     controller.add(_snapshot);
@@ -318,6 +336,7 @@ final class CloudSyncRuntime {
       return local;
     }
     final result = await _reconciler.feedCheck();
+    if (result.succeeded) _lastFeedCheck = DateTime.now();
     _respectRetryAfter(result.retryAfter);
     _account(_reconciler.accountCondition ?? account);
     return local.followedBy(result);
@@ -326,7 +345,13 @@ final class CloudSyncRuntime {
   void _respectRetryAfter(Duration? delay) {
     if (delay == null) return;
     final deadline = _elapsed() + delay;
-    if (deadline > _retryNotBefore) _retryNotBefore = deadline;
+    if (deadline <= _retryNotBefore) return;
+    _retryNotBefore = deadline;
+    _retryExpiry?.cancel();
+    _retryExpiry = _createTimer(
+      delay,
+      () => _publish(_snapshot.links, _snapshot.exclusions),
+    );
   }
 
   static Duration Function() _monotonicClock() {
@@ -369,6 +394,11 @@ final class CloudSyncRuntime {
       bootstrapCompleted: _bootstrapped,
       installedSkillIds: Set.unmodifiable(_installed),
       notice: _notice,
+      running: _scheduler.running && !_stopped,
+      checking: _scheduler.checking,
+      retryPending: _scheduler.retryPending || _elapsed() < _retryNotBefore,
+      lastFeedCheck: _lastFeedCheck,
+      checkFailed: _checkFailed,
     );
     if (!_updates.isClosed) _updates.add(_snapshot);
   }
@@ -376,6 +406,7 @@ final class CloudSyncRuntime {
   void _stop() {
     _stopped = true;
     _scheduler.stop();
+    _retryExpiry?.cancel();
     _debounce?.cancel();
   }
 

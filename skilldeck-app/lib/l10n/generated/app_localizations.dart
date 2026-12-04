@@ -181,8 +181,14 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSettingsTitle.
   ///
   /// In en, this message translates to:
-  /// **'SkillDeck Cloud'**
+  /// **'Cloud'**
   String get cloudSettingsTitle;
+
+  /// No description provided for @cloudMultiDeviceSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-device sync'**
+  String get cloudMultiDeviceSync;
 
   /// No description provided for @cloudAccount.
   ///
@@ -5559,17 +5565,29 @@ abstract class AppLocalizations {
   /// **'Sync'**
   String get cloudSyncAllConfirmAction;
 
-  /// No description provided for @installedInactiveHint.
+  /// No description provided for @installedMatchesIn.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 more Skill isn\'t active for any Agent.} other{{count} more Skills aren\'t active for any Agent.}}'**
-  String installedInactiveHint(int count);
+  /// **'{count, plural, =1{1 result in “{option}”} other{{count} results in “{option}”}}'**
+  String installedMatchesIn(int count, String option);
 
-  /// No description provided for @installedInactiveShow.
+  /// No description provided for @cloudSyncRetryPending.
   ///
   /// In en, this message translates to:
-  /// **'Show'**
-  String get installedInactiveShow;
+  /// **'Sync is temporarily unavailable. Try again later.'**
+  String get cloudSyncRetryPending;
+
+  /// No description provided for @cloudSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get cloudSyncNow;
+
+  /// No description provided for @cloudLastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync: {minutes, plural, =1{1 minute ago} other{{minutes} minutes ago}}'**
+  String cloudLastSync(int minutes);
 
   /// No description provided for @storeLinkOpening.
   ///

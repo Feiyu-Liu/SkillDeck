@@ -20,6 +20,7 @@ Future<int> runSkilldeck(
   String? cwd,
   AppLauncher? appLauncher,
   Stream<void>? interrupts,
+  bool resourcesEnabled = resourceLibraryEnabled,
   Stream<List<int>>? input,
 }) async {
   var json = arguments.contains('--json');
@@ -64,9 +65,19 @@ Future<int> runSkilldeck(
       arguments,
       cwd: cwd ?? Directory.current.path,
       isWindows: isWindows,
+      resourcesEnabled: resourcesEnabled,
     );
     json = parsed.json;
     command = parsed.command;
+    if (!resourcesEnabled && command.startsWith('resource.')) {
+      final failure = CommandResult.failure(
+        command,
+        'resourceUnavailable',
+        resourceFailureMessages['resourceUnavailable']!,
+      );
+      emit(failure);
+      return commandExitCode(failure);
+    }
     if (command == 'help' || command == 'version') {
       emit(
         CommandResult(
@@ -74,9 +85,11 @@ Future<int> runSkilldeck(
           command: command,
           data: command == 'version'
               ? {'cliVersion': cliVersion}
-              : helpCatalog(parsed.helpCommand),
+              : helpCatalog(parsed.helpCommand, resourcesEnabled),
         ),
-        human: command == 'version' ? cliVersion : helpText(parsed.helpCommand),
+        human: command == 'version'
+            ? cliVersion
+            : helpText(parsed.helpCommand, resourcesEnabled),
       );
       return CliExitCode.success.value;
     }
@@ -87,6 +100,7 @@ Future<int> runSkilldeck(
     if (command == 'mcp') {
       await serveSkilldeckMcp(
         input: input ?? stdin,
+        resourcesEnabled: resourcesEnabled,
         output: out,
         launcher: appLauncher ?? AppLauncher(runDirectory: runDirectory),
       );
