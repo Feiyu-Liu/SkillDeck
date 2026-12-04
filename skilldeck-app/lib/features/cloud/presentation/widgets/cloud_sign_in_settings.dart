@@ -2,11 +2,13 @@ import 'cloud_sign_in_dialog.dart';
 
 import 'dart:async';
 
+import 'package:skills_manager/shared/widgets/app_dialog_motion.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:skills_manager/features/cloud/cloud_sync_all.dart';
+import 'package:skills_manager/features/cloud/cloud_auto_sync.dart';
 import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/cloud/resource_sync_providers.dart';
 import 'package:skills_manager/features/resources/resource_providers.dart';
@@ -138,6 +140,12 @@ class CloudSignInSettings extends ConsumerWidget {
           label: l10n.cloudSettingsAccount,
           children: [
             SettingsRow(
+              leading: email == null || email.isEmpty
+                  ? null
+                  : Text(
+                      email.characters.first.toUpperCase(),
+                      style: AppTypography.of(context).sectionLabel,
+                    ),
               title: title,
               description: description,
               below: state?.verifiedAccount != null
@@ -157,8 +165,43 @@ class CloudSignInSettings extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xl),
           SettingsGroup(
             label: l10n.cloudThisMac,
-            trailing: showSync
-                ? AppButton(
+            children: [
+              _MasterRow(key: ValueKey(account.id), accountId: account.id),
+              if (showSync) ...[
+                SettingsRow(
+                  title: sync.checking || sync.transfer != null
+                      ? l10n.cloudWorking
+                      : l10n.cloudCurrent,
+                  description: switch (sync.transfer) {
+                    final transfer? =>
+                      transfer.upload
+                          ? l10n.cloudUploadProgress(
+                              transfer.current,
+                              transfer.name,
+                              transfer.total,
+                            )
+                          : l10n.cloudDownloadProgress(
+                              transfer.current,
+                              transfer.name,
+                              transfer.total,
+                            ),
+                    null => l10n.cloudSyncedCount(
+                      sync.links.keys
+                          .where(
+                            (id) =>
+                                sync.skill(id).status ==
+                                CloudSkillSyncStatus.synced,
+                          )
+                          .length,
+                    ),
+                  },
+                  below: sync.lastFeedCheck == null
+                      ? null
+                      : _LastSyncRow(
+                          key: ValueKey(sync.lastFeedCheck),
+                          last: sync.lastFeedCheck!,
+                        ),
+                  trailing: AppButton(
                     key: const Key('cloud-sync-now'),
                     label: l10n.cloudSyncNow,
                     size: NeoButtonSize.small,
@@ -166,24 +209,24 @@ class CloudSignInSettings extends ConsumerWidget {
                     onPressed: sync.checking || sync.retryPending
                         ? null
                         : runtime.syncNow,
-                  )
-                : null,
-            children: [
-              _SyncAllSettings(
-                key: ValueKey(account.id),
-                accountId: account.id,
-              ),
+                  ),
+                ),
+                SettingsRow(
+                  title: l10n.cloudAuto,
+                  description: l10n.cloudAutoHint,
+                  trailing: CupertinoSwitch(
+                    value: ref.watch(cloudAutoSyncProvider).value == true,
+                    onChanged: (value) => ref
+                        .read(cloudAutoSyncProvider.notifier)
+                        .setEnabled(account.id, value),
+                  ),
+                ),
+                _DeviceOnlyRow(sync: sync),
+              ],
               if (ref.watch(resourceLibraryEnabledProvider))
                 const _ResourceSyncSettings(),
-              if (sync?.exclusions.isNotEmpty == true)
-                const CloudDeviceExclusions(),
               if (showSync && sync.retryPending)
                 SettingsRow(title: l10n.cloudSyncRetryPending),
-              if (showSync && sync.lastFeedCheck != null)
-                _LastSyncRow(
-                  key: ValueKey(sync.lastFeedCheck),
-                  last: sync.lastFeedCheck!,
-                ),
               if (sync?.accountId == account.id &&
                   sync != null &&
                   !sync.checking &&
@@ -191,6 +234,7 @@ class CloudSignInSettings extends ConsumerWidget {
                       (showSync && sync.checkFailed && !sync.retryPending)))
                 SettingsRow(
                   title: switch (sync.notice) {
+                    CloudSyncNotice.remoteOff => l10n.cloudRemoteOff,
                     CloudSyncNotice.stopped => l10n.cloudSyncStopped,
                     CloudSyncNotice.storageLimit => l10n.cloudSyncStorageLimit,
                     null => l10n.cloudSignInNetworkFailed,
@@ -198,6 +242,27 @@ class CloudSignInSettings extends ConsumerWidget {
                 ),
             ],
           ),
+          if (showSync) ...[
+            const SizedBox(height: AppSpacing.xl),
+            SettingsGroup(
+              label: l10n.cloudContentGroup,
+              children: [
+                SettingsRow(
+                  title: l10n.cloudContent,
+                  description: l10n.cloudFiles,
+                  trailing: const Icon(LucideIcons.lockKeyhole),
+                ),
+                SettingsRow(
+                  title: l10n.cloudNotes,
+                  description: l10n.cloudNotesHint,
+                  trailing: CupertinoSwitch(
+                    value: runtime.notesEnabled,
+                    onChanged: runtime.setNotes,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ],
     );
@@ -213,10 +278,15 @@ class _AccountPlan extends ConsumerWidget {
     if (!ref.read(entitlementsProvider.notifier).knownFor(id)) {
       return const SizedBox.shrink();
     }
+    final size = ref.read(entitlementsProvider.notifier).billing?.syncUsedBytes;
+    final plan = entitlements.contains('pro')
+        ? context.l10n.cloudPlanPro
+        : context.l10n.cloudPlanFree;
     return Text(
-      entitlements.contains('pro')
-          ? context.l10n.cloudPlanPro
-          : context.l10n.cloudPlanFree,
+      [
+        plan,
+        if (size != null) context.l10n.cloudUsage(_size(size)),
+      ].join(' · '),
       style: AppTypography.of(context).caption,
     );
   }
@@ -253,8 +323,8 @@ class _LastSyncRowState extends State<_LastSyncRow> {
   }
 
   @override
-  Widget build(BuildContext context) => SettingsRow(
-    title: _minutes == 0
+  Widget build(BuildContext context) => Text(
+    _minutes == 0
         ? context.l10n.cloudSyncedJustNow
         : context.l10n.cloudLastSync(_minutes),
   );
@@ -290,81 +360,221 @@ class _ResourceSyncSettings extends ConsumerWidget {
   }
 }
 
-class _SyncAllSettings extends ConsumerStatefulWidget {
-  const _SyncAllSettings({required this.accountId, super.key});
+String _size(int bytes) =>
+    '${(bytes / 1000000).toStringAsFixed(bytes % 1000000 == 0 ? 0 : 1)} MB';
 
-  final String accountId;
-
+class _DeviceOnlyRow extends ConsumerStatefulWidget {
+  const _DeviceOnlyRow({required this.sync});
+  final CloudSyncState sync;
   @override
-  ConsumerState<_SyncAllSettings> createState() => _SyncAllSettingsState();
+  ConsumerState<_DeviceOnlyRow> createState() => _DeviceOnlyRowState();
 }
 
-class _SyncAllSettingsState extends ConsumerState<_SyncAllSettings> {
-  bool _changing = false;
-
+class _DeviceOnlyRowState extends ConsumerState<_DeviceOnlyRow> {
+  bool open = false;
   @override
   Widget build(BuildContext context) {
-    final preference = ref.watch(cloudSyncAllProvider);
-    final runtime = ref.watch(cloudSyncRuntimeProvider);
-    final sync = ref.watch(cloudSyncStateProvider).value;
-    final workspace = ref.watch(workspaceSnapshotProvider).value;
-    final l10n = context.l10n;
-    final enabled = !preference.isLoading && preference.value == true;
-    final canEnable =
-        runtime?.accountId == widget.accountId &&
-        sync?.accountId == widget.accountId &&
-        sync?.bootstrapCompleted == true &&
-        sync?.notice != CloudSyncNotice.stopped &&
-        workspace != null;
-    return SettingsRow(
-      title: l10n.cloudSyncAllTitle,
-      description: enabled ? l10n.cloudSyncAllOn : l10n.cloudSyncAllOff,
-      trailing: Semantics(
-        label: l10n.cloudSyncAllTitle,
-        child: CupertinoSwitch(
-          key: const Key('cloud-sync-all'),
-          value: enabled,
-          onChanged:
-              _changing || preference.isLoading || !(enabled || canEnable)
-              ? null
-              : (value) {
-                  final candidates = value
-                      ? [
-                          for (final skill in workspace!.skills)
-                            if (sync!.skill(skill.id.value).status ==
-                                CloudSkillSyncStatus.deviceOnly)
-                              skill.id.value,
-                        ]
-                      : const <String>[];
-                  unawaited(_toggle(value, candidates));
-                },
+    final skills =
+        ref
+            .watch(workspaceSnapshotProvider)
+            .value
+            ?.skills
+            .where(
+              (s) =>
+                  widget.sync.skill(s.id.value).status ==
+                  CloudSkillSyncStatus.deviceOnly,
+            )
+            .toList() ??
+        [];
+    return Column(
+      children: [
+        SettingsRow(
+          title: context.l10n.cloudThisDevice,
+          description: context.l10n.cloudDeviceCount(skills.length),
+          trailing: AppButton(
+            label: context.l10n.cloudView,
+            size: NeoButtonSize.small,
+            onPressed: () => setState(() => open = !open),
+          ),
         ),
+        if (open) ...[
+          for (final skill in skills) SettingsRow(title: skill.displayName),
+          const CloudDeviceExclusions(),
+        ],
+      ],
+    );
+  }
+}
+
+class _MasterRow extends ConsumerWidget {
+  const _MasterRow({required this.accountId, super.key});
+  final String accountId;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final runtime = ref.watch(cloudSyncRuntimeProvider);
+    final enabled = runtime?.masterEnabled == true;
+    final l = context.l10n;
+    return SettingsRow(
+      title: l.cloudMaster,
+      description: enabled ? l.cloudMasterOn : l.cloudMasterOff,
+      trailing: CupertinoSwitch(
+        key: const Key('cloud-master'),
+        value: enabled,
+        onChanged: runtime?.accountId != accountId
+            ? null
+            : (_) => AppDialogMotion.show<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) =>
+                    _MasterDialog(runtime: runtime!, enable: !enabled),
+              ),
       ),
     );
   }
+}
 
-  Future<void> _toggle(bool enabled, List<String> candidates) async {
-    setState(() => _changing = true);
-    try {
-      final l10n = context.l10n;
-      if (candidates.isNotEmpty &&
-          !await showAppConfirmDialog(
-            context: context,
-            icon: LucideIcons.cloudUpload,
-            title: l10n.cloudSyncAllConfirmTitle(candidates.length),
-            message: l10n.cloudSyncAllConfirm,
-            confirmLabel: l10n.cloudSyncAllConfirmAction,
-            confirmKey: const Key('cloud-sync-all-confirm'),
-            cancelKey: const Key('cloud-sync-all-cancel'),
-          )) {
-        return;
-      }
-      if (!mounted) return;
-      await ref
-          .read(cloudSyncAllProvider.notifier)
-          .setEnabled(widget.accountId, enabled, confirmed: candidates);
-    } finally {
-      if (mounted) setState(() => _changing = false);
-    }
+class _MasterDialog extends ConsumerStatefulWidget {
+  const _MasterDialog({required this.runtime, required this.enable});
+  final CloudSyncRuntime runtime;
+  final bool enable;
+  @override
+  ConsumerState<_MasterDialog> createState() => _MasterDialogState();
+}
+
+class _MasterDialogState extends ConsumerState<_MasterDialog> {
+  final cancel = Completer<void>();
+  late var preview = widget.runtime.preview(cancel.future);
+  bool auto = true, saving = false, failed = false;
+  @override
+  void dispose() {
+    cancel.complete();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    void close() => Navigator.of(context).pop();
+    ref.listen(cloudSyncRuntimeProvider, (_, next) {
+      if (next != widget.runtime && mounted && !saving) close();
+    });
+    return FutureBuilder(
+      future: preview,
+      builder: (context, snapshot) {
+        final plan = snapshot.data;
+        final error = snapshot.hasError || failed;
+        final size = ref
+            .watch(entitlementsProvider.notifier)
+            .billing
+            ?.syncUsedBytes;
+        return AppConfirmDialog(
+          icon: widget.enable ? LucideIcons.cloudUpload : LucideIcons.trash2,
+          tone: widget.enable ? AppDialogTone.info : AppDialogTone.danger,
+          title: widget.enable ? l.cloudEnableTitle : l.cloudDeleteTitle,
+          message: widget.enable ? l.cloudCompare : l.cloudDeleteWarning,
+          onEscape: saving ? null : close,
+          sections: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (error)
+                    Text(l.cloudSignInNetworkFailed)
+                  else if (plan == null)
+                    const CupertinoActivityIndicator()
+                  else if (widget.enable) ...[
+                    if (plan.uploads.isNotEmpty)
+                      Text(l.cloudUploads(plan.uploads.length)),
+                    if (plan.downloads > 0)
+                      Text(l.cloudDownloads(plan.downloads)),
+                    if (plan.conflicts > 0)
+                      Text(l.cloudConflicts(plan.conflicts)),
+                    Row(
+                      children: [
+                        CupertinoCheckbox(
+                          value: auto,
+                          onChanged: saving
+                              ? null
+                              : (v) => setState(() => auto = v == true),
+                        ),
+                        Expanded(child: Text(l.cloudAutoCheck)),
+                      ],
+                    ),
+                  ] else ...[
+                    Text(
+                      l.cloudDeleteCount(
+                        plan.remoteCount,
+                        size == null ? '—' : _size(size),
+                      ),
+                    ),
+                    Text(l.cloudKeepHere),
+                    Text(l.cloudKeepOthers),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          actions: [
+            AppButton(label: l.commonCancel, onPressed: saving ? null : close),
+            AppButton(
+              label: error
+                  ? l.cloudTryAgain
+                  : widget.enable
+                  ? l.cloudEnable
+                  : l.cloudDelete,
+              style: !widget.enable && !error
+                  ? NeoButtonVariant.danger
+                  : NeoButtonVariant.primary,
+              loading: saving,
+              onPressed: saving || (!error && plan == null)
+                  ? null
+                  : () async {
+                      if (error) {
+                        setState(() {
+                          failed = false;
+                          preview = widget.runtime.preview(cancel.future);
+                        });
+                        return;
+                      }
+                      if (ref.read(cloudSyncRuntimeProvider) !=
+                          widget.runtime) {
+                        close();
+                        return;
+                      }
+                      setState(() => saving = true);
+                      try {
+                        final success = widget.enable
+                            ? await widget.runtime.enable(
+                                plan!.epoch,
+                                plan.enabled,
+                                plan.uploads,
+                              )
+                            : await widget.runtime.disable();
+                        if (mounted && success && widget.enable) {
+                          await ref
+                              .read(cloudAutoSyncProvider.notifier)
+                              .setEnabled(widget.runtime.accountId, auto);
+                        }
+                        if (!mounted) return;
+                        if (success) {
+                          close();
+                          return;
+                        }
+                      } on Object {
+                        /* Show the existing retryable failure. */
+                      }
+                      if (mounted) {
+                        setState(() {
+                          saving = false;
+                          failed = true;
+                        });
+                      }
+                    },
+            ),
+          ],
+        );
+      },
+    );
   }
 }

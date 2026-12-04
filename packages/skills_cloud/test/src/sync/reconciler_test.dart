@@ -51,6 +51,72 @@ device(
 }
 
 void main() {
+  for (final stale in [false, true]) {
+    test(
+      'enable preview carries one epoch across pages, stale=$stale',
+      () async {
+        final service = FakeCloudService();
+        addTearDown(service.client.close);
+        final source = await device(service, 'A');
+        for (final name in ['first', 'second']) {
+          final skill = source.workspace.seed(source: git(name), name: name);
+          expect(await source.sync.startSyncing(skill.id), isA<SkillSynced>());
+        }
+        final page =
+            (await source.sync.api.listLibrary()
+                    as CloudApiSuccess<LibraryPage>)
+                .value;
+        final visits = <String?>[];
+        final client = MockClient((request) async {
+          expect(request.method, 'GET');
+          if (request.url.path == '/v0/sync') {
+            return http.Response('{"state":"on","epoch":7}', 200);
+          }
+          expect(request.url.path, '/v0/library');
+          expect(request.headers['skilldeck-sync-epoch'], '7');
+          final cursor = request.url.queryParameters['cursor'];
+          visits.add(cursor);
+          if (cursor != null && stale) {
+            return http.Response(
+              '{"error":"syncEpochChanged","epoch":8,"state":"off"}',
+              409,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'lineages': [page.lineages[cursor == null ? 0 : 1].toJson()],
+              'next': cursor == null ? 'next' : null,
+              'feedCursor': page.feedCursor,
+            }),
+            200,
+          );
+        });
+        addTearDown(client.close);
+        final target = await device(service, 'B', client: client);
+        target.workspace.seed(source: git('other'), name: 'first');
+        final localOnly = target.workspace.seed(
+          source: git('local'),
+          name: 'local',
+        );
+        final cancel = Completer<void>();
+        final future = target.sync.preview(cancel.future);
+        if (stale) {
+          await expectLater(future, throwsStateError);
+        } else {
+          final plan = await future;
+          expect(plan.downloads, 1);
+          expect(plan.conflicts, 1);
+          expect(plan.uploads, {localOnly.id});
+        }
+        expect(visits, [null, 'next']);
+        expect(await target.state.links(), isEmpty);
+        expect(await target.state.feedCursor(), isNull);
+        expect(await target.workspace.listSkills(), hasLength(2));
+        cancel.complete();
+      },
+    );
+  }
+
   test('an unreadable source leaves other Lineages reconciling', () async {
     final service = FakeCloudService();
     addTearDown(service.client.close);

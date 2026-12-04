@@ -422,7 +422,17 @@ final class ResolveUpdateCandidateConflictsRequest {
 }
 
 final class PublishUpdateCandidateRequest {
-  const PublishUpdateCandidateRequest({required this.managedSkillId});
+  const PublishUpdateCandidateRequest({required this.managedSkillId})
+    : choice = null;
+
+  /// Publishes the complete reviewed side of a Sync candidate in one transaction.
+  PublishUpdateCandidateRequest.wholeSkill({
+    required this.managedSkillId,
+    required UpdateCandidateSide side,
+    required Object reviewToken,
+  }) : choice = (side: side, token: reviewToken);
+
+  final ({UpdateCandidateSide side, Object token})? choice;
   final ManagedSkillId managedSkillId;
 }
 
@@ -552,9 +562,11 @@ final class RemoteSkillContent extends ApplyRemoteStateRequest {
     required this.effective,
     this.upstream,
     this.packPath,
+    this.stageAsCandidate = false,
     this.storeRelease,
   });
 
+  final bool stageAsCandidate;
   final ManagedSkillId managedSkillId;
   final RevisionId expectedEffective;
   final String? expectedSourceEpoch;

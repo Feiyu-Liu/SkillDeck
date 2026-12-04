@@ -558,11 +558,14 @@ final class UpdateCandidateResolutionReview {
     required this.summary,
     required this.origin,
     required this.token,
+    this.currentFiles = const [],
+    this.incomingFiles = const [],
   });
 
   final UpdateCandidateSummary summary;
   final UpdateCandidateOrigin origin;
   final Object token;
+  final List<String> currentFiles, incomingFiles;
 }
 
 final class ManagedSkill {

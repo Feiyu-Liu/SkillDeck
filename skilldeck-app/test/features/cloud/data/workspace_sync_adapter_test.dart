@@ -832,6 +832,84 @@ void main() {
     );
   });
 
+  test('T96 downloaded A Skill and metadata stay private after B batch confirmation', () async {
+    final mac = await _open(temporary, 'shared');
+    final donor = await _open(temporary, 'donor');
+    final service = FakeCloudService(
+      acceptRealPacks: true,
+      supportsMetadata: true,
+    );
+    addTearDown(service.client.close);
+    final origin = CloudServiceOrigin.parse('https://cloud.example.test');
+    final a = await _api(service.client, origin, service.session('A'));
+    final b = await _api(service.client, origin, service.session('B'));
+    final source = await _install(donor, await _source(temporary, 'private-a'));
+    final donorSync = _reconciler(donor, a);
+    expect(await donorSync.startSyncing(source), isA<SkillSynced>());
+    Reconciler scoped(CloudApi api, String account) {
+      final state = FileSyncStateStore(
+        supportDirectory: mac.scratch,
+        origin: origin,
+        accountId: account,
+        deviceId: 'shared',
+        onDiagnostic: (_) => fail('invalid state'),
+      );
+      return Reconciler(
+        api: api,
+        workspace: mac.adapter,
+        state: state,
+        isEligible: state.eligible,
+        scratchDirectory: mac.scratch,
+      );
+    }
+
+    final owner = scoped(a, 'A');
+    final local = (await owner.bootstrap()).installedSkillIds.single;
+    final ownerLink = (await owner.state.links()).single.lineageId;
+    final cursor = await owner.state.feedCursor();
+    expect(cursor, isNotNull);
+    final skillId = WorkspaceSkillId(local);
+    _appValue(
+      await mac.app
+          .saveNote(skillId: skillId, note: 'A private note')
+          .completed,
+    );
+    final tag = _appValue(
+      await mac.app.createPersonalTag(name: 'A tag').completed,
+    );
+    _appValue(
+      await mac.app
+          .assignPersonalTag(skillId: skillId, tagId: tag.id)
+          .completed,
+    );
+    final other = scoped(b, 'B');
+    expect((await other.bootstrap()).completed, isTrue);
+    await other.checkLocalChanges();
+    Future<LibraryPage> library() async => (await b.listLibrary(
+      includeMetadata: true,
+    ) as CloudApiSuccess<LibraryPage>).value;
+    expect((await library()).lineages, isEmpty);
+    final runtime = CloudSyncRuntime(
+      accountId: 'B',
+      reconciler: other,
+      diagnostics: AppDiagnostics.disabled(),
+      onSignInRequired: () => fail('auth'),
+    );
+    addTearDown(runtime.close);
+    expect(await runtime.startDeviceOnlySkills([local]), isEmpty);
+    await other.checkLocalChanges();
+    final page = await library();
+    expect(page.lineages, isEmpty);
+    expect(page.metadata, isEmpty);
+    expect(
+      page.tagVocabulary!.tags.values.map((tag) => tag.name),
+      isNot(contains('A tag')),
+    );
+    expect(mac.app.current!.skills.single.activations, isEmpty);
+    expect((await owner.state.links()).single.lineageId, ownerLink);
+    expect(await owner.state.feedCursor(), cursor);
+  });
+
   test('App runtimes debounce real publishes and synchronize across two Workspaces', () async {
     final a = await _open(temporary, 'runtime-a');
     final b = await _open(temporary, 'runtime-b');
@@ -1039,6 +1117,18 @@ void main() {
   );
 
   final serviceOrigin = Platform.environment['SKILLDECK_CLOUD_TEST_ORIGIN'];
+  test(
+    'T96 live enable, receive, purge and reject a stale Mac',
+    skip: serviceOrigin == null,
+    () async {
+      await verifyT96LiveSync(
+        temporary,
+        serviceOrigin!,
+        Platform.environment['SKILLDECK_CLOUD_TEST_TOKEN']!,
+      );
+    },
+  );
+
   test(
     'M4-7 real service round-trips a Workspace pack',
     skip: serviceOrigin == null
@@ -1352,6 +1442,173 @@ final class _RuntimeTimer implements Timer {
     tick++;
     _callback();
   }
+}
+
+Future<void> verifyT96LiveSync(
+  Directory temporary,
+  String serviceOrigin,
+  String token,
+) async {
+  final client = http.Client();
+  addTearDown(client.close);
+  final origin = CloudServiceOrigin.parse(serviceOrigin);
+  final a = await _open(temporary, 'epoch-a');
+  final b = await _open(temporary, 'epoch-b');
+  final id = await _install(a, await _source(temporary, 'epoch-skill'));
+  final otherId = await _install(
+    a,
+    await _source(temporary, 'remote-occupied', name: 'occupied'),
+  );
+  final occupiedId = await _install(
+    b,
+    await _source(temporary, 'local-occupied', name: 'occupied'),
+  );
+  await _publish(a, otherId, 'remote occupied content');
+  await _publish(b, occupiedId, 'local occupied content');
+  final localOccupiedHash = b.app.current!
+      .findSkillById(WorkspaceSkillId(occupiedId))!
+      .currentRevision
+      .contentHash;
+  Future<CloudSyncRuntime> mac(_Fixture fixture, String device) async {
+    final store = FileSyncStateStore(
+      supportDirectory: fixture.scratch,
+      origin: origin,
+      accountId: 'owner',
+      deviceId: device,
+      onDiagnostic: (_) => fail('state'),
+    );
+    final api = await _api(client, origin, token);
+    final runtime = CloudSyncRuntime(
+      accountId: 'owner',
+      masterEnabled: false,
+      reconciler: Reconciler(
+        api: api,
+        workspace: fixture.adapter,
+        state: store,
+        isEligible: store.eligible,
+        scratchDirectory: fixture.scratch,
+      ),
+      purge: (_) => store.clearAccount(),
+      diagnostics: AppDiagnostics.disabled(),
+      onSignInRequired: () => fail('unexpected auth'),
+    );
+    addTearDown(runtime.close);
+    return runtime;
+  }
+
+  final first = await mac(a, 'a'), second = await mac(b, 'b');
+  final cancel = Completer<void>();
+  final initial = await first.preview(cancel.future);
+  expect(initial.uploads, {id, otherId});
+  expect(
+    await first.enable(initial.epoch, initial.enabled, initial.uploads),
+    isTrue,
+  );
+  final download = await second.preview(cancel.future);
+  expect(download.downloads, 1);
+  expect(download.conflicts, 1);
+  expect(
+    await second.enable(download.epoch, download.enabled, download.uploads),
+    isTrue,
+  );
+  await second
+      .watch()
+      .firstWhere((state) => state.bootstrapCompleted)
+      .timeout(const Duration(seconds: 20));
+  final bId = b.app.current!.skills
+      .singleWhere((skill) => skill.id.value != occupiedId)
+      .id
+      .value;
+  final occupied = b.app.current!.findSkillById(WorkspaceSkillId(occupiedId))!;
+  expect(occupied.currentRevision.contentHash, localOccupiedHash);
+  expect(occupied.activations, isEmpty);
+  Future<void> choose(
+    _Fixture fixture,
+    CloudSyncRuntime runtime,
+    String id,
+    WorkspaceUpdateCandidateSide side,
+  ) async {
+    final review = await _candidateReview(fixture, WorkspaceSkillId(id));
+    _appValue(
+      await fixture.app
+          .resolveUpdateCandidateConflicts(
+            review: review,
+            side: side,
+            wholeSkill: true,
+          )
+          .completed,
+    );
+    expect(await runtime.reconcileSkill(id), isA<SkillSynced>());
+  }
+
+  await choose(b, second, occupiedId, WorkspaceUpdateCandidateSide.current);
+  expect(await first.reconcileSkill(otherId), isA<SkillSynced>());
+  expect(
+    a.app.current!
+        .findSkillById(WorkspaceSkillId(otherId))!
+        .currentRevision
+        .contentHash,
+    localOccupiedHash,
+  );
+
+  expect(
+    (await b.adapter.inspectRevisionSelections(bId))!.effective,
+    (await a.adapter.inspectRevisionSelections(id))!.effective,
+  );
+  await _publish(a, id, 'edit from first Mac');
+  await _publish(b, bId, 'edit from second Mac');
+  expect(await first.reconcileSkill(id), isA<SkillSynced>());
+  final conflict = await second.reconcileSkill(bId);
+  expect(
+    conflict,
+    isA<SyncNeedsAttention>().having(
+      (reason) => reason.reason,
+      'reason',
+      AttentionReason.syncMergeConflict,
+    ),
+  );
+  final chosenHash = a.app.current!
+      .findSkillById(WorkspaceSkillId(id))!
+      .currentRevision
+      .contentHash;
+  await choose(b, second, bId, WorkspaceUpdateCandidateSide.incoming);
+  expect(await first.reconcileSkill(id), isA<SkillSynced>());
+  expect(
+    b.app.current!
+        .findSkillById(WorkspaceSkillId(bId))!
+        .currentRevision
+        .contentHash,
+    chosenHash,
+  );
+  expect(
+    (await b.adapter.inspectRevisionSelections(bId))!.effective,
+    (await a.adapter.inspectRevisionSelections(id))!.effective,
+  );
+  expect(await first.disable(), isTrue);
+  second.syncNow();
+  await second
+      .watch()
+      .firstWhere((state) => !state.running)
+      .timeout(const Duration(seconds: 20));
+  expect(second.masterEnabled, isFalse);
+  expect(
+    a.app.current!.skills.map((s) => s.id.value),
+    containsAll([id, otherId]),
+  );
+  expect(
+    b.app.current!.skills.map((s) => s.id.value),
+    containsAll([bId, occupiedId]),
+  );
+  final api = await _api(client, origin, token);
+  final off =
+      (await api.readSyncState()
+              as CloudApiSuccess<({bool enabled, int epoch})>)
+          .value;
+  expect(off.enabled, isFalse);
+  final billing =
+      (await api.readEntitlements() as CloudApiSuccess<BillingAccount>).value;
+  expect(billing.syncUsedBytes, 0);
+  cancel.complete();
 }
 
 Future<CloudApi> _api(

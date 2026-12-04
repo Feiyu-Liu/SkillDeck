@@ -474,6 +474,7 @@ final class FakeSyncWorkspace implements SyncWorkspace {
   Future<WorkspaceApply> applyContent({
     required String managedSkillId,
     required String expectedEffective,
+    bool stageAsCandidate = false,
     String? expectedSourceEpoch,
     required String effective,
     required String? upstream,
@@ -500,6 +501,10 @@ final class FakeSyncWorkspace implements SyncWorkspace {
       return const WorkspaceApplyFailed(WorkspaceFailureCode.invalidPack);
     }
     _import(incoming);
+    if (stageAsCandidate) {
+      conflicts.add(managedSkillId);
+      return const WorkspaceConflicted();
+    }
     final graph = FakePack(_commits.values, _blobs);
     if (graph.descends(local.effective, effective)) {
       if (storeRelease != null && upstream == local.upstream) {

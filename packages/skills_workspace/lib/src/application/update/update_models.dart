@@ -530,6 +530,7 @@ final class UpdateCandidateState {
 
 final class UpdateCandidatePublishPreparationIntent {
   UpdateCandidatePublishPreparationIntent({
+    this.wholeSide,
     required this.managedSkillId,
     required this.expectedRepositoryRevision,
     required this.sourceLineage,
@@ -548,6 +549,7 @@ final class UpdateCandidatePublishPreparationIntent {
     required this.draftCreatedAtMicros,
   }) : activations = List<SkillActivation>.unmodifiable(activations);
 
+  final UpdateCandidateSide? wholeSide;
   final ManagedSkillId managedSkillId;
   final RepositoryRevision expectedRepositoryRevision;
   final SourceLineageReference sourceLineage;

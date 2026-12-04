@@ -109,7 +109,12 @@ final class OwnershipGatedSkillsWorkspaceRepository
   WorkspaceTask<SkillsWorkspaceSnapshot> resolveUpdateCandidateConflicts({
     required WorkspaceUpdateCandidateReview review,
     required WorkspaceUpdateCandidateSide side,
-  }) => _delegate.resolveUpdateCandidateConflicts(review: review, side: side);
+    bool wholeSkill = false,
+  }) => _delegate.resolveUpdateCandidateConflicts(
+    review: review,
+    side: side,
+    wholeSkill: wholeSkill,
+  );
 
   @override
   WorkspaceTask<WorkspaceMutationReceipt> publishUpdateCandidate(

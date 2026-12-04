@@ -12,12 +12,14 @@ final class BillingAccount {
   BillingAccount.fromJson(Object? value) : this._(jsonObject(value));
 
   BillingAccount._(Map<String, Object?> json)
-    : plan = nullableString(json['plan']),
+    : syncUsedBytes = json['syncUsedBytes'] as int?,
+      plan = nullableString(json['plan']),
       status = BillingPlanStatus.values.byName(jsonString(json['status'])),
       entitlements = List.unmodifiable(
         jsonList(json['entitlements']).map(jsonString),
       );
 
+  final int? syncUsedBytes;
   final String? plan;
   final BillingPlanStatus status;
   final List<String> entitlements;

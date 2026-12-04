@@ -42,6 +42,7 @@ abstract interface class SyncWorkspace {
   Future<WorkspaceApply> applyContent({
     required String managedSkillId,
     required String expectedEffective,
+    bool stageAsCandidate = false,
     String? expectedSourceEpoch,
     required String effective,
     required String? upstream,

@@ -125,9 +125,14 @@ final class DiagnosticSkillsWorkspaceRepository
   WorkspaceTask<SkillsWorkspaceSnapshot> resolveUpdateCandidateConflicts({
     required WorkspaceUpdateCandidateReview review,
     required WorkspaceUpdateCandidateSide side,
+    bool wholeSkill = false,
   }) => _traceTask(
     WorkspaceOperationKind.resolveUpdateCandidateConflicts,
-    () => _delegate.resolveUpdateCandidateConflicts(review: review, side: side),
+    () => _delegate.resolveUpdateCandidateConflicts(
+      review: review,
+      side: side,
+      wholeSkill: wholeSkill,
+    ),
   );
 
   @override

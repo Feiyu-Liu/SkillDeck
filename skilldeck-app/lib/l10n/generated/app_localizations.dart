@@ -337,7 +337,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncToggle.
   ///
   /// In en, this message translates to:
-  /// **'Sync to Cloud'**
+  /// **'Sync to other devices'**
   String get cloudSyncToggle;
 
   /// No description provided for @cloudSyncDeviceOnly.
@@ -481,7 +481,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncMergeConflict.
   ///
   /// In en, this message translates to:
-  /// **'This Skill was changed on two devices.'**
+  /// **'Both Macs changed this Skill.'**
   String get cloudSyncMergeConflict;
 
   /// No description provided for @cloudSyncRemovedWithDraft.
@@ -5631,6 +5631,54 @@ abstract class AppLocalizations {
   /// **'Discard Draft and update'**
   String get cloudDiscardDraftAndUpdate;
 
+  /// No description provided for @cloudResolveSkill.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve sync conflict for {name}'**
+  String cloudResolveSkill(Object name);
+
+  /// No description provided for @cloudWholeChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Both Macs changed this Skill. Choose the version to keep.'**
+  String get cloudWholeChoose;
+
+  /// No description provided for @cloudKeepMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this Mac’s version'**
+  String get cloudKeepMac;
+
+  /// No description provided for @cloudUseMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the version from {device}'**
+  String cloudUseMac(Object device);
+
+  /// No description provided for @cloudCompareSides.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare versions'**
+  String get cloudCompareSides;
+
+  /// No description provided for @cloudDiscardOther.
+  ///
+  /// In en, this message translates to:
+  /// **'The other version will be discarded. This cannot be undone.'**
+  String get cloudDiscardOther;
+
+  /// No description provided for @cloudConfirmSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep selected version'**
+  String get cloudConfirmSide;
+
+  /// No description provided for @cloudChangedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed {files}'**
+  String cloudChangedFiles(Object files);
+
   /// No description provided for @cloudConflictTitle.
   ///
   /// In en, this message translates to:
@@ -5648,42 +5696,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Logos, colours, fonts and other Resources sync with your SkillDeck account.'**
   String get cloudResourceSyncDetail;
-
-  /// No description provided for @cloudSyncAllTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync all Skills'**
-  String get cloudSyncAllTitle;
-
-  /// No description provided for @cloudSyncAllOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Every Skill on this Mac syncs, including ones you add later. You can still turn off sync for a single Skill.'**
-  String get cloudSyncAllOn;
-
-  /// No description provided for @cloudSyncAllOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Only the Skills you turn on sync.'**
-  String get cloudSyncAllOff;
-
-  /// No description provided for @cloudSyncAllConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Sync 1 Skill?} other{Sync {count} Skills?}}'**
-  String cloudSyncAllConfirmTitle(int count);
-
-  /// No description provided for @cloudSyncAllConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'They upload to SkillDeck Cloud and appear on your other Macs.'**
-  String get cloudSyncAllConfirm;
-
-  /// No description provided for @cloudSyncAllConfirmAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync'**
-  String get cloudSyncAllConfirmAction;
 
   /// No description provided for @installedMatchesIn.
   ///
@@ -5762,6 +5774,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'See plans'**
   String get storeLinkSeePlans;
+
+  /// No description provided for @cloudReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {count} changes from other devices'**
+  String cloudReceived(Object count);
+
+  /// No description provided for @cloudChangeUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} updated'**
+  String cloudChangeUpdated(Object name);
+
+  /// No description provided for @cloudOtherDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Other device'**
+  String get cloudOtherDevice;
+
+  /// No description provided for @cloudConflictPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync for this Skill is paused until you resolve the conflict.'**
+  String get cloudConflictPaused;
+
+  /// No description provided for @cloudSyncGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get cloudSyncGroup;
+
+  /// No description provided for @cloudMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute ago} other{{count} minutes ago}}'**
+  String cloudMinutesAgo(num count);
+
+  /// No description provided for @cloudUploadProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {total} · Uploading {name}'**
+  String cloudUploadProgress(Object current, Object name, Object total);
+
+  /// No description provided for @cloudDownloadProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {total} · Downloading {name}'**
+  String cloudDownloadProgress(Object current, Object name, Object total);
+
+  /// No description provided for @cloudMaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync on this Mac'**
+  String get cloudMaster;
+
+  /// No description provided for @cloudMasterOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning sync off deletes cloud data. Your Skills stay on this Mac.'**
+  String get cloudMasterOff;
+
+  /// No description provided for @cloudMasterOn.
+  ///
+  /// In en, this message translates to:
+  /// **'This Mac uploads your changes and receives changes from your other devices.'**
+  String get cloudMasterOn;
+
+  /// No description provided for @cloudEnableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on sync on this Mac?'**
+  String get cloudEnableTitle;
+
+  /// No description provided for @cloudCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'SkillDeck compares the Skills on this Mac with your cloud library.'**
+  String get cloudCompare;
+
+  /// No description provided for @cloudUploads.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Upload 1 Skill found only on this Mac} other{Upload {count} Skills found only on this Mac}}'**
+  String cloudUploads(num count);
+
+  /// No description provided for @cloudDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Download 1 Skill from another device} other{Download {count} Skills from other devices}}'**
+  String cloudDownloads(num count);
+
+  /// No description provided for @cloudConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Skills share a name but differ. Choose which version to keep after enabling sync.'**
+  String cloudConflicts(Object count);
+
+  /// No description provided for @cloudAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically sync newly added Skills'**
+  String get cloudAuto;
+
+  /// No description provided for @cloudAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, new Skills stay on this Mac. Turn on sync for any Skill in its details.'**
+  String get cloudAutoHint;
+
+  /// No description provided for @cloudAutoCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Also sync Skills I add later'**
+  String get cloudAutoCheck;
+
+  /// No description provided for @cloudEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on sync'**
+  String get cloudEnable;
+
+  /// No description provided for @cloudDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off and delete'**
+  String get cloudDelete;
+
+  /// No description provided for @cloudDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off sync and delete cloud data?'**
+  String get cloudDeleteTitle;
+
+  /// No description provided for @cloudDeleteWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'SkillDeck will delete your account’s cloud sync data. This cannot be undone.'**
+  String get cloudDeleteWarning;
+
+  /// No description provided for @cloudDeleteCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} cloud Skills and their sync records ({size})'**
+  String cloudDeleteCount(Object count, Object size);
+
+  /// No description provided for @cloudKeepHere.
+  ///
+  /// In en, this message translates to:
+  /// **'All Skills stay on this Mac'**
+  String get cloudKeepHere;
+
+  /// No description provided for @cloudKeepOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices will stop syncing and keep their local Skills'**
+  String get cloudKeepOthers;
+
+  /// No description provided for @cloudRemoteOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync was turned off on another device and the cloud data was deleted. All Skills on this Mac have been kept.'**
+  String get cloudRemoteOff;
+
+  /// No description provided for @cloudForeign.
+  ///
+  /// In en, this message translates to:
+  /// **'This Skill came from another account. Sync it to the current account?'**
+  String get cloudForeign;
+
+  /// No description provided for @cloudContentGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync content'**
+  String get cloudContentGroup;
+
+  /// No description provided for @cloudContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill content'**
+  String get cloudContent;
+
+  /// No description provided for @cloudFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill files and version history.'**
+  String get cloudFiles;
+
+  /// No description provided for @cloudNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes and tags'**
+  String get cloudNotes;
+
+  /// No description provided for @cloudNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes you write and tags you assign to Skills.'**
+  String get cloudNotesHint;
+
+  /// No description provided for @cloudCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get cloudCurrent;
+
+  /// No description provided for @cloudWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get cloudWorking;
+
+  /// No description provided for @cloudSyncedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Skills synced'**
+  String cloudSyncedCount(Object count);
+
+  /// No description provided for @cloudThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills only on this device'**
+  String get cloudThisDevice;
+
+  /// No description provided for @cloudDeviceCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Skills stay on this Mac.'**
+  String cloudDeviceCount(Object count);
+
+  /// No description provided for @cloudView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get cloudView;
+
+  /// No description provided for @cloudUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} used'**
+  String cloudUsage(Object size);
 }
 
 class _AppLocalizationsDelegate

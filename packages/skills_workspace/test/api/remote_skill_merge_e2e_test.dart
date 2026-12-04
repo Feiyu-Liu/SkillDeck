@@ -303,6 +303,144 @@ void main() {
   );
 
   for (final side in UpdateCandidateSide.values) {
+    test(
+      'whole-Skill publication selects only the ${side.name} tree',
+      () async {
+        final remote = await donor.incoming(
+          files: {'notes.md': 'Remote notes\n', 'incoming-only': 'incoming'},
+        );
+        final draft = await driftSuccess(
+          repository.ensureDraft(EnsureDraftRequest(managedSkillId: skill)),
+        );
+        await File(path.join(draft.path, 'local-only')).writeAsString('local');
+        await driftSuccess(
+          repository.publishDraft(PublishDraftRequest(managedSkillId: skill)),
+        );
+        final previous = (await inspectSelection()).effective;
+        final applied = await driftSuccess(
+          repository.applyRemoteState(
+            RemoteSkillContent(
+              managedSkillId: skill,
+              expectedEffective: previous,
+              effective: remote.revision,
+              upstream: donor.base.upstream,
+              packPath: remote.packPath,
+              stageAsCandidate: true,
+            ),
+          ),
+        );
+        expect(applied, isA<RemoteApplyConflicted>());
+        expect((await inspectSelection()).effective, previous);
+        final review = (await driftSuccess(
+          repository.inspectUpdateCandidateResolution(skill),
+        ))!;
+        final sessionDraft = (await driftSuccess(
+          repository.inspectDraft(InspectDraftRequest(managedSkillId: skill)),
+        ))!;
+        await File(
+          path.join(sessionDraft.path, 'later'),
+        ).writeAsString('changed after review');
+        final stale = await repository
+            .publishUpdateCandidate(
+              PublishUpdateCandidateRequest.wholeSkill(
+                managedSkillId: skill,
+                side: side,
+                reviewToken: review.token,
+              ),
+            )
+            .completed;
+        expect(stale.failureOrNull?.code, SkillsErrorCode.staleSnapshot);
+        expect((await inspectSelection()).effective, previous);
+        final fresh = (await driftSuccess(
+          repository.inspectUpdateCandidateResolution(skill),
+        ))!;
+        final request = PublishUpdateCandidateRequest.wholeSkill(
+          managedSkillId: skill,
+          side: side,
+          reviewToken: fresh.token,
+        );
+        final cancelled = repository.publishUpdateCandidate(request);
+        cancelled.cancel();
+        expect(
+          (await cancelled.completed).failureOrNull?.code,
+          SkillsErrorCode.operationCancelled,
+        );
+        await driftSuccess(repository.publishUpdateCandidate(request));
+        final current = side == UpdateCandidateSide.current;
+        await fixture.expectMaterializedNotes(
+          current ? 'Local notes\n' : 'Remote notes\n',
+          secondActivation: true,
+        );
+        expect(
+          await File(
+            path.join(fixture.activationPath(), 'local-only'),
+          ).exists(),
+          current,
+        );
+        expect(
+          await File(
+            path.join(fixture.activationPath(), 'incoming-only'),
+          ).exists(),
+          !current,
+        );
+        expect(repository.snapshot.findSkill(skill)!.updateCandidate, isNull);
+        expect(
+          (await repository.publishUpdateCandidate(request).completed)
+              .failureOrNull,
+          isNotNull,
+        );
+      },
+    );
+  }
+
+  for (final fault in ['beforeCommit', 'afterCommit', 'writeFailure']) {
+    test('whole-Skill child-process recovers $fault', () async {
+      final remote = await donor.incoming(
+        files: {'notes.md': 'Remote notes\n', 'incoming-only': 'new'},
+      );
+      await driftSuccess(
+        repository.applyRemoteState(
+          RemoteSkillContent(
+            managedSkillId: skill,
+            expectedEffective: local,
+            effective: remote.revision,
+            upstream: donor.base.upstream,
+            packPath: remote.packPath,
+          ),
+        ),
+      );
+      final revision = repository.snapshot.revision.value;
+      await driftSuccess(repository.close());
+      final committed = fault == 'afterCommit';
+      await crashRemoteApply([
+        fixture.workspacePath,
+        fault == 'writeFailure' ? 'whole-write-failure' : 'whole',
+        skill.value,
+        '123e4567-e89b-42d3-a456-426614174097',
+      ], committed: committed);
+      repository = fixture.createRepository();
+      await driftSuccess(repository.open());
+      expect(
+        repository.snapshot.revision.value,
+        revision + (committed ? 1 : 0),
+      );
+      expect(
+        repository.snapshot.findSkill(skill)!.updateCandidate == null,
+        committed,
+      );
+      await fixture.expectMaterializedNotes(
+        committed ? 'Remote notes\n' : 'Local notes\n',
+        secondActivation: true,
+      );
+      expect(
+        await File(
+          path.join(fixture.activationPath(), 'incoming-only'),
+        ).exists(),
+        committed,
+      );
+    }, timeout: const Timeout(Duration(minutes: 2)));
+  }
+  for (final side in UpdateCandidateSide.values) {
     test('resolves reviewed Sync Merge content using ${side.name}', () async {
       final remote = await donor.incoming(
         files: {'notes.md': 'Remote notes\n', 'incoming.md': 'New file\n'},

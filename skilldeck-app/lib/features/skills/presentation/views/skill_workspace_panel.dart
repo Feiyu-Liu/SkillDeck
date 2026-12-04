@@ -1827,6 +1827,7 @@ class _ActivationsBodyState extends ConsumerState<_ActivationsBody> {
         children: [
           _DetailHeader(skill: skill),
           CloudSkillSyncTile(
+            publishedAt: skill.currentRevision?.acquiredAt,
             skillId: skill.id,
             enabled: !widget.mutationsBlocked,
             onEditNote: () => _noteEditor.currentState?.focus(),

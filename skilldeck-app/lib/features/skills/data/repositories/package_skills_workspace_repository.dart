@@ -171,6 +171,7 @@ final class PackageSkillsWorkspaceRepository
     try {
       final request = switch (change) {
         WorkspaceRemoteContent() => workspace.RemoteSkillContent(
+          stageAsCandidate: change.stageAsCandidate,
           managedSkillId: _backendId(change.skillId),
           expectedEffective: workspace.RevisionId(change.expectedEffective),
           expectedSourceEpoch: change.expectedSourceEpoch,
@@ -303,6 +304,8 @@ final class PackageSkillsWorkspaceRepository
                   conflict.resolutionState ==
                   workspace.UpdateConflictResolutionState.unresolved,
             ),
+            currentFiles: review.currentFiles,
+            incomingFiles: review.incomingFiles,
             owner: _candidateReviewOwner,
             token: review.token,
           ),
@@ -312,11 +315,27 @@ final class PackageSkillsWorkspaceRepository
   WorkspaceTask<SkillsWorkspaceSnapshot> resolveUpdateCandidateConflicts({
     required WorkspaceUpdateCandidateReview review,
     required WorkspaceUpdateCandidateSide side,
+    bool wholeSkill = false,
   }) {
     const kind = WorkspaceOperationKind.resolveUpdateCandidateConflicts;
     if (review is! _PackageUpdateCandidateReview ||
         !identical(review.owner, _candidateReviewOwner)) {
       return _failedTask(kind, WorkspaceErrorCode.staleSnapshot);
+    }
+    if (wholeSkill) {
+      return _task(
+        _backend.publishUpdateCandidate(
+          workspace.PublishUpdateCandidateRequest.wholeSkill(
+            managedSkillId: _backendId(review.skillId),
+            reviewToken: review.token,
+            side: side == WorkspaceUpdateCandidateSide.current
+                ? workspace.UpdateCandidateSide.current
+                : workspace.UpdateCandidateSide.incoming,
+          ),
+        ),
+        WorkspaceOperationKind.publishUpdateCandidate,
+        (report) => _publish(report.snapshot),
+      );
     }
     return _task(
       _backend.resolveUpdateCandidateConflicts(
@@ -1953,6 +1972,8 @@ final class _PackageUpdateCandidateReview
     required this.summary,
     required this.origin,
     required this.hasUnresolvedConflicts,
+    required this.currentFiles,
+    required this.incomingFiles,
     required this.owner,
     required this.token,
   });
@@ -1965,6 +1986,8 @@ final class _PackageUpdateCandidateReview
   final WorkspaceUpdateCandidateOrigin origin;
   @override
   final bool hasUnresolvedConflicts;
+  @override
+  final List<String> currentFiles, incomingFiles;
   final Object owner;
   final Object token;
 }

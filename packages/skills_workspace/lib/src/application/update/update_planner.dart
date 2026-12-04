@@ -525,6 +525,7 @@ final class UpdateCandidatePlanner {
   Future<UpdatePlanningResult<UpdateCandidatePublishPreflight>> planPublish({
     required RepositorySnapshot snapshot,
     required ManagedSkillId managedSkillId,
+    UpdateCandidateSide? wholeSide,
     CancellationToken? cancellationToken,
   }) async {
     final token = cancellationToken ?? CancellationToken.none();
@@ -543,10 +544,11 @@ final class UpdateCandidatePlanner {
     if (state == null || state.managedSkillId != managedSkillId) {
       return _failure(UpdatePlanningFailureCode.updateCandidateNotFound);
     }
-    if (state.hasUnresolvedConflicts) {
+    if (wholeSide == null && state.hasUnresolvedConflicts) {
       return _failure(UpdatePlanningFailureCode.unresolvedUpdateConflicts);
     }
-    if (state.incomingSlotKey != skill.slotKey) {
+    if (wholeSide != UpdateCandidateSide.current &&
+        state.incomingSlotKey != skill.slotKey) {
       final occupied = snapshot.findSkillBySlotKey(state.incomingSlotKey);
       if (occupied != null && occupied.id != managedSkillId) {
         return _failure(
@@ -584,12 +586,17 @@ final class UpdateCandidatePlanner {
           previousEffective: state.previousEffective,
           incomingUpstream: state.incomingUpstream,
           candidateObjectId: state.candidateObjectId,
-          requiredDeclaredName: state.incomingDeclaredName,
+          wholeSide: wholeSide,
+          requiredDeclaredName: wholeSide == UpdateCandidateSide.current
+              ? skill.declaredName
+              : state.incomingDeclaredName,
           currentSlotKey: skill.slotKey,
           currentDeclaredName: skill.declaredName,
           currentDisplayName: skill.displayName,
           activations: skill.activations,
-          incomingSlotKey: state.incomingSlotKey,
+          incomingSlotKey: wholeSide == UpdateCandidateSide.current
+              ? skill.slotKey
+              : state.incomingSlotKey,
           incomingDescription: state.incomingDescription,
           managedSkillCreatedAtMicros: state.managedSkillCreatedAtMicros,
           draftCreatedAtMicros: state.draftCreatedAtMicros,

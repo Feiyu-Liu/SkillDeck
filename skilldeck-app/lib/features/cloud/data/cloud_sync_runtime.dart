@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 
-enum CloudSyncNotice { storageLimit, stopped }
+enum CloudSyncNotice { storageLimit, stopped, remoteOff }
 
 enum CloudSkillSyncStatus { deviceOnly, synced, waiting, applying, attention }
 
@@ -27,8 +27,12 @@ final class CloudSyncState {
     this.retryPending = false,
     this.checkFailed = false,
     this.lastFeedCheck,
+    this.received = const {},
+    this.transfer,
   });
 
+  final ({String name, bool upload, int current, int total})? transfer;
+  final Map<String, int> received;
   final String? accountId;
   final Map<String, SyncLink> links;
   final Map<String, SyncOutcome> outcomes;
@@ -114,20 +118,28 @@ final class CloudSyncRuntime {
     required AppDiagnostics diagnostics,
     required void Function() onSignInRequired,
     void Function()? onFeedCheck,
+    this.saveEpoch,
+    this.saveNotes,
+    this.purge,
+    this.masterEnabled = true,
+    bool remoteOff = false,
     bool rebaselineTagsOnStart = false,
     Duration Function()? elapsed,
     Timer Function(Duration, void Function()) createTimer = Timer.new,
-  }) : _reconciler = reconciler,
+  }) : _hasResourceCheck = onFeedCheck != null,
+       _reconciler = reconciler,
        _diagnostics = diagnostics,
        _onSignInRequired = onSignInRequired,
        _rebaselineTags = rebaselineTagsOnStart,
        _elapsed = elapsed ?? _monotonicClock(),
        _createTimer = createTimer {
-    _snapshot = CloudSyncState(accountId: accountId);
+    _notice = remoteOff ? CloudSyncNotice.remoteOff : null;
+    _snapshot = CloudSyncState(accountId: accountId, notice: _notice);
     _scheduler = FeedCheckScheduler(
       onStateChanged: () => _publish(_snapshot.links, _snapshot.exclusions),
       check: () async {
         onFeedCheck?.call();
+        if (!masterEnabled) return const FeedCheckResult.success();
         _checkFailed = true;
         final result = await _feedCheck();
         _checkFailed = !result.succeeded;
@@ -140,6 +152,7 @@ final class CloudSyncRuntime {
 
   final String accountId;
   final Reconciler _reconciler;
+  final bool _hasResourceCheck;
   final AppDiagnostics _diagnostics;
   final void Function() _onSignInRequired;
   final Duration Function() _elapsed;
@@ -162,8 +175,100 @@ final class CloudSyncRuntime {
   bool _checkFailed = false;
   Timer? _retryExpiry;
 
+  bool masterEnabled;
+  final Future<void> Function(int)? saveEpoch;
+  final Future<void> Function(bool remote)? purge;
+  final Future<void> Function(bool)? saveNotes;
+  Future<void> setNotes(bool value) => _enqueue(() async {
+    await saveNotes?.call(value);
+    if (value && !_reconciler.notesEnabled) {
+      final state = await _reconciler.state.metadataState();
+      await _reconciler.state.setMetadataState(
+        state.copyWith(bootstrapped: false),
+      );
+    }
+    _reconciler.notesEnabled = value;
+    syncNow();
+  });
+  bool get notesEnabled => _reconciler.notesEnabled;
+  Future<bool> eligible(String id) => _reconciler.eligible(id);
+  Future<
+    ({
+      int epoch,
+      bool enabled,
+      Set<String> uploads,
+      int downloads,
+      int conflicts,
+      int remoteCount,
+    })
+  >
+  preview(Future<void> cancel) => _reconciler.preview(cancel);
+
+  Future<bool> enable(
+    int epoch,
+    bool alreadyOn,
+    Iterable<String> uploads,
+  ) async {
+    if (_stopped || masterEnabled) return false;
+    final api = _reconciler.api;
+    if (!alreadyOn) {
+      final result = await api.setSyncState(true, epoch);
+      if (result is! CloudApiSuccess<({bool enabled, int epoch})> ||
+          !result.value.enabled) {
+        return false;
+      }
+      epoch = result.value.epoch;
+    }
+    if (_stopped) return false;
+    await saveEpoch?.call(epoch);
+    if (_stopped) return false;
+    api.syncEpoch = epoch;
+    masterEnabled = true;
+    _notice = null;
+    if (_scheduler.running) {
+      _scheduler.onForeground();
+    } else {
+      start();
+    }
+    await startDeviceOnlySkills(uploads);
+    return true;
+  }
+
+  Future<bool> disable() => _enqueue(() async {
+    final api = _reconciler.api;
+    final epoch = api.syncEpoch;
+    if (epoch == null || !masterEnabled) return false;
+    final result = await api.setSyncState(false, epoch);
+    if (result is! CloudApiSuccess<({bool enabled, int epoch})> ||
+        result.value.enabled) {
+      return false;
+    }
+    await _disableLocally(false);
+    return true;
+  });
+
+  void remoteEpochChanged() {
+    if (_stopped || !masterEnabled) return;
+    masterEnabled = false;
+    _stop();
+    final drained = _tail;
+    _tail = drained.then((_) async {
+      await purge?.call(true);
+      _notice = CloudSyncNotice.remoteOff;
+      _publish({}, {});
+    });
+  }
+
+  Future<void> _disableLocally(bool remote) async {
+    masterEnabled = false;
+    _stop();
+    await purge?.call(remote);
+  }
+
   void syncNow() {
-    if (!_stopped && _elapsed() >= _retryNotBefore) _scheduler.checkNow();
+    if (masterEnabled && !_stopped && _elapsed() >= _retryNotBefore) {
+      _scheduler.checkNow();
+    }
   }
 
   Stream<CloudSyncState> watch() => Stream.multi((controller) {
@@ -175,10 +280,21 @@ final class CloudSyncRuntime {
     controller.onCancel = subscription.cancel;
   });
 
-  void start() => _scheduler.start();
-  void onForeground() => _scheduler.onForeground();
-  void onReconnect() => _scheduler.onReconnect();
-  void onWake() => _scheduler.onWake();
+  void start() {
+    if (masterEnabled || _hasResourceCheck) _scheduler.start();
+  }
+
+  void onForeground() {
+    if (masterEnabled || _hasResourceCheck) _scheduler.onForeground();
+  }
+
+  void onReconnect() {
+    if (masterEnabled || _hasResourceCheck) _scheduler.onReconnect();
+  }
+
+  void onWake() {
+    if (masterEnabled || _hasResourceCheck) _scheduler.onWake();
+  }
 
   void onWorkspaceCommitted() {
     if (_stopped) return;
@@ -186,6 +302,36 @@ final class CloudSyncRuntime {
     _debounce = _createTimer(const Duration(seconds: 2), () {
       unawaited(_localCheck());
     });
+  }
+
+  ({String name, bool upload, int current, int total})? _transfer;
+  void transfer(String name, bool upload) {
+    final current = (_transfer?.current ?? 0) + 1;
+    final total = _starting.isEmpty ? current : _starting.length;
+    _transfer = (
+      name: name,
+      upload: upload,
+      current: current,
+      total: total < current ? current : total,
+    );
+    _publish(_snapshot.links, _snapshot.exclusions);
+  }
+
+  final _received = <String, int>{};
+  Timer? _receivedTimer;
+  bool _receiving = false;
+  void onReceived(String id) {
+    if (!_receiving || _stopped) return;
+    _received.update(id, (count) => count + 1, ifAbsent: () => 1);
+    _receivedTimer?.cancel();
+    _receivedTimer = _createTimer(const Duration(seconds: 5), dismissReceived);
+    _publish(_snapshot.links, _snapshot.exclusions);
+  }
+
+  void dismissReceived() {
+    _receivedTimer?.cancel();
+    _received.clear();
+    _publish(_snapshot.links, _snapshot.exclusions);
   }
 
   void onApplying(String skillId, bool applying) {
@@ -198,7 +344,7 @@ final class CloudSyncRuntime {
   }
 
   Future<Set<String>> startDeviceOnlySkills(Iterable<String> ids) async {
-    if (_stopped) return ids.toSet();
+    if (_stopped || !masterEnabled) return ids.toSet();
     final pending = ids.where((id) {
       return !_snapshot.links.containsKey(id) &&
           _snapshot.skill(id).status == CloudSkillSyncStatus.deviceOnly &&
@@ -212,7 +358,8 @@ final class CloudSyncRuntime {
         try {
           await runAction((reconciler) async {
             // A Feed Check can link a Skill after the Workspace publishes it.
-            if (_snapshot.links.containsKey(id) ||
+            if (!await reconciler.eligible(id) ||
+                _snapshot.links.containsKey(id) ||
                 _snapshot.skill(id).status != CloudSkillSyncStatus.waiting) {
               return const SkillDeviceOnly();
             }
@@ -263,6 +410,7 @@ final class CloudSyncRuntime {
       if (_stopped) throw StateError('cloud_sync_inactive');
       try {
         final result = await AppDiagnostics.withoutDetails(work);
+        _transfer = null;
         await _refresh();
         return result;
       } on StateError catch (error) {
@@ -330,12 +478,19 @@ final class CloudSyncRuntime {
     _respectRetryAfter(local.retryAfter);
     final account = _reconciler.accountCondition;
     if (_stopped ||
+        account?.condition is ApiSyncEpochChanged ||
         account?.condition is ApiSignInRequired ||
         local.retryAfter != null) {
       _account(account);
       return local;
     }
-    final result = await _reconciler.feedCheck();
+    _receiving = true;
+    final FeedCheckResult result;
+    try {
+      result = await _reconciler.feedCheck();
+    } finally {
+      _receiving = false;
+    }
     if (result.succeeded) _lastFeedCheck = DateTime.now();
     _respectRetryAfter(result.retryAfter);
     _account(_reconciler.accountCondition ?? account);
@@ -361,6 +516,8 @@ final class CloudSyncRuntime {
 
   void _account(SyncAccountCondition? outcome) {
     switch (outcome?.condition) {
+      case ApiSyncEpochChanged():
+        remoteEpochChanged();
       case ApiSignInRequired():
         _stop();
         _onSignInRequired();
@@ -394,8 +551,10 @@ final class CloudSyncRuntime {
       bootstrapCompleted: _bootstrapped,
       installedSkillIds: Set.unmodifiable(_installed),
       notice: _notice,
-      running: _scheduler.running && !_stopped,
-      checking: _scheduler.checking,
+      transfer: _transfer,
+      received: Map.unmodifiable(_received),
+      running: masterEnabled && _scheduler.running && !_stopped,
+      checking: masterEnabled && _scheduler.checking,
       retryPending: _scheduler.retryPending || _elapsed() < _retryNotBefore,
       lastFeedCheck: _lastFeedCheck,
       checkFailed: _checkFailed,
@@ -405,6 +564,8 @@ final class CloudSyncRuntime {
 
   void _stop() {
     _stopped = true;
+    _receivedTimer?.cancel();
+    _received.clear();
     _scheduler.stop();
     _retryExpiry?.cancel();
     _debounce?.cancel();

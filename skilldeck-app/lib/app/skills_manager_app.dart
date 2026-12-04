@@ -20,7 +20,7 @@ import 'package:skills_manager/features/resources/resource_providers.dart';
 import 'package:skills_manager/features/settings/models/app_settings.dart';
 import 'package:skills_manager/features/settings/presentation/view_models/appearance_mode.dart';
 import 'package:skills_manager/features/settings/settings_providers.dart';
-import 'package:skills_manager/features/cloud/cloud_sync_all.dart';
+import 'package:skills_manager/features/cloud/cloud_auto_sync.dart';
 import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/store/presentation/store_deep_link.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
@@ -143,7 +143,7 @@ class _SkillsManagerAppState extends ConsumerState<SkillsManagerApp>
     ref.watch(cloudSyncRuntimeProvider);
     ref.watch(storeCheckRuntimeProvider);
     ref.listen(entitlementsProvider, (_, _) {});
-    ref.listen(cloudSyncAllProvider, (_, _) {});
+    ref.listen(cloudAutoSyncProvider, (_, _) {});
     final finalization = ref.watch(workspaceFinalizationCoordinatorProvider);
     final settings = ref.watch(appSettingsViewModelProvider);
     final resolvedLocale =
@@ -226,7 +226,7 @@ final class _CloudSyncNoticeBanner extends ConsumerWidget {
     final text = switch (notice) {
       CloudSyncNotice.storageLimit => context.l10n.cloudSyncStorageLimit,
       CloudSyncNotice.stopped => context.l10n.cloudSyncStopped,
-      null => null,
+      CloudSyncNotice.remoteOff || null => null,
     };
     if (text == null) return const SizedBox.shrink();
     return Positioned(

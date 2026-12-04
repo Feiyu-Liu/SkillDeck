@@ -26,7 +26,7 @@ List<SkillsCommandHandler> buildCandidateConflictCommands({
   required WorkspaceRevisionOperationPlans plans,
   required RevisionWorkerRuntime runtime,
 }) {
-  final owner = Object();
+  final owner = snapshots;
   return [
     TypedSkillsCommandHandler<ManagedSkillId, UpdateCandidateResolutionReview?>(
       kind: WorkspaceOperationKind.inspectUpdateCandidateResolution,
@@ -68,7 +68,7 @@ List<SkillsCommandHandler> buildCandidateConflictCommands({
                 _ => SkillsErrorCode.externalConflict,
               });
             }
-            final origin = await preparation.readCandidateOrigin(state);
+            final sides = await preparation.inspectCandidateSides(state);
             if (token.isCancelled) {
               return _failure(SkillsErrorCode.operationCancelled);
             }
@@ -78,7 +78,9 @@ List<SkillsCommandHandler> buildCandidateConflictCommands({
             return SkillsSuccess(
               value: UpdateCandidateResolutionReview(
                 summary: summary,
-                origin: origin,
+                origin: sides.origin,
+                currentFiles: sides.currentFiles,
+                incomingFiles: sides.incomingFiles,
                 token: _ReviewToken(owner, state, summary, result.valueOrNull!),
               ),
             );
@@ -233,6 +235,20 @@ final class _ReviewToken {
             old.state == next.state;
       });
 }
+
+DraftFingerprint? reviewedCandidateFingerprint(
+  Object token,
+  WorkspaceSnapshotPublisher owner,
+  UpdateCandidateState state,
+  ManagedSkill skill,
+) =>
+    token is _ReviewToken &&
+        identical(token.owner, owner) &&
+        token.state.managedSkillId == skill.id &&
+        token.summary == skill.updateCandidate &&
+        token.matches(state)
+    ? token.fingerprint
+    : null;
 
 final class _ResolutionPreparationFailed implements Exception {
   const _ResolutionPreparationFailed();

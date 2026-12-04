@@ -8,16 +8,52 @@ typedef PreparedCandidateResolution = ({
 
 extension WorkspaceCandidateConflictPreparation
     on WorkspaceRevisionPreparationService {
-  Future<UpdateCandidateOrigin> readCandidateOrigin(
-    UpdateCandidateState state,
-  ) async {
-    final parent = await _revisions.readMergeParent(
-      _storePath(state.managedSkillId),
+  Future<
+    ({
+      UpdateCandidateOrigin origin,
+      List<String> currentFiles,
+      List<String> incomingFiles,
+    })
+  >
+  inspectCandidateSides(UpdateCandidateState state) async {
+    final store = _storePath(state.managedSkillId);
+    final current = state.previousEffective;
+    final incoming = await _revisions.readMergeParent(
+      store,
       state.candidateObjectId,
     );
-    return parent == null
-        ? UpdateCandidateOrigin.sourceUpdate
-        : UpdateCandidateOrigin.revisionMerge;
+    if (incoming == null) {
+      return (
+        origin: UpdateCandidateOrigin.sourceUpdate,
+        currentFiles: const <String>[],
+        incomingFiles: const <String>[],
+      );
+    }
+    final ancestor = await _revisions.mergeBase(store, current, incoming);
+    Future<List<String>> paths(RevisionObjectId head) async {
+      if (ancestor == null) {
+        return List.unmodifiable(
+          (await _revisions.readTree(
+            store,
+            head,
+          )).files.map((f) => f.relativePath),
+        );
+      }
+      final changes = await _revisions.diff(
+        repositoryPath: store,
+        oldCommit: ancestor,
+        newCommit: head,
+      );
+      return List.unmodifiable(
+        changes.map((change) => change.newPath ?? change.oldPath!),
+      );
+    }
+
+    return (
+      origin: UpdateCandidateOrigin.revisionMerge,
+      currentFiles: await paths(current),
+      incomingFiles: await paths(incoming),
+    );
   }
 
   Future<DraftSnapshotResult<DraftFingerprint>> fingerprintCandidateDraft({

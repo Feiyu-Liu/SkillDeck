@@ -42,6 +42,10 @@ final class ApiDigestMismatch extends CloudApiError {
   const ApiDigestMismatch();
 }
 
+final class ApiSyncEpochChanged extends CloudApiError {
+  const ApiSyncEpochChanged();
+}
+
 final class ApiInvalidRequest extends CloudApiError {
   const ApiInvalidRequest();
 }

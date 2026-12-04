@@ -10,6 +10,8 @@ import 'package:skills_workspace/src/composition/destructive_recovery_entries.da
 import 'package:skills_workspace/src/composition/remote_source_replacement_command.dart';
 import 'package:skills_workspace/src/infrastructure/database/drift_destructive_planning_state.dart';
 import 'dart:io';
+import 'package:skills_workspace/src/composition/update_command_handlers.dart';
+import 'package:skills_workspace/src/application/update/update_planner.dart';
 
 import 'package:path/path.dart' as path;
 import 'package:skills_workspace/skills_workspace.dart';
@@ -57,7 +59,7 @@ Future<void> main(List<String> arguments) async {
   final (workspace, operation, crashPoint, request) = switch (arguments) {
     [
       final workspace,
-      'resolve',
+      'resolve' || 'whole' || 'whole-write-failure',
       final skill,
       final operation,
       final crashPoint,
@@ -186,7 +188,12 @@ Future<void> main(List<String> arguments) async {
     final registry = OperationRecoverySpecRegistry();
     final publishedTarget = await filesystem.resolveMutationPath(
       switch (request) {
-        final ManagedSkillId id => layout.draftPath(id),
+        final ManagedSkillId id =>
+          arguments[1] == 'resolve'
+              ? layout.draftPath(id)
+              : layout.repositoryCopyPath(
+                  snapshots.current.findSkill(id)!.slotKey,
+                ),
         RemoteSkillContent(:final managedSkillId) => path.join(
           layout.revisionStorePath(managedSkillId),
           'objects',
@@ -224,6 +231,9 @@ Future<void> main(List<String> arguments) async {
             (request is ManagedSkillId
                 ? path.equals(publishedTarget, targetPath)
                 : path.isWithin(publishedTarget, targetPath))) {
+          if (arguments[1] == 'whole-write-failure') {
+            throw const FileSystemException('injected write failure');
+          }
           exit(71);
         }
       },
@@ -300,6 +310,32 @@ Future<void> main(List<String> arguments) async {
           .execute(id, context);
       final review =
           reviewResult.valueOrNull as UpdateCandidateResolutionReview;
+      if (arguments[1].startsWith('whole')) {
+        final result = await publishReviewedCandidate(
+          request: PublishUpdateCandidateRequest.wholeSkill(
+            managedSkillId: id,
+            side: UpdateCandidateSide.incoming,
+            reviewToken: review.token,
+          ),
+          context: context,
+          snapshots: snapshots,
+          operations: operations,
+          candidates: UpdateCandidatePlanner(
+            states: states,
+            slotMigrations: FileSystemUpdateSlotMigrationInspector(
+              repositoryCopyPathForSlot: layout.repositoryCopyPath,
+            ),
+            clock: DateTime.now,
+          ),
+          assembler: const UpdatePlanAssembler(),
+          revisions: preparation,
+          plans: plans,
+        );
+        if (arguments[1] == 'whole-write-failure' && result is SkillsFailure) {
+          exit(71);
+        }
+        throw StateError('Expected whole-Skill fault');
+      }
       final result = await handlers
           .singleWhere(
             (handler) =>

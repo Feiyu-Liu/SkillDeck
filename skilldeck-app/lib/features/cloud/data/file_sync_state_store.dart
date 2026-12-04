@@ -25,7 +25,41 @@ final class FileSyncStateStore implements SyncStateStore {
            '${_hash([deviceId])}.json',
          ),
        ),
+       _scopeDirectory = Directory(
+         p.join(
+           supportDirectory,
+           'cloud',
+           'scope',
+           _hash([origin.toString(), deviceId]),
+         ),
+       ),
+       _accountKey = _hash([accountId]),
        _onDiagnostic = onDiagnostic;
+
+  final Directory _scopeDirectory;
+  final String _accountKey;
+
+  Future<bool> eligible(String id) async {
+    final directory = Directory(p.join(_scopeDirectory.path, _hash([id])));
+    try {
+      final owners = await directory.list().toList();
+      return owners.isEmpty ||
+          owners.any((file) => p.basename(file.path) == _accountKey);
+    } on PathNotFoundException {
+      return true;
+    }
+  }
+
+  Future<void> clearAccount({bool clearScope = true}) => _serialize(() async {
+    if (await _file.exists()) await _file.delete();
+    _cached = _SyncState();
+    if (clearScope && await _scopeDirectory.exists()) {
+      await for (final entry in _scopeDirectory.list()) {
+        final owner = File(p.join(entry.path, _accountKey));
+        if (await owner.exists()) await owner.delete();
+      }
+    }
+  });
 
   final File _file;
   final void Function(FileSyncStateDiagnostic) _onDiagnostic;
@@ -37,8 +71,13 @@ final class FileSyncStateStore implements SyncStateStore {
       _read((state) => List.unmodifiable(state.links.values));
 
   @override
-  Future<void> put(SyncLink link) =>
-      _write((state) => state.links[link.managedSkillId] = link);
+  Future<void> put(SyncLink link) async {
+    final marker = File(
+      p.join(_scopeDirectory.path, _hash([link.managedSkillId]), _accountKey),
+    );
+    if (!await marker.exists()) await marker.create(recursive: true);
+    await _write((state) => state.links[link.managedSkillId] = link);
+  }
 
   @override
   Future<void> unlink(String managedSkillId) =>
@@ -188,6 +227,9 @@ final class _SyncState {
               'effective': attempt.effective,
               'reason': attempt.outcome.reason.name,
               'deviceName': attempt.outcome.deviceName,
+              'remoteUpdatedAt': ?attempt.outcome.remoteUpdatedAt
+                  ?.toUtc()
+                  .toIso8601String(),
               'occupant': attempt.outcome.occupant,
             },
             null => null,
@@ -234,6 +276,9 @@ final class _SyncState {
           outcome: SyncNeedsAttention(
             reason,
             deviceName: _nullableString(row['deviceName']),
+            remoteUpdatedAt: row['remoteUpdatedAt'] == null
+                ? null
+                : DateTime.parse(_string(row['remoteUpdatedAt'])),
             occupant: _nullableString(row['occupant']),
           ),
         );

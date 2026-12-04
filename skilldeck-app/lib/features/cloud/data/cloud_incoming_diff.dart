@@ -11,6 +11,7 @@ Future<Object?> readCloudIncomingDiff({
   required Reconciler reconciler,
   required SkillsWorkspaceRepository workspace,
   required WorkspaceSkillId skillId,
+  int? expectedVersion,
 }) async {
   final local = await reconciler.workspace.inspectRevisionSelections(
     skillId.value,
@@ -26,6 +27,9 @@ Future<Object?> readCloudIncomingDiff({
   }
   if (read is! CloudApiSuccess<Lineage>) return null;
   final lineage = read.value, head = lineage.head;
+  if (expectedVersion != null && lineage.version != expectedVersion) {
+    return null;
+  }
   if (head == null || lineage.state != LineageState.live) return null;
   final temp = await Directory.systemTemp.createTemp('skilldeck-review-');
   try {

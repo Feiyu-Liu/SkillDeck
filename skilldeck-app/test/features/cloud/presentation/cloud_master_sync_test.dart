@@ -15,7 +15,6 @@ import 'package:skills_cloud/testing.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
-import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
 import 'package:skills_manager/features/skills/device_agents_providers.dart';
 import 'package:skills_manager/features/skills/models/installed_skill.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
@@ -27,7 +26,7 @@ import '../../../support/fake_skills_workspace_repository.dart';
 import '../../../support/skills_manager_test_app.dart';
 
 final _origin = cloud.CloudServiceOrigin.parse('https://cloud.example.test');
-final _toggle = find.byKey(const Key('cloud-sync-all'));
+final _toggle = find.byKey(const Key('cloud-master'));
 
 void main() {
   final preferences = SharedPreferencesAsyncPlatform.instance;
@@ -37,64 +36,30 @@ void main() {
   );
   tearDown(() => SharedPreferencesAsyncPlatform.instance = preferences);
 
-  testWidgets('confirm uploads only Device Only Skills and watches additions', (
-    tester,
-  ) async {
-    final fixture = _Fixture();
-    final first = fixture.add('first');
-    final linked = fixture.add('linked');
-    await fixture.links.put(
-      cloud.SyncLink(managedSkillId: linked.id.value, lineageId: 'remote'),
-    );
-    await fixture.runtime.runAction((_) async {});
-    await fixture.signIn('owner');
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-
-    await tester.tap(_toggle);
-    await tester.pumpAndSettle();
-    expect(find.text('Sync 1 Skill?'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('cloud-sync-all-cancel')));
-    await tester.pumpAndSettle();
-    expect(tester.widget<CupertinoSwitch>(_toggle).value, isFalse);
-    expect(fixture.creates, 0);
-
-    await tester.tap(_toggle);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('cloud-sync-all-confirm')));
-    await tester.pumpAndSettle();
-    expect(tester.widget<CupertinoSwitch>(_toggle).value, isTrue);
-    expect(fixture.creates, 1);
-    expect(
-      (await fixture.links.links()).map((link) => link.managedSkillId),
-      unorderedEquals([first.id.value, linked.id.value]),
-    );
-
-    await fixture.runtime.runAction((sync) => sync.stopSyncing(first.id.value));
-    fixture.add('already-from-cloud', linked: true);
-    fixture.add('new');
-    await tester.pumpAndSettle();
-    expect(fixture.creates, 2);
-    expect(
-      (await fixture.links.links()).map((link) => link.managedSkillId),
-      unorderedEquals(['skill-1', 'skill-2', 'skill-3']),
-    );
-
-    await tester.tap(_toggle);
-    await tester.pumpAndSettle();
-    expect(tester.widget<CupertinoSwitch>(_toggle).value, isFalse);
-    fixture.add('after-off');
-    await tester.pumpAndSettle();
-    expect(fixture.creates, 2);
-    expect((await fixture.links.links()), hasLength(3));
-
-    await tester.tap(_toggle);
-    await tester.pumpAndSettle();
-    expect(find.text('Sync 2 Skills?'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('cloud-sync-all-cancel')));
-    await tester.pumpAndSettle();
-    await fixture.close(tester);
-  });
+  testWidgets(
+    'master preview hides zero counts and cancel does not enroll Skills',
+    (tester) async {
+      final fixture = _Fixture();
+      fixture.runtime.masterEnabled = false;
+      fixture.add('preview');
+      await fixture.signIn('owner');
+      await tester.pumpWidget(fixture.app());
+      await tester.pumpAndSettle();
+      await tester.tap(_toggle);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Upload 1 Skill found only on this Mac'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Download 0'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(fixture.creates, 0);
+      expect(await fixture.links.links(), isEmpty);
+      expect(tester.widget<CupertinoSwitch>(_toggle).value, isFalse);
+      await fixture.close(tester);
+    },
+  );
 
   test('queued Skills show waiting before their uploads start', () async {
     final fixture = _Fixture();
@@ -152,87 +117,6 @@ void main() {
       expect(sync.links.keys, unorderedEquals([first.id.value, last.id.value]));
       await fixture.runtime.close();
       fixture.client.close();
-    },
-  );
-
-  testWidgets('confirmed Skills retry after the stopped runtime is replaced', (
-    tester,
-  ) async {
-    final fixture = _Fixture();
-    final failed = fixture.add('failed');
-    final skipped = fixture.add('skipped');
-    final stopped = fixture.runtime;
-    await fixture.signIn('owner');
-    fixture.beforeCreate = () async {
-      await fixture.links.unlink(failed.id.value);
-      throw StateError('local_state_io');
-    };
-
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    await tester.tap(_toggle);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('cloud-sync-all-confirm')));
-    await tester.pumpAndSettle();
-
-    final container = ProviderScope.containerOf(tester.element(_toggle));
-    expect(
-      container.read(cloudSyncStateProvider).value?.notice,
-      CloudSyncNotice.stopped,
-    );
-    expect(fixture.creates, 1);
-    expect(await fixture.links.links(), isEmpty);
-
-    final added = fixture.add('added-while-stopped');
-    await tester.pumpAndSettle();
-    expect(fixture.creates, 1);
-    fixture.beforeCreate = null;
-    fixture.runtime = fixture.newRuntime();
-    container.invalidate(cloudSyncRuntimeProvider);
-    await tester.pumpAndSettle();
-
-    expect(fixture.creates, 4);
-    expect(
-      (await fixture.links.links()).map((link) => link.managedSkillId),
-      unorderedEquals([failed.id.value, skipped.id.value, added.id.value]),
-    );
-    expect(tester.widget<CupertinoSwitch>(_toggle).value, isTrue);
-    await stopped.close();
-    await fixture.close(tester);
-  });
-
-  testWidgets(
-    'empty Workspace enables directly and preference follows account',
-    (tester) async {
-      final fixture = _Fixture();
-      await tester.pumpWidget(fixture.app());
-      await tester.pumpAndSettle();
-      expect(_toggle, findsNothing);
-      final container = ProviderScope.containerOf(
-        tester.element(find.text('Sign in')),
-      );
-      final signIn = container.read(cloudSignInViewModelProvider.notifier);
-
-      Future<void> changeAccount(String id) async {
-        await fixture.signIn(id);
-        await signIn.refreshSession();
-        await tester.pumpAndSettle();
-      }
-
-      await changeAccount('owner');
-      await tester.tap(_toggle);
-      await tester.pumpAndSettle();
-      expect(tester.widget<CupertinoSwitch>(_toggle).value, isTrue);
-      expect(find.byKey(const Key('cloud-sync-all-confirm')), findsNothing);
-
-      await changeAccount('other');
-      expect(tester.widget<CupertinoSwitch>(_toggle).value, isFalse);
-      await changeAccount('owner');
-      expect(tester.widget<CupertinoSwitch>(_toggle).value, isTrue);
-      await signIn.signOut();
-      await tester.pumpAndSettle();
-      expect(_toggle, findsNothing);
-      await fixture.close(tester);
     },
   );
 
@@ -380,6 +264,16 @@ InstalledSkill _installed(
 final class _Fixture {
   _Fixture() {
     client = MockClient((request) async {
+      if (request.url.path == '/v0/sync') {
+        return http.Response('{"state":"on","epoch":2}', 200);
+      }
+      if (request.url.path == '/v0/library') {
+        expect(request.headers['skilldeck-sync-epoch'], '2');
+        return http.Response(
+          '{"lineages":[],"next":null,"feedCursor":"cursor"}',
+          200,
+        );
+      }
       if (request.url.path == '/v0/billing/account') {
         return http.Response(
           '{"status":"none","plan":null,"entitlements":[]}',
