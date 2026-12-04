@@ -106,9 +106,12 @@ final class CloudSyncRuntimeController
     final repository = ref.watch(skillsWorkspaceRepositoryProvider);
     final device = ref.watch(cloudDeviceProvider);
 
-    ref.listen(resourceSyncEnabledProvider, (_, next) {
-      if (next case AsyncData(:final value)) _resources?.setEnabled(value);
-    });
+    final resourcesEnabled = ref.watch(resourceLibraryEnabledProvider);
+    if (resourcesEnabled) {
+      ref.listen(resourceSyncEnabledProvider, (_, next) {
+        if (next case AsyncData(:final value)) _resources?.setEnabled(value);
+      });
+    }
 
     void changeAccount(String? accountId, {required bool explicitSignIn}) {
       final epoch = ++_epoch;
@@ -144,60 +147,65 @@ final class CloudSyncRuntimeController
             }
           }
 
-          try {
-            final resources = await ref.read(resourceRepositoryProvider.future);
-            if (!_active(epoch)) return;
-            if (resources case ResourceSuccess(:final value)) {
-              final adapter = ResourceSyncAdapter(value);
-              final scope = sha256
-                  .convert(
-                    utf8.encode(jsonEncode([origin.toString(), accountId])),
-                  )
-                  .toString();
-              await adapter.selectAccount(scope);
-              if (!_active(epoch)) return;
-              final resourceRuntime = ResourceSyncRuntime(
-                reconciler: ResourceReconciler(
-                  ResourceSyncApi(api),
-                  adapter,
-                  Directory(p.join(support.path, 'cloud', 'resource-scratch')),
-                ),
-                diagnostics: diagnostics,
-                conflictSuffix: () {
-                  final locale = ref
-                      .read(appSettingsViewModelProvider)
-                      .settings
-                      .localePreference;
-                  final chinese = switch (locale) {
-                    AppLocalePreference.zh => true,
-                    AppLocalePreference.en => false,
-                    AppLocalePreference.system =>
-                      WidgetsBinding.instance.platformDispatcher.locales
-                              .map((locale) => locale.languageCode)
-                              .where(
-                                (language) =>
-                                    language == 'zh' || language == 'en',
-                              )
-                              .firstOrNull ==
-                          'zh',
-                  };
-                  return chinese ? ' (此 Mac)' : ' (this Mac)';
-                },
-                onSignInRequired: onSignInRequired,
-                changes: adapter.watch(),
+          if (resourcesEnabled) {
+            try {
+              final resources = await ref.read(
+                resourceRepositoryProvider.future,
               );
-              _resources = resourceRuntime;
-              resourceRuntime.setEnabled(
-                ref.read(resourceSyncEnabledProvider).value == true,
+              if (!_active(epoch)) return;
+              if (resources case ResourceSuccess(:final value)) {
+                final adapter = ResourceSyncAdapter(value);
+                final scope = sha256
+                    .convert(
+                      utf8.encode(jsonEncode([origin.toString(), accountId])),
+                    )
+                    .toString();
+                await adapter.selectAccount(scope);
+                if (!_active(epoch)) return;
+                final resourceRuntime = ResourceSyncRuntime(
+                  reconciler: ResourceReconciler(
+                    ResourceSyncApi(api),
+                    adapter,
+                    Directory(
+                      p.join(support.path, 'cloud', 'resource-scratch'),
+                    ),
+                  ),
+                  diagnostics: diagnostics,
+                  conflictSuffix: () {
+                    final locale = ref
+                        .read(appSettingsViewModelProvider)
+                        .settings
+                        .localePreference;
+                    final chinese = switch (locale) {
+                      AppLocalePreference.zh => true,
+                      AppLocalePreference.en => false,
+                      AppLocalePreference.system =>
+                        WidgetsBinding.instance.platformDispatcher.locales
+                                .map((locale) => locale.languageCode)
+                                .where(
+                                  (language) =>
+                                      language == 'zh' || language == 'en',
+                                )
+                                .firstOrNull ==
+                            'zh',
+                    };
+                    return chinese ? ' (此 Mac)' : ' (this Mac)';
+                  },
+                  onSignInRequired: onSignInRequired,
+                  changes: adapter.watch(),
+                );
+                _resources = resourceRuntime;
+                resourceRuntime.setEnabled(
+                  ref.read(resourceSyncEnabledProvider).value == true,
+                );
+              }
+            } on Object {
+              diagnostics.info(
+                'cloud.resources.pass',
+                context: {'outcome': 'stopped', 'code': 'startup'},
               );
             }
-          } on Object {
-            diagnostics.info(
-              'cloud.resources.pass',
-              context: {'outcome': 'stopped', 'code': 'startup'},
-            );
           }
-
           if (!_active(epoch)) return;
           final label = (await device()).name;
           if (!_active(epoch)) return;

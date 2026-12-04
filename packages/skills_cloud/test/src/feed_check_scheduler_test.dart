@@ -36,6 +36,35 @@ void main() {
       scheduler.stop();
     });
   });
+  test(
+    'manual checks share running work and respect backoff and Retry-After',
+    () {
+      fakeAsync((time) {
+        final f = _Fixture(time, random: () => 0);
+        final pending = Completer<FeedCheckResult>();
+        f.response = () => pending.future;
+        final scheduler = f.scheduler..start();
+        scheduler.checkNow();
+        pending.complete(_failure);
+        time.flushMicrotasks();
+        expect(f.starts, hasLength(1));
+        expect(scheduler.retryPending, isTrue);
+        scheduler.checkNow();
+        expect(f.starts, hasLength(1));
+        f.response = () async =>
+            const FeedCheckResult.success(retryAfter: Duration(seconds: 10));
+        time.elapse(_interval);
+        scheduler.checkNow();
+        expect(f.starts, hasLength(2));
+        time.elapse(const Duration(seconds: 10));
+        expect(scheduler.retryPending, isFalse);
+        scheduler.checkNow();
+        expect(f.starts, hasLength(3));
+        scheduler.stop();
+      });
+    },
+  );
+
   test('starts immediately and checks every two minutes while idle', () {
     fakeAsync((time) {
       final fixture = _Fixture(time);

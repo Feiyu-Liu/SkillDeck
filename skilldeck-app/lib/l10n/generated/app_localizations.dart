@@ -178,11 +178,53 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get commonCancel;
 
+  /// No description provided for @settingsNavGroupCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get settingsNavGroupCloud;
+
   /// No description provided for @cloudSettingsTitle.
   ///
   /// In en, this message translates to:
-  /// **'SkillDeck Cloud'**
+  /// **'Multi-device sync'**
   String get cloudSettingsTitle;
+
+  /// No description provided for @cloudSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Skills across your Macs with your SkillDeck account.'**
+  String get cloudSettingsSubtitle;
+
+  /// No description provided for @cloudSettingsAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get cloudSettingsAccount;
+
+  /// No description provided for @cloudThisMac.
+  ///
+  /// In en, this message translates to:
+  /// **'This Mac'**
+  String get cloudThisMac;
+
+  /// No description provided for @cloudSyncedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced just now'**
+  String get cloudSyncedJustNow;
+
+  /// No description provided for @cloudPlanFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free plan'**
+  String get cloudPlanFree;
+
+  /// No description provided for @cloudPlanPro.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro plan'**
+  String get cloudPlanPro;
 
   /// No description provided for @cloudAccount.
   ///
@@ -5559,17 +5601,29 @@ abstract class AppLocalizations {
   /// **'Sync'**
   String get cloudSyncAllConfirmAction;
 
-  /// No description provided for @installedInactiveHint.
+  /// No description provided for @installedMatchesIn.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 more Skill isn\'t active for any Agent.} other{{count} more Skills aren\'t active for any Agent.}}'**
-  String installedInactiveHint(int count);
+  /// **'{count, plural, =1{1 result in “{option}”} other{{count} results in “{option}”}}'**
+  String installedMatchesIn(int count, String option);
 
-  /// No description provided for @installedInactiveShow.
+  /// No description provided for @cloudSyncRetryPending.
   ///
   /// In en, this message translates to:
-  /// **'Show'**
-  String get installedInactiveShow;
+  /// **'Sync is temporarily unavailable. Try again later.'**
+  String get cloudSyncRetryPending;
+
+  /// No description provided for @cloudSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get cloudSyncNow;
+
+  /// No description provided for @cloudLastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync: {minutes, plural, =1{1 minute ago} other{{minutes} minutes ago}}'**
+  String cloudLastSync(int minutes);
 
   /// No description provided for @storeLinkOpening.
   ///

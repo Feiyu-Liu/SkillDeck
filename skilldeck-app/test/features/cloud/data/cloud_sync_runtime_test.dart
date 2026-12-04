@@ -384,6 +384,8 @@ void main() {
             service.requests.where((r) => r.path == '/v0/feed').length;
 
         await check(runtime.start);
+        final initial = await runtime.watch().first;
+        expect(initial.lastFeedCheck, isNotNull);
         final before = await state.workspaceCursor();
         expect(feeds(), 1);
         expect(before, isNotNull);
@@ -394,11 +396,17 @@ void main() {
           status: status,
           retryAfter: const Duration(minutes: 3),
         );
-        await check(runtime.onForeground);
+        await check(runtime.syncNow);
         expect(attempts(), 1);
         expect(feeds(), 1);
         expect(await state.workspaceCursor(), before);
 
+        final failed = await runtime.watch().first;
+        expect(failed.lastFeedCheck, initial.lastFeedCheck);
+        expect(failed.retryPending, isTrue);
+        runtime.syncNow();
+        await Future<void>.delayed(Duration.zero);
+        expect(attempts(), 1);
         runtime.onWorkspaceCommitted();
         elapsed = const Duration(seconds: 2);
         await check(timers[elapsed]!.fire);

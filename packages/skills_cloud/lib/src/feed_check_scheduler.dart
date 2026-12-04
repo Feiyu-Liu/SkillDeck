@@ -34,6 +34,7 @@ final class FeedCheckResult {
 final class FeedCheckScheduler {
   FeedCheckScheduler({
     required this._check,
+    this.onStateChanged,
     this.interval = const Duration(minutes: 2),
     Duration Function()? elapsed,
     Timer Function(Duration, void Function())? createTimer,
@@ -42,7 +43,17 @@ final class FeedCheckScheduler {
        _createTimer = createTimer ?? Timer.new,
        _random = random ?? Random().nextDouble;
 
+  final void Function()? onStateChanged;
   final Duration interval;
+  Duration _manualNotBefore = Duration.zero;
+  bool get running => _started;
+  bool get checking => _checking;
+  bool get retryPending => _elapsed() < _manualNotBefore;
+
+  void checkNow() {
+    if (!_checking && !retryPending) _trigger();
+  }
+
   static const _backoffBase = Duration(minutes: 4);
   static const _backoffCap = Duration(minutes: 30);
 
@@ -88,6 +99,7 @@ final class FeedCheckScheduler {
     _timer?.cancel();
     _timer = null;
     _checking = true;
+    onStateChanged?.call();
     unawaited(_runCheck());
   }
 
@@ -102,6 +114,10 @@ final class FeedCheckScheduler {
     if (!_started) return;
 
     final delay = _nextDelay(result);
+    _manualNotBefore = !result.succeeded
+        ? _elapsed() + delay
+        : _periodicNotBefore;
+    onStateChanged?.call();
     if (_followUp) {
       _followUp = false;
       _trigger();

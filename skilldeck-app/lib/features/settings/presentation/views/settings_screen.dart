@@ -515,10 +515,14 @@ class _SettingsSectionList extends StatelessWidget {
           _item(context, SettingsSection.general),
           _item(context, SettingsSection.agents),
           _item(context, SettingsSection.translation),
-          if (cloudAvailable) _item(context, SettingsSection.cloud),
           _item(context, SettingsSection.commandLine),
         ],
       ),
+      if (cloudAvailable)
+        SettingsNavGroup(
+          label: context.l10n.settingsNavGroupCloud,
+          children: [_item(context, SettingsSection.cloud)],
+        ),
       SettingsNavGroup(
         label: context.l10n.settingsNavGroupSystem,
         children: [

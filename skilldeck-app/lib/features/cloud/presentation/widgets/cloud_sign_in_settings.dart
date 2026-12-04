@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_all.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/cloud/resource_sync_providers.dart';
+import 'package:skills_manager/features/resources/resource_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
 import 'package:skills_manager/shared/widgets/app_dialog.dart';
@@ -44,6 +46,15 @@ class CloudSignInSettings extends ConsumerWidget {
                 sync.value?.metadataUnavailable == true,
           ),
         );
+
+    final sync = ref.watch(cloudSyncStateProvider).value;
+    final runtime = ref.watch(cloudSyncRuntimeProvider);
+    final showSync =
+        phase == CloudSignInPhase.signedIn &&
+        runtime != null &&
+        runtime.accountId == state?.account?.id &&
+        sync?.accountId == runtime.accountId &&
+        sync!.running;
 
     AppButton button(
       String label,
@@ -118,14 +129,27 @@ class CloudSignInSettings extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showSectionHeader) ...[
-          SettingsSectionHeader(title: l10n.cloudSettingsTitle),
+          SettingsSectionHeader(
+            title: l10n.cloudSettingsTitle,
+            description: l10n.cloudSettingsSubtitle,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ] else ...[
+          Text(
+            l10n.cloudSettingsSubtitle,
+            style: AppTypography.of(context).bodyMuted,
+          ),
           const SizedBox(height: AppSpacing.xl),
         ],
         SettingsGroup(
+          label: l10n.cloudSettingsAccount,
           children: [
             SettingsRow(
               title: title,
               description: description,
+              below: state?.verifiedAccount != null
+                  ? _AccountPlan(state!.verifiedAccount!.id)
+                  : null,
               trailing: additionalAction == null
                   ? action
                   : Wrap(
@@ -134,19 +158,113 @@ class CloudSignInSettings extends ConsumerWidget {
                       children: [action!, additionalAction],
                     ),
             ),
-            if (state?.verifiedAccount case final account?) ...[
+          ],
+        ),
+        if (state?.verifiedAccount case final account?) ...[
+          const SizedBox(height: AppSpacing.xl),
+          SettingsGroup(
+            label: l10n.cloudThisMac,
+            trailing: showSync
+                ? AppButton(
+                    key: const Key('cloud-sync-now'),
+                    label: l10n.cloudSyncNow,
+                    size: NeoButtonSize.small,
+                    loading: sync.checking,
+                    onPressed: sync.checking || sync.retryPending
+                        ? null
+                        : runtime.syncNow,
+                  )
+                : null,
+            children: [
               _SyncAllSettings(
                 key: ValueKey(account.id),
                 accountId: account.id,
               ),
-              const _ResourceSyncSettings(),
+              if (ref.watch(resourceLibraryEnabledProvider))
+                const _ResourceSyncSettings(),
+              if (sync?.exclusions.isNotEmpty == true)
+                const CloudDeviceExclusions(),
+              if (showSync && sync.retryPending)
+                SettingsRow(title: l10n.cloudSyncRetryPending),
+              if (showSync && sync.lastFeedCheck != null)
+                _LastSyncRow(
+                  key: ValueKey(sync.lastFeedCheck),
+                  last: sync.lastFeedCheck!,
+                ),
+              if (sync?.accountId == account.id &&
+                  sync != null &&
+                  !sync.checking &&
+                  (sync.notice != null ||
+                      (showSync && sync.checkFailed && !sync.retryPending)))
+                SettingsRow(
+                  title: switch (sync.notice) {
+                    CloudSyncNotice.stopped => l10n.cloudSyncStopped,
+                    CloudSyncNotice.storageLimit => l10n.cloudSyncStorageLimit,
+                    null => l10n.cloudSignInNetworkFailed,
+                  },
+                ),
             ],
-          ],
-        ),
-        if (state?.verifiedAccount != null) const CloudDeviceExclusions(),
+          ),
+        ],
       ],
     );
   }
+}
+
+class _AccountPlan extends ConsumerWidget {
+  const _AccountPlan(this.id);
+  final String id;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entitlements = ref.watch(entitlementsProvider);
+    if (!ref.read(entitlementsProvider.notifier).knownFor(id)) {
+      return const SizedBox.shrink();
+    }
+    return Text(
+      entitlements.contains('pro')
+          ? context.l10n.cloudPlanPro
+          : context.l10n.cloudPlanFree,
+      style: AppTypography.of(context).caption,
+    );
+  }
+}
+
+class _LastSyncRow extends StatefulWidget {
+  const _LastSyncRow({required this.last, super.key});
+  final DateTime last;
+  @override
+  State<_LastSyncRow> createState() => _LastSyncRowState();
+}
+
+class _LastSyncRowState extends State<_LastSyncRow> {
+  late Timer _timer;
+  late int _minutes;
+  @override
+  void initState() {
+    super.initState();
+    final age = DateTime.now().difference(widget.last);
+    _minutes = age.isNegative ? 0 : age.inMinutes;
+    final next = _minutes + 1;
+    _timer = Timer(Duration(minutes: next) - age, () {
+      setState(() => _minutes = next);
+      _timer = Timer.periodic(const Duration(minutes: 1), (timer) {
+        setState(() => _minutes = next + timer.tick);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SettingsRow(
+    title: _minutes == 0
+        ? context.l10n.cloudSyncedJustNow
+        : context.l10n.cloudLastSync(_minutes),
+  );
 }
 
 class _ResourceSyncSettings extends ConsumerWidget {

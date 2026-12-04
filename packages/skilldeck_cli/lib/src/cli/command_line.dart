@@ -30,6 +30,7 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
   List<String> arguments, {
   required String cwd,
   required bool isWindows,
+  bool resourcesEnabled = resourceLibraryEnabled,
 }) {
   void common(ArgParser parser) => parser
     ..addFlag('json', negatable: false)
@@ -97,6 +98,9 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
       if (sub!.rest.length > 1) throw const FormatException();
       target = sub.rest.firstOrNull;
     }
+    if (!resourcesEnabled && target == 'resource') {
+      return local('resource.help');
+    }
     helpCatalog(target);
     return local('help', target);
   }
@@ -109,6 +113,7 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
   if (sub.command != null && sub.rest.isNotEmpty) throw const FormatException();
   final command = sub.command == null ? sub.name! : '${sub.name} ${leaf.name}';
   if (sub.name == 'resource') {
+    if (!resourcesEnabled) return local('resource.${leaf.name}');
     final paths = p.Context(
       style: isWindows ? p.Style.windows : p.Style.posix,
       current: cwd,

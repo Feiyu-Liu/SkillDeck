@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skills_manager/shared/theme/app_theme.dart';
+import 'package:skills_manager/features/settings/presentation/widgets/settings_layout.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -15,8 +17,6 @@ import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
 import 'package:skills_manager/features/skills/device_agents_providers.dart';
-import 'package:skills_manager/features/skills/models/activation_location_group.dart';
-import 'package:skills_manager/features/skills/presentation/view_models/installed_agent_filter.dart';
 import 'package:skills_manager/features/skills/models/installed_skill.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/presentation/view_models/skill_browser_view_model.dart';
@@ -28,7 +28,6 @@ import '../../../support/skills_manager_test_app.dart';
 
 final _origin = cloud.CloudServiceOrigin.parse('https://cloud.example.test');
 final _toggle = find.byKey(const Key('cloud-sync-all'));
-final _show = find.byKey(const Key('installed-inactive-show'));
 
 void main() {
   final preferences = SharedPreferencesAsyncPlatform.instance;
@@ -237,50 +236,104 @@ void main() {
     },
   );
 
-  testWidgets('inactive hint follows filters and opens Inactive', (
-    tester,
-  ) async {
-    final active = _installed('active', globalActivation());
-    await _browser(tester, [active, _installed('alpha'), _installed('beta')]);
-    expect(
-      find.text("2 more Skills aren't active for any Agent."),
-      findsOneWidget,
-    );
-    final container = ProviderScope.containerOf(tester.element(_show));
-    final scope = container.read(installedScopeFilterProvider.notifier);
-    final agent = container.read(installedLocationFilterProvider.notifier);
-    final group = container.read(installedAgentGroupsProvider).single;
-    agent.select(InstalledLocationFilter.location(group.key));
-    await tester.pumpAndSettle();
-    expect(_show, findsNothing);
-    scope.select(InstalledScopeFilter.project);
-    await tester.pumpAndSettle();
-    expect(_show, findsNothing);
-    scope.select(InstalledScopeFilter.global);
-    await tester.pumpAndSettle();
-    await tester.tap(_show);
-    await tester.pumpAndSettle();
-    expect(
-      container.read(installedScopeFilterProvider),
-      InstalledScopeFilter.inactive,
-    );
-    expect(_show, findsNothing);
-    expect(find.text('alpha'), findsOneWidget);
-    expect(find.text('active'), findsNothing);
-  });
+  testWidgets(
+    'manual sync reflects the account runtime and its last feed check',
+    (tester) async {
+      final fixture = _Fixture();
+      await fixture.signIn('owner');
+      final states = StreamController<CloudSyncState>();
+      await tester.pumpWidget(fixture.app(states: states.stream));
+      await tester.pumpAndSettle();
+      final nav = tester
+          .widgetList<SettingsNavGroup>(find.byType(SettingsNavGroup))
+          .toList();
+      expect(nav.map((group) => group.label), ['App', 'Cloud', 'System']);
+      final item = nav[1].children.single as SettingsNavItem;
+      expect(item.key, const Key('settings-section-cloud'));
+      expect(item.label, 'Multi-device sync');
+      expect(
+        find.text('Sync Skills across your Macs with your SkillDeck account.'),
+        findsOneWidget,
+      );
+      final accountGroup = find.byWidgetPredicate(
+        (w) => w is SettingsGroup && w.label == 'Account',
+      );
+      expect(
+        find.descendant(of: accountGroup, matching: find.text('Free plan')),
+        findsOneWidget,
+      );
+      final button = find.byKey(const Key('cloud-sync-now'));
+      expect(button, findsNothing);
+      void publish({
+        bool checking = false,
+        bool retryPending = false,
+        Duration age = const Duration(minutes: 3),
+      }) {
+        states.add(
+          CloudSyncState(
+            accountId: 'owner',
+            running: true,
+            checking: checking,
+            retryPending: retryPending,
+            lastFeedCheck: DateTime.now().subtract(age),
+          ),
+        );
+      }
 
-  testWidgets('inactive hint is above the empty state and absent at zero', (
+      publish();
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppButton>(button).onPressed, isNotNull);
+      expect(find.text('Last sync: 3 minutes ago'), findsOneWidget);
+      publish(checking: true);
+      await tester.pump();
+      await tester.pump();
+      expect(tester.widget<AppButton>(button).loading, isTrue);
+      expect(tester.widget<AppButton>(button).onPressed, isNull);
+      publish(retryPending: true);
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppButton>(button).onPressed, isNull);
+      expect(
+        find.text('Sync is temporarily unavailable. Try again later.'),
+        findsOneWidget,
+      );
+      publish(age: const Duration(seconds: 58));
+      await tester.pumpAndSettle();
+      expect(find.text('Synced just now'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('Last sync: 1 minute ago'), findsOneWidget);
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text('Last sync: 2 minutes ago'), findsOneWidget);
+      publish(age: Duration.zero);
+      await tester.pumpAndSettle();
+      expect(find.text('Synced just now'), findsOneWidget);
+      await states.close();
+      await fixture.close(tester);
+    },
+  );
+
+  testWidgets('scope counts and cross-filter search use the same catalog', (
     tester,
   ) async {
-    await _browser(tester, [_installed('alpha')]);
-    expect(
-      find.text("1 more Skill isn't active for any Agent."),
-      findsOneWidget,
-    );
-    expect(find.text('alpha'), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await _browser(tester, [_installed('active', globalActivation())]);
-    expect(_show, findsNothing);
+    await _browser(tester, [
+      _installed('active', globalActivation()),
+      _installed('alpha'),
+      _installed('alphabet'),
+    ]);
+    final menu = find.byKey(const Key('scope-selector'));
+    final container = ProviderScope.containerOf(tester.element(menu));
+    container.read(skillSearchQueryProvider.notifier).setQuery('alpha');
+    await tester.pumpAndSettle();
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.text('Inactive (2)'), findsOneWidget);
+    expect(find.text('Global (0)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('scope-option-global')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2 results in “Inactive”'));
+    await tester.pumpAndSettle();
+    expect(container.read(skillSearchQueryProvider), 'alpha');
+    expect(find.text('alphabet'), findsOneWidget);
+    expect(find.text('active'), findsNothing);
   });
 }
 
@@ -431,7 +484,7 @@ final class _Fixture {
     return skill;
   }
 
-  Widget app() => skillsManagerTestApp(
+  Widget app({Stream<CloudSyncState>? states}) => skillsManagerTestApp(
     browserRepository: FakeSkillBrowserRepository(),
     workspaceRepository: repository,
     initialLocation: '/settings?section=cloud',
@@ -441,19 +494,21 @@ final class _Fixture {
       cloudHttpClientProvider.overrideWithValue(client),
       cloudSyncRuntimeProvider.overrideWith((ref) => runtime),
       cloudSyncStateProvider.overrideWith(
-        (ref) => ref
-            .watch(cloudSyncRuntimeProvider)!
-            .watch()
-            .map(
-              (state) => CloudSyncState(
-                accountId: state.accountId,
-                links: state.links,
-                outcomes: state.outcomes,
-                starting: state.starting,
-                notice: state.notice,
-                bootstrapCompleted: true,
-              ),
-            ),
+        (ref) =>
+            states ??
+            ref
+                .watch(cloudSyncRuntimeProvider)!
+                .watch()
+                .map(
+                  (state) => CloudSyncState(
+                    accountId: state.accountId,
+                    links: state.links,
+                    outcomes: state.outcomes,
+                    starting: state.starting,
+                    notice: state.notice,
+                    bootstrapCompleted: true,
+                  ),
+                ),
       ),
     ],
   );

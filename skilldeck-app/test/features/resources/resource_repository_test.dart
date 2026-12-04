@@ -27,6 +27,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          resourceLibraryEnabledProvider.overrideWithValue(true),
           resourceSupportDirectoryProvider.overrideWithValue(support),
         ],
       );

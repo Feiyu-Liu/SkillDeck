@@ -25,6 +25,7 @@ void main() {
         var launches = 0;
         final running = runSkilldeck(
           ['mcp'],
+          resourcesEnabled: failure == null && !signedIn,
           environment: {'HOME': '/unused'},
           isWindows: false,
           out: out,
@@ -79,8 +80,10 @@ void main() {
         final tools = (await response(2))['result']['tools'] as List;
         expect(tools.map((tool) => tool['name']), [
           'list_skills',
-          'list_resources',
-          'get_resource',
+          if (failure == null && !signedIn) ...[
+            'list_resources',
+            'get_resource',
+          ],
           if (signedIn) ...['job_status', 'fixture_echo', 'fixture_job'],
         ]);
         expect(tools.first['annotations']['readOnlyHint'], isTrue);
@@ -256,6 +259,25 @@ void main() {
             'kind': 'logo',
             'tags': ['brand'],
           });
+        }
+        if (failure != null || signedIn) {
+          final before = connects;
+          send({
+            'jsonrpc': '2.0',
+            'id': 27,
+            'method': 'tools/call',
+            'params': {
+              'name': 'get_resource',
+              'arguments': {'resourceId': 'test'},
+            },
+          });
+          final reply = (await response(27))['result'];
+          expect(reply['isError'], isTrue);
+          expect(
+            reply['content'][0]['text'],
+            resourceFailureMessages['resourceUnavailable'],
+          );
+          expect(connects, before);
         }
         await input.close();
         expect(await running.timeout(const Duration(seconds: 3)), 0);

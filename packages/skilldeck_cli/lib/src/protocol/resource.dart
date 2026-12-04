@@ -1,3 +1,6 @@
+/// Product availability shared by the desktop App and its bundled CLI.
+const resourceLibraryEnabled = false;
+
 const resourceKinds = {'logo', 'image', 'font', 'color', 'text', 'document'};
 
 const resourceFailureMessages = {
