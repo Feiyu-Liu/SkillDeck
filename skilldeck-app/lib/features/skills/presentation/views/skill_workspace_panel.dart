@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../skill_reading_text.dart';
+
 import 'package:skills_manager/features/skills/presentation/widgets/skill_source_link.dart';
 
 import 'package:skills_manager/features/command_host/presentation/command_line_activity.dart';
@@ -695,7 +697,7 @@ class _DescriptionCard extends StatelessWidget {
 
   Widget _description(BuildContext context) {
     final text = Text(
-      description,
+      reflowSkillDescription(description),
       key: ValueKey(description),
       style: AppTypography.of(context).body.copyWith(height: 1.5),
     );
@@ -1665,35 +1667,38 @@ class _MarkdownPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final source = sourceDocument;
-    if (source != null && translation?.translatedBlocks.isNotEmpty == true) {
-      return AppSelectionArea(
-        child: MarkdownWidget.contentReplacement(
-          key: const Key('skill-markdown'),
-          document: parseTranslationDisplayDocument(
-            documentIdentifier: source.documentIdentifier,
-            content: source.content,
-          ),
-          replacements: translation!.translatedBlocks,
-          theme: AppMarkdownTheme.data(context),
-        ),
-      );
-    }
     if (source == null) {
       return Center(
         key: Key('document-loading'),
         child: CupertinoActivityIndicator(color: AppPalette.of(context).ink),
       );
     }
-    final markdown = parseTranslationDisplayDocument(
+    final draft = translation?.translatedBlocks;
+    final hasDraft = draft != null && draft.isNotEmpty;
+    final document = parseTranslationDisplayDocument(
       documentIdentifier: source.documentIdentifier,
-      content: translation?.activeScope == TranslationScope.fullDocument
+      content:
+          !hasDraft && translation?.activeScope == TranslationScope.fullDocument
           ? translation?.translatedContent ?? source.content
           : source.content,
-    ).markdown;
+    );
+    final replacements = skillReadingReplacements(document, draft ?? const {});
+    if (hasDraft) {
+      return AppSelectionArea(
+        child: MarkdownWidget.contentReplacement(
+          key: const Key('skill-markdown'),
+          document: document,
+          replacements: replacements,
+          theme: AppMarkdownTheme.data(context),
+        ),
+      );
+    }
     return AppSelectionArea(
       child: MarkdownWidget(
         key: const Key('skill-markdown'),
-        markdown: markdown,
+        markdown: replacements.isEmpty
+            ? document.markdown
+            : Markdown.fromString(document.applyReplacements(replacements)),
         theme: AppMarkdownTheme.data(context),
       ),
     );
