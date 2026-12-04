@@ -778,8 +778,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: d5504736fd1dfaf9896859455fafbc19f7db948a
-      resolved-ref: d5504736fd1dfaf9896859455fafbc19f7db948a
+      ref: c358d15c1161905cb9bea937dd7405cf616c2024
+      resolved-ref: c358d15c1161905cb9bea937dd7405cf616c2024
       url: "https://github.com/Feiyu-Liu/next-ui.git"
     source: git
     version: "0.1.0"
@@ -935,14 +935,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.0.6"
-  progressive_blur:
-    dependency: transitive
-    description:
-      name: progressive_blur
-      sha256: "3a8845133b9c67dbd6b49eb14000c2a05d142d6d9ad7281f2d2eb63fba181d37"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.2"
   pub_semver:
     dependency: transitive
     description:

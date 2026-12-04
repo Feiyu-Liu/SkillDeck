@@ -178,3 +178,11 @@ without reading real credentials or building, signing, uploading or tagging:
 ```sh
 python3 -I tool/tests/test_release.py -v
 ```
+
+Intel Macs continue to use the separate `macos-x86_64` target with Skia
+(`FLTEnableImpeller=false`). On macOS x86_64, including Rosetta, the page
+header keeps its veil and skips the progressive blur. Native Apple Silicon
+keeps the blur. On the Intel Mac with integrated graphics,
+Impeller caused visible jank when scrolling and expanding cards. Keep the
+Intel update feed on this target until animation performance qualifies a
+replacement. The Universal target has its own feed.
