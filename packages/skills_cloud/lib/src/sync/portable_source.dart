@@ -49,9 +49,12 @@ final class PortableSource {
        } {
     final uri = Uri.tryParse(origin);
     if (uri == null ||
-        uri.scheme != 'https' ||
         uri.host.isEmpty ||
-        uri.authority.contains('@') ||
+        (uri.scheme != 'https' &&
+            !(uri.scheme == 'http' &&
+                const {'localhost', '127.0.0.1', '::1'}.contains(uri.host) &&
+                origin == uri.origin)) ||
+        origin.contains('@') ||
         uri.path.isNotEmpty ||
         uri.hasQuery ||
         uri.hasFragment ||

@@ -113,6 +113,25 @@ void main() {
     expect(find.text(_ready), findsOneWidget);
   });
 
+  testWidgets('Store confirmation buttons fill both footer columns', (
+    tester,
+  ) async {
+    await f.mount(tester);
+    await f.open(tester, _free);
+    final widths = <double>[];
+    for (final label in ['Cancel', _add]) {
+      final button = find.widgetWithText(AppButton, label);
+      final content = find.descendant(of: button, matching: find.byType(Row));
+      final padding = tester.widget<Padding>(
+        find.ancestor(of: content, matching: find.byType(Padding)).first,
+      );
+      final width = tester.getSize(content).width + padding.padding.horizontal;
+      expect(width, closeTo(tester.getSize(button).width, 1));
+      widths.add(width);
+    }
+    expect(widths.first, closeTo(widths.last, 1));
+  });
+
   testWidgets('holds only the newest cold or warm link behind approval', (
     tester,
   ) async {
@@ -256,6 +275,22 @@ void main() {
       },
     );
   }
+
+  testWidgets('unexpected Add errors stay in the sheet with safe diagnostics', (
+    tester,
+  ) async {
+    await f.mount(tester, cold: Future.value(_free));
+    f.appVersion = () async => throw ArgumentError(f.token);
+    await tester.tap(find.text(_add));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not reach the SkillDeck Store. Try again later.'),
+      findsOneWidget,
+    );
+    expect(find.text('Close'), findsOneWidget);
+    expect(f.logs.join(), contains('store.add'));
+    expect(f.logs.join(), isNot(contains(f.token)));
+  });
 
   for (final (code, occupant, message) in [
     (
@@ -462,6 +497,7 @@ class _Fixture {
   late final ProviderContainer container;
   final observer = SkillsRootObserver();
   Future<void> Function(String path)? beforeRequest;
+  Future<String> Function() appVersion = () async => '1.1.7';
   String? account;
   var readDeviceCalls = 0;
   var configured = true;
@@ -486,7 +522,7 @@ class _Fixture {
       origin: origin,
       authenticatedApi: (_) => api,
       workspace: workspace,
-      appVersion: () async => '1.1.7',
+      appVersion: () => appVersion(),
       locale: () => 'en',
       accountId: () => account,
       entitlements: () => {},

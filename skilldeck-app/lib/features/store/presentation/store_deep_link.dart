@@ -15,6 +15,7 @@ import 'package:skills_manager/features/skills/workspace_finalization_coordinato
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
 import 'package:skills_manager/l10n/app_failure_l10n.dart';
 import 'package:skills_manager/l10n/l10n.dart';
+import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 import 'package:skills_manager/shared/navigation/app_routes.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 import 'package:skills_manager/shared/widgets/app_dialog.dart';
@@ -234,6 +235,7 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
     }
     setState(() => _adding = true);
     widget.onAdding(true);
+    final diagnostics = ref.read(appDiagnosticsProvider);
     final workspace = store.workspace;
     WorkspaceSkill? installed() {
       final name = channel.latest?.manifest.name;
@@ -296,7 +298,12 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
               );
           }
       }
-    } on Exception {
+    } on WorkspaceFailure catch (failure) {
+      if (mounted) setState(() => _failure = failure);
+    } catch (error) {
+      AppDiagnostics.withoutDetails(
+        () => diagnostics.unhandled(error: error, operationKey: 'store.add'),
+      );
       if (mounted) setState(() => _refusal = StoreRefusal.unavailable);
     } finally {
       if (mounted) {
@@ -371,6 +378,7 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
             AppButton(
               label: error == null ? l10n.commonCancel : l10n.commonClose,
               size: NeoButtonSize.large,
+              fullWidth: true,
               onPressed: _adding ? null : _close,
             ),
             if ((channel != null && error == null) || signIn || plans)
@@ -382,6 +390,7 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
                     : l10n.agentsAddAction,
                 style: NeoButtonVariant.primary,
                 size: NeoButtonSize.large,
+                fullWidth: true,
                 loading: _adding,
                 onPressed: _adding
                     ? null
