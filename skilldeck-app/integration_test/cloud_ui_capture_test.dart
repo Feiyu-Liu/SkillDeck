@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:next_ui/next_ui.dart' show MyTopProgressiveBlur;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/gestures.dart';
 import 'package:skills_manager/features/skills/activation_location_providers.dart';
@@ -99,6 +101,7 @@ void main() {
   setUpAll(() async {
     // Capture-only: rapid root replacement can crash Flutter 3.50 native AX traversal.
     binding.platformDispatcher.semanticsEnabledTestValue = false;
+    await MyTopProgressiveBlur.precache();
     await windowManager.ensureInitialized();
     await windowManager.setSize(const Size(800, 600));
     await windowManager.setOpacity(1);
@@ -155,14 +158,19 @@ void main() {
           'note-too-large',
         ])
           ('skill-detail', state),
-        for (final name in [
-          'switch-off',
-          'switch-on',
-          'confirm-one',
-          'confirm-twelve',
-          'inactive-with-skills',
-          'inactive-empty',
+        for (final frame in [
+          'signed-out',
+          'off',
+          'enable',
+          'on',
+          'working',
+          'disable',
+          'received',
+          'detail',
+          'conflict',
         ])
+          ('t96', frame),
+        for (final name in ['inactive-with-skills', 'inactive-empty'])
           ('sync-all-and-inactive', name),
         ('notices', 'storage-limit'),
         ('notices', 'stopped'),
@@ -204,7 +212,7 @@ void main() {
             final syncAllCapture = item == 'sync-all-and-inactive';
             final inactiveListCapture =
                 syncAllCapture && state.startsWith('inactive-');
-            if (syncAllCapture) {
+            if (syncAllCapture || item == 't96') {
               SharedPreferencesAsyncPlatform.instance =
                   InMemorySharedPreferencesAsync.empty();
             }
@@ -227,11 +235,55 @@ void main() {
                 token: service.session(_account),
               ),
             );
-            final runtime = CloudSyncRuntime(
-              accountId: _account,
-              reconciler: cloud.Reconciler(
+            if (item == 't96' && ['enable', 'disable'].contains(state)) {
+              final donor = FakeSyncWorkspace();
+              final sync = cloud.Reconciler(
                 api: cloud.CloudApi(
                   client: service.client,
+                  origin: _origin,
+                  sessions: cloudSessions,
+                ),
+                workspace: donor,
+                state: cloud.InMemorySyncStateStore(),
+                scratchDirectory: scratch.path,
+              );
+              for (final name in ['Review', 'Other Mac Skill']) {
+                final skill = donor.seed(
+                  source: cloud.PortableSource.git(
+                    locator: 'https://example.test/other',
+                  ),
+                  name: name,
+                );
+                await sync.startSyncing(skill.id);
+              }
+              workspace.seed(
+                source: cloud.PortableSource.git(
+                  locator: 'https://example.test/local',
+                ),
+                name: 'Release',
+              );
+            }
+            final runtime = CloudSyncRuntime(
+              accountId: _account,
+              masterEnabled:
+                  item != 't96' ||
+                  !['off', 'enable', 'signed-out'].contains(state),
+              reconciler: cloud.Reconciler(
+                api: cloud.CloudApi(
+                  client: item != 't96'
+                      ? service.client
+                      : MockClient((request) async {
+                          if (request.url.path == '/v0/sync') {
+                            return http.Response(
+                              '{"state":"on","epoch":1}',
+                              200,
+                            );
+                          }
+                          return service.client.get(
+                            request.url,
+                            headers: request.headers,
+                          );
+                        }),
                   origin: _origin,
                   sessions: cloudSessions,
                 ),
@@ -245,6 +297,7 @@ void main() {
             final store = _SessionStore()
               ..failDelete = state == 'sign-out-failed'
               ..failRead = state == 'session-read-failed';
+            if (state == 'signed-out') store.session = null;
             if (state == 'checking-session') {
               store.reading = Completer<cloud.StoredCloudSession?>();
             }
@@ -266,6 +319,13 @@ void main() {
                                 : 'review@example.test',
                           },
                           'session': {'expiresAt': '2027-12-01T00:00:00Z'},
+                        }
+                      : request.url.path == '/v0/billing/account'
+                      ? {
+                          'plan': null,
+                          'status': 'none',
+                          'entitlements': [],
+                          'syncUsedBytes': 12000000,
                         }
                       : {'success': true},
                 ),
@@ -442,6 +502,17 @@ void main() {
             final snapshot = CloudSyncState(
               accountId: _account,
               bootstrapCompleted: true,
+              running: item == 't96' && runtime.masterEnabled,
+              checking: state == 'working',
+              lastFeedCheck: item == 't96'
+                  ? DateTime.now().subtract(const Duration(minutes: 2))
+                  : null,
+              transfer: state == 'working'
+                  ? (current: 1, total: 3, name: 'Review', upload: true)
+                  : null,
+              received: state == 'received'
+                  ? {'skill-0': 1, 'Release': 1}
+                  : const {},
               links: state == 'device-only' || syncAllCapture
                   ? const {}
                   : {
@@ -452,6 +523,12 @@ void main() {
                     },
               applying: state == 'applying' ? const {'skill-0'} : const {},
               outcomes: {
+                if (state == 'conflict')
+                  'skill-0': cloud.SyncNeedsAttention(
+                    cloud.AttentionReason.syncMergeConflict,
+                    deviceName: 'MacBook Pro',
+                    remoteUpdatedAt: DateTime.utc(2026, 11, 29, 14, 10),
+                  ),
                 if (state == 'waiting')
                   'skill-0': const cloud.WaitingToUpload(),
                 if (reason != null || state == 'attention')
@@ -540,9 +617,13 @@ void main() {
               },
             );
             final route =
-                item == 'settings' || (syncAllCapture && !inactiveListCapture)
+                (item == 't96' &&
+                        !['received', 'detail', 'conflict'].contains(state)) ||
+                    item == 'settings' ||
+                    (syncAllCapture && !inactiveListCapture)
                 ? '/settings?section=cloud'
-                : (item == 'skill-detail' ||
+                : (['detail', 'conflict'].contains(state) ||
+                      item == 'skill-detail' ||
                       item == 'note-review' ||
                       item == 'confirmation' ||
                       item == 'conflict-review' ||
@@ -558,7 +639,8 @@ void main() {
                   child: skillsManagerTestApp(
                     browserRepository: browser,
                     workspaceRepository: repository,
-                    catalogAuthority: item == 'new-device'
+                    catalogAuthority:
+                        item == 'new-device' || state == 'received'
                         ? SkillBrowserCatalogAuthority.workspaceSnapshot
                         : SkillBrowserCatalogAuthority.repository,
                     initialLocation: route,
@@ -590,29 +672,23 @@ void main() {
                 ),
               ),
             );
-            await tester.pumpAndSettle();
-            if (syncAllCapture) {
-              if (inactiveListCapture) {
-                await tester.tap(find.byKey(const Key('scope-selector')));
-                await tester.pumpAndSettle();
-                expect(
-                  find.byKey(const Key('scope-option-inactive')),
-                  findsOneWidget,
-                );
-              } else {
-                final toggle = find.byKey(const Key('cloud-sync-all'));
-                expect(toggle, findsOneWidget);
-                if (state != 'switch-off') {
-                  await tester.tap(toggle);
-                  await tester.pumpAndSettle();
-                }
-                if (state.startsWith('confirm-')) {
-                  expect(
-                    find.byKey(const Key('cloud-sync-all-confirm')),
-                    findsOneWidget,
-                  );
-                }
-              }
+            if (state == 'working') {
+              await tester.pump(const Duration(milliseconds: 500));
+              await tester.pump(const Duration(milliseconds: 500));
+            } else {
+              await tester.pumpAndSettle();
+            }
+            if (inactiveListCapture) {
+              await tester.tap(find.byKey(const Key('scope-selector')));
+              await tester.pumpAndSettle();
+              expect(
+                find.byKey(const Key('scope-option-inactive')),
+                findsOneWidget,
+              );
+            }
+            if (item == 't96' && ['enable', 'disable'].contains(state)) {
+              await tester.tap(find.byKey(const Key('cloud-master')));
+              await tester.pumpAndSettle();
             }
             if (item == 'skill-row') expect(find.text('Review'), findsWidgets);
             if (state == 'signing-out' || state == 'sign-out-failed') {

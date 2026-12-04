@@ -1,5 +1,11 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart';
+
+import 'package:skills_manager/shared/widgets/app_dialog.dart';
+import 'package:skills_manager/features/settings/presentation/widgets/settings_layout.dart';
+import 'package:skills_manager/features/skills/presentation/widgets/activation_location_label.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -90,12 +96,14 @@ final class CloudSkillSyncTile extends ConsumerStatefulWidget {
     required this.skillId,
     required this.enabled,
     this.onEditNote,
+    this.publishedAt,
     super.key,
   });
 
   final WorkspaceSkillId skillId;
   final bool enabled;
   final VoidCallback? onEditNote;
+  final DateTime? publishedAt;
 
   @override
   ConsumerState<CloudSkillSyncTile> createState() => _CloudSkillSyncTileState();
@@ -107,62 +115,86 @@ final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
   @override
   Widget build(BuildContext context) {
     final runtime = ref.watch(cloudSyncRuntimeProvider);
-    if (runtime == null) return const SizedBox.shrink();
+    if (runtime == null || !runtime.masterEnabled) {
+      return const SizedBox.shrink();
+    }
     final state = ref.watch(cloudSyncStateProvider).value;
     if (state?.accountId != runtime.accountId) return const SizedBox.shrink();
     final id = widget.skillId.value;
     final status = state!.skill(id);
     final label = context.l10n.cloudSyncToggle;
     final metadata = state.metadataAttention[id];
-    return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppTypography.of(context).sectionLabel),
-                Text(
+    final conflict =
+        status.attention?.reason == AttentionReason.syncMergeConflict;
+    final last = state.lastFeedCheck;
+    final minutes = last == null
+        ? 0
+        : DateTime.now().difference(last).inMinutes;
+    final format = DateFormat.Md(Localizations.localeOf(context).languageCode)
+        .add_Hm();
+    final conflictDetail = [
+      if (widget.publishedAt case final local?)
+        '${context.l10n.cloudThisMac} · ${format.format(local.toLocal())}',
+      [
+        status.attention?.deviceName ?? context.l10n.cloudOtherDevice,
+        if (status.attention?.remoteUpdatedAt case final remote?)
+          format.format(remote.toLocal()),
+      ].join(' · '),
+      context.l10n.cloudConflictPaused,
+    ].join('  ');
+    return SettingsGroup(
+      label: context.l10n.cloudSyncGroup,
+      children: [
+        SettingsRow(
+          title: conflict ? context.l10n.cloudSyncMergeConflict : label,
+          description: conflict
+              ? conflictDetail
+              : [
                   _label(context.l10n, status),
-                  style: AppTypography.of(context).bodyMuted,
+                  if (status.status == CloudSkillSyncStatus.synced &&
+                      minutes > 0)
+                    context.l10n.cloudMinutesAgo(minutes),
+                ].join(' · '),
+          below:
+              runtime.notesEnabled &&
+                  (metadata != null ||
+                      state.metadataWaitingSkillIds.contains(id))
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (state.metadataWaitingSkillIds.contains(id))
+                      Text(context.l10n.cloudMetadataWaiting),
+                    if (metadata != null)
+                      CloudNoteReviewAction(
+                        skillId: id,
+                        runtime: runtime,
+                        attention: metadata,
+                        onEditNote: widget.onEditNote,
+                        enabled:
+                            widget.enabled &&
+                            state.notice != CloudSyncNotice.stopped,
+                      ),
+                  ],
+                )
+              : null,
+          trailing: conflict
+              ? null
+              : AgentActivationSwitch(
+                  key: const Key('cloud-sync-toggle'),
+                  label: label,
+                  on: state.links.containsKey(id),
+                  onChanged:
+                      widget.enabled &&
+                          state.bootstrapCompleted &&
+                          !_changing &&
+                          !state.starting.contains(id) &&
+                          status.status != CloudSkillSyncStatus.applying &&
+                          state.notice != CloudSyncNotice.stopped
+                      ? (enabled) => unawaited(_toggle(runtime, id, enabled))
+                      : null,
                 ),
-                if (state.metadataWaitingSkillIds.contains(id))
-                  Text(
-                    context.l10n.cloudMetadataWaiting,
-                    style: AppTypography.of(context).bodyMuted,
-                  ),
-                if (metadata != null)
-                  CloudNoteReviewAction(
-                    skillId: id,
-                    runtime: runtime,
-                    attention: metadata,
-                    onEditNote: widget.onEditNote,
-                    enabled:
-                        widget.enabled &&
-                        state.notice != CloudSyncNotice.stopped,
-                  ),
-              ],
-            ),
-          ),
-          Semantics(
-            label: label,
-            child: CupertinoSwitch(
-              key: const Key('cloud-sync-toggle'),
-              value: state.links.containsKey(id),
-              onChanged:
-                  widget.enabled &&
-                      state.bootstrapCompleted &&
-                      !_changing &&
-                      !state.starting.contains(id) &&
-                      status.status != CloudSkillSyncStatus.applying &&
-                      state.notice != CloudSyncNotice.stopped
-                  ? (enabled) => unawaited(_toggle(runtime, id, enabled))
-                  : null,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -173,6 +205,18 @@ final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
   ) async {
     setState(() => _changing = true);
     try {
+      if (enabled && !await runtime.eligible(id)) {
+        if (!mounted ||
+            !await showAppConfirmDialog(
+              context: context,
+              icon: LucideIcons.cloudUpload,
+              title: context.l10n.cloudForeign,
+              confirmLabel: context.l10n.cloudEnable,
+            )) {
+          return;
+        }
+      }
+      if (!mounted || ref.read(cloudSyncRuntimeProvider) != runtime) return;
       await runtime.runAction(
         (sync) => enabled ? sync.startSyncing(id) : sync.stopSyncing(id),
       );

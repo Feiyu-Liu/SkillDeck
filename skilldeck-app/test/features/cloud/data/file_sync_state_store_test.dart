@@ -32,6 +32,24 @@ void main() {
     onDiagnostic: diagnostics.add,
   );
 
+  test('account scope survives unlink and purging B preserves A', () async {
+    final a = store(), b = store(accountId: 'other');
+    const local = SyncLink(managedSkillId: 'local', lineageId: 'lineage');
+    expect(await b.eligible('local'), isTrue);
+    await a.put(local);
+    await a.unlink('local');
+    expect(await b.eligible('local'), isFalse);
+    await b.put(local);
+    expect(await b.eligible('local'), isTrue);
+    await b.setFeedCursor('cursor');
+    await b.clearAccount();
+    expect(await b.links(), isEmpty);
+    expect(await b.feedCursor(), isNull);
+    expect(await b.eligible('local'), isFalse);
+    await a.clearAccount();
+    expect(await b.eligible('local'), isTrue);
+  });
+
   test(
     'derives stable opaque source IDs across opens and separates installations',
     () async {
@@ -121,7 +139,11 @@ void main() {
       isEmpty,
     );
     expect(diagnostics, isEmpty);
-    final file = support.listSync(recursive: true).whereType<File>().single;
+    final file = support
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.json'))
+        .single;
     final stored = await file.readAsString();
     for (final value in [
       account,
@@ -140,7 +162,13 @@ void main() {
     expect(await store().links(), isEmpty);
     expect(await store().feedCursor(), isNull);
     expect(await store().exclusions(), isEmpty);
-    expect(support.listSync(recursive: true).whereType<File>(), hasLength(1));
+    expect(
+      support
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.json')),
+      hasLength(1),
+    );
   });
 
   test('upgrades a pre-metadata file and persists the metadata only in its account', () async {
@@ -149,7 +177,11 @@ void main() {
       const SyncLink(managedSkillId: 'skill', lineageId: 'lineage'),
     );
     await old.setFeedCursor('content-cursor');
-    final file = support.listSync(recursive: true).whereType<File>().single;
+    final file = support
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.json'))
+        .single;
     final legacy =
         jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     legacy.remove('metadata');
@@ -187,6 +219,7 @@ void main() {
       final original = support
           .listSync(recursive: true)
           .whereType<File>()
+          .where((file) => file.path.endsWith('.json'))
           .single;
       await original.writeAsString('{"version":1,"links":[');
       final recovered = store();
@@ -196,7 +229,11 @@ void main() {
       expect(await recovered.exclusions(), isEmpty);
       expect(diagnostics, [FileSyncStateDiagnostic.corrupt]);
       expect(await original.exists(), isFalse);
-      final moved = support.listSync(recursive: true).whereType<File>().single;
+      final moved = support
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.invalid'))
+          .single;
       expect(moved.path, endsWith('.invalid'));
       expect(await moved.readAsString(), '{"version":1,"links":[');
       await recovered.setFeedCursor('fresh-from-bootstrap');

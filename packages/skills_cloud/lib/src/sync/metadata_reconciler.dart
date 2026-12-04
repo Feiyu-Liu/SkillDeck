@@ -133,6 +133,13 @@ final class MetadataReconciler {
     bool checkVocabulary = false,
   }) async {
     if (supported != true) return true;
+    links = links
+        .where(
+          (link) =>
+              link.attentionAttempt?.outcome.reason !=
+              AttentionReason.syncMergeConflict,
+        )
+        .toList();
     if (throttled) {
       waitForLinks(links);
       return false;

@@ -19,6 +19,97 @@ import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 final _origin = CloudServiceOrigin.parse('https://cloud.example.test');
 
 void main() {
+  test(
+    'received changes in a feed pass share one dismissible summary',
+    () async {
+      final service = FakeCloudService();
+      addTearDown(service.client.close);
+      final runtime = await _runtime(
+        service,
+        session: service.session('owner'),
+      );
+      service.beforeRequest = (request) async {
+        if (request.url.path == '/v0/feed') {
+          runtime.onReceived('first');
+          runtime.onReceived('second');
+        }
+      };
+      runtime.onReceived('outside-feed');
+      expect((await runtime.watch().first).received, isEmpty);
+      final applied = runtime.watch().firstWhere(
+        (state) => state.received.length == 2,
+      );
+      runtime.start();
+      expect((await applied.timeout(const Duration(seconds: 5))).received, {
+        'first': 1,
+        'second': 1,
+      });
+      runtime.dismissReceived();
+      expect((await runtime.watch().first).received, isEmpty);
+    },
+  );
+
+  test(
+    'turn-off failure keeps the local link, cursor and running account',
+    () async {
+      final service = FakeCloudService();
+      addTearDown(service.client.close);
+      final client = MockClient((request) async {
+        expect(request.url.path, '/v0/sync/off');
+        expect(jsonDecode(request.body), {'epoch': 3});
+        return http.Response('{}', 503);
+      });
+      addTearDown(client.close);
+      final state = InMemorySyncStateStore();
+      await state.put(
+        const SyncLink(managedSkillId: 'local', lineageId: 'lineage'),
+      );
+      await state.setFeedCursor('unchanged');
+      final runtime = await _runtime(
+        service,
+        session: service.session('owner'),
+        state: state,
+        client: client,
+      );
+      await runtime.runAction((sync) async {
+        sync.api.syncEpoch = 3;
+      });
+      expect(await runtime.disable(), isFalse);
+      expect(runtime.masterEnabled, isTrue);
+      expect((await state.links()).single.managedSkillId, 'local');
+      expect(await state.feedCursor(), 'unchanged');
+    },
+  );
+
+  test(
+    'disabled notes and tags skip metadata traffic while content synchronizes',
+    () async {
+      final service = FakeCloudService(supportsMetadata: true);
+      addTearDown(service.client.close);
+      final local = FakeSyncWorkspace();
+      final skill = local.seed(
+        source: PortableSource.git(locator: 'https://example.invalid/skill'),
+        name: 'skill',
+      );
+      final runtime = await _runtime(
+        service,
+        session: service.session('owner'),
+        workspace: local,
+      );
+      await runtime.setNotes(false);
+      await runtime.runAction((sync) => sync.startSyncing(skill.id));
+      expect(
+        service.requests.any(
+          (r) => r.path.contains('metadata') || r.path.startsWith('/v0/tags'),
+        ),
+        isFalse,
+      );
+      expect(service.requests.any((r) => r.path.endsWith('/head')), isTrue);
+      await runtime.setNotes(true);
+      expect(runtime.notesEnabled, isTrue);
+    },
+  );
+
   test('occupant status follows the same remote identity as its actions', () {
     CloudSyncState state({
       Set<String> exclusions = const {},

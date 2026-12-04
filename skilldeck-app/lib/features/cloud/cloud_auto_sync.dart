@@ -10,17 +10,14 @@ import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
 
-final cloudSyncAllProvider = AsyncNotifierProvider<CloudSyncAll, bool>(
-  CloudSyncAll.new,
+final cloudAutoSyncProvider = AsyncNotifierProvider<CloudAutoSync, bool>(
+  CloudAutoSync.new,
 );
 
-final class CloudSyncAll extends AsyncNotifier<bool> {
-  void Function(Iterable<String>)? _queueStarts;
-
+final class CloudAutoSync extends AsyncNotifier<bool> {
   @override
   Future<bool> build() async {
     final currentRef = ref;
-    _queueStarts = null;
     final account = ref.watch(
       cloudSignInViewModelProvider.select(
         (value) => value.value?.verifiedAccount?.id,
@@ -72,12 +69,11 @@ final class CloudSyncAll extends AsyncNotifier<bool> {
       unawaited(flush());
     }
 
-    _queueStarts = queueStarts;
-
     ref.listen(workspaceSnapshotProvider, (previous, current) {
       final before = previous?.value;
       final after = current.value;
-      if (before == null ||
+      if (ref.read(cloudSyncRuntimeProvider)?.masterEnabled != true ||
+          before == null ||
           after == null ||
           state.isLoading ||
           state.value != true) {
@@ -88,6 +84,12 @@ final class CloudSyncAll extends AsyncNotifier<bool> {
       queueStarts(latest.difference(existing));
     });
     // Batch status updates must not immediately retry their own failures.
+    ref.listen(cloudSyncRuntimeProvider, (old, next) {
+      if (old != next) {
+        enablement++;
+        pending.clear();
+      }
+    });
     ref.listen(cloudSyncStateProvider.select(isReady), (_, ready) {
       if (ready) unawaited(flush());
     });
@@ -104,11 +106,7 @@ final class CloudSyncAll extends AsyncNotifier<bool> {
         false;
   }
 
-  Future<void> setEnabled(
-    String account,
-    bool enabled, {
-    List<String> confirmed = const [],
-  }) async {
+  Future<void> setEnabled(String account, bool enabled) async {
     final currentRef = ref;
     final origin = currentRef.read(cloudOriginProvider);
     final currentAccount = currentRef
@@ -117,8 +115,6 @@ final class CloudSyncAll extends AsyncNotifier<bool> {
         ?.verifiedAccount
         ?.id;
     if (origin == null || account != currentAccount) return;
-    final workspace = currentRef.read(workspaceSnapshotProvider).value;
-    final knownIds = workspace?.skills.map((skill) => skill.id.value).toSet();
     try {
       await SharedPreferencesAsync().setBool(
         _key(origin.toString(), account),
@@ -129,21 +125,10 @@ final class CloudSyncAll extends AsyncNotifier<bool> {
     }
     if (!currentRef.mounted) return;
     state = AsyncData(enabled);
-    if (!enabled) return;
-
-    final latest = currentRef.read(workspaceSnapshotProvider).value;
-    final latestIds =
-        latest?.skills.map((skill) => skill.id.value).toSet() ??
-        const <String>{};
-    final additions = knownIds == null
-        ? const <String>{}
-        : latestIds.difference(knownIds);
-    final ids = {...confirmed.where(latestIds.contains), ...additions};
-    _queueStarts?.call(ids);
   }
 
   String _key(String origin, String account) {
     final scope = sha256.convert(utf8.encode(jsonEncode([origin, account])));
-    return 'agent_skills.cloud.sync_all.$scope';
+    return 'agent_skills.cloud.auto_sync.$scope';
   }
 }

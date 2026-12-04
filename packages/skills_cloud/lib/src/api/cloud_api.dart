@@ -24,7 +24,40 @@ final class CloudApi {
     required this._client,
     required this.origin,
     required this._sessions,
+    this.syncEpoch,
+    this.onEpochChanged,
   });
+  int? syncEpoch;
+  final void Function()? onEpochChanged;
+  CloudApi atEpoch(int epoch) => CloudApi(
+    client: _client,
+    origin: origin,
+    sessions: _sessions,
+    syncEpoch: epoch,
+  );
+  static ({bool enabled, int epoch}) _syncState(Object? value) {
+    final data = jsonObject(value);
+    final enabled = switch (data['state']) {
+      'on' => true,
+      'off' => false,
+      _ => throw const FormatException('cloud_protocol'),
+    };
+    return (enabled: enabled, epoch: positive(data['epoch']));
+  }
+
+  Future<CloudApiResult<({bool enabled, int epoch})>> readSyncState({
+    Future<void>? abortTrigger,
+  }) => _json('GET', '/v0/sync', _syncState, abortTrigger: abortTrigger);
+  Future<CloudApiResult<({bool enabled, int epoch})>> setSyncState(
+    bool enabled,
+    int epoch,
+  ) => _json(
+    'POST',
+    enabled ? '/v0/sync/on' : '/v0/sync/off',
+    _syncState,
+    body: {'epoch': epoch},
+  );
+
   final http.Client _client;
   final CloudServiceOrigin origin;
   final CloudSessionStore _sessions;
@@ -39,6 +72,7 @@ final class CloudApi {
     String? cursor,
     int limit = 100,
     bool includeMetadata = false,
+    Future<void>? abortTrigger,
   }) => _json(
     'GET',
     '/v0/library',
@@ -52,6 +86,7 @@ final class CloudApi {
       }
       return page;
     },
+    abortTrigger: abortTrigger,
     query: {
       'cursor': ?cursor,
       'limit': '$limit',
@@ -265,12 +300,14 @@ final class CloudApi {
     Map<String, String>? query,
     Map<String, Object?>? body,
     bool authenticated = true,
+    Future<void>? abortTrigger,
   }) async {
     final session = authenticated ? await _session() : null;
     if (authenticated && session == null) return const ApiSignInRequired();
     final request = http.AbortableRequest(
       method,
       origin.resolve(path).replace(queryParameters: query),
+      abortTrigger: abortTrigger,
     )..followRedirects = false;
     if (session != null) {
       request.headers['authorization'] = 'Bearer ${session.token}';
@@ -287,6 +324,17 @@ final class CloudApi {
     T Function(Object?) decode,
   ) async {
     try {
+      final path = request.url.path;
+      if (syncEpoch != null &&
+          (path == '/v0/library' ||
+              path == '/v0/feed' ||
+              (request.method != 'GET' &&
+                  (path == '/v0/lineages' ||
+                      path.startsWith('/v0/lineages/') ||
+                      path == '/v0/tags' ||
+                      path.startsWith('/v0/tags/'))))) {
+        request.headers['SkillDeck-Sync-Epoch'] = syncEpoch.toString();
+      }
       final response = await _client.send(request);
       return await _jsonResponse(response, decode, request);
     } on FormatException {
@@ -351,6 +399,11 @@ final class CloudApi {
       return CloudApiSuccess(decode(value), retryAfter: delay);
     }
     final error = jsonObject(value), code = jsonString(error['error']);
+    if (response.statusCode == 409 && code == 'syncEpochChanged') {
+      _syncState(error);
+      onEpochChanged?.call();
+      return const ApiSyncEpochChanged();
+    }
     if (!_allowedErrors(request).contains(code)) {
       return const ApiUnavailable(CloudFailureCode.protocol);
     }

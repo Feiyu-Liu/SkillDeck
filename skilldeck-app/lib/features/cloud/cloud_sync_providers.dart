@@ -131,7 +131,17 @@ final class CloudSyncRuntimeController
         if (accountId == null) return;
         try {
           final support = await getApplicationSupportDirectory();
+          final scope = sha256.convert(
+            utf8.encode(jsonEncode([origin.toString(), accountId])),
+          );
+          final prefs = SharedPreferencesAsync();
+          final epochKey = 'agent_skills.cloud.epoch.$scope';
+          final savedEpoch = await prefs.getInt(epochKey);
+          if (!_active(epoch)) return;
+          CloudSyncRuntime? skillRuntime;
           final api = CloudApi(
+            onEpochChanged: () => skillRuntime?.remoteEpochChanged(),
+            syncEpoch: savedEpoch != null && savedEpoch > 0 ? savedEpoch : null,
             client: client,
             origin: origin,
             sessions: ref.read(cloudAccountSessionStoreProvider(accountId)),
@@ -225,17 +235,39 @@ final class CloudSyncRuntimeController
               context: {'code': code.name},
             ),
           );
+          // A crash after recording off but before cleanup must resume cleanup
+          // before a new enrollment can use this account's old cursors.
+          if (savedEpoch != null && savedEpoch <= 0) await store.clearAccount();
           late final CloudSyncRuntime runtime;
           runtime = CloudSyncRuntime(
             accountId: accountId,
+            masterEnabled: api.syncEpoch != null,
+            remoteOff: savedEpoch == -1,
+            saveNotes: (value) =>
+                prefs.setBool('agent_skills.cloud.notes.$scope', value),
+            saveEpoch: (value) async {
+              await store.clearAccount(clearScope: false);
+              await prefs.setInt(epochKey, value);
+            },
+            purge: (remote) async {
+              await prefs.setInt(epochKey, remote ? -1 : 0);
+              await store.clearAccount();
+              if (_active(epoch)) restart();
+            },
             rebaselineTagsOnStart: explicitSignIn,
             reconciler: Reconciler(
               api: api,
               state: store,
+              isEligible: store.eligible,
+              onTransfer: (name, upload) => runtime.transfer(name, upload),
+              notesEnabled:
+                  await prefs.getBool('agent_skills.cloud.notes.$scope') ??
+                  true,
               workspace: WorkspaceSyncAdapter(
                 repository: repository,
                 deviceLabel: label,
                 deviceIdentity: identity,
+                onReceived: (id) => runtime.onReceived(id),
                 onApplying: (id, applying) => runtime.onApplying(id, applying),
               ),
               scratchDirectory: p.join(support.path, 'cloud', 'scratch'),
@@ -251,6 +283,11 @@ final class CloudSyncRuntimeController
             onSignInRequired: onSignInRequired,
             onFeedCheck: _resources?.check,
           );
+          if (!_active(epoch)) {
+            await runtime.close();
+            return;
+          }
+          skillRuntime = runtime;
           _current = runtime;
           state = (runtime: runtime, startupFailed: false);
           runtime.start();

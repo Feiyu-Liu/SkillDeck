@@ -49,7 +49,15 @@ final class Reconciler {
     required this.state,
     required this.scratchDirectory,
     this.onEntitlementsChanged,
+    this.isEligible,
+    this.notesEnabled = true,
+    this.onTransfer,
   });
+  final Future<bool> Function(String id)? isEligible;
+  Future<bool> eligible(String id) async => await isEligible?.call(id) ?? true;
+
+  final void Function(String name, bool upload)? onTransfer;
+  bool notesEnabled;
   final CloudApi api;
   final SyncWorkspace workspace;
   final SyncStateStore state;
@@ -65,6 +73,7 @@ final class Reconciler {
       Map.unmodifiable(_metadata.vocabularyAttention);
   Set<String> get metadataWaitingSkillIds =>
       Set.unmodifiable(_metadata.waitingSkillIds);
+  bool get _syncMetadata => notesEnabled && _metadata.supported == true;
   bool get metadataUnavailable => _metadata.supported == false;
 
   Future<void> rebaselineTagEligibility() => _metadata.rebaseline();
@@ -172,9 +181,10 @@ final class Reconciler {
         )
         .toList();
     final metadataReady =
-        _metadata.supported == true &&
-        (await state.metadataState()).bootstrapped;
-    if (_metadata.supported == null && await state.feedCursor() != null) {
+        _syncMetadata && (await state.metadataState()).bootstrapped;
+    if (notesEnabled &&
+        _metadata.supported == null &&
+        await state.feedCursor() != null) {
       // On restart, keep local metadata edits discoverable until the first
       // Feed Check establishes whether this service supports metadata.
       return success
@@ -190,7 +200,7 @@ final class Reconciler {
       );
       success = settled && success;
     }
-    if (success && (!(_metadata.supported == true) || metadataReady)) {
+    if (success && (!_syncMetadata || metadataReady)) {
       await state.setWorkspaceCursor(changes.cursor);
     }
     return success
@@ -227,8 +237,7 @@ final class Reconciler {
         return FeedCheckResult.failure(retryAfter: _retryAfter);
       }
       if (support is ApiUnavailable) success = false;
-      if (_metadata.supported == true &&
-          !(await state.metadataState()).bootstrapped) {
+      if (_syncMetadata && !(await state.metadataState()).bootstrapped) {
         final initialized = await _bootstrap(metadataOnly: true);
         success = initialized.completed && success;
         if (_metadata.throttled) {
@@ -308,8 +317,7 @@ final class Reconciler {
         _record(outcomeId, outcome);
         pageSettled = _settled(outcome) && pageSettled;
       }
-      if (_metadata.supported == true &&
-          (await state.metadataState()).bootstrapped) {
+      if (_syncMetadata && (await state.metadataState()).bootstrapped) {
         final versions = (await state.metadataState()).lineages;
         final metadataIds = {
           ...newLinks,
@@ -366,7 +374,7 @@ final class Reconciler {
   Future<void> _syncSingleSkillMetadata(String skillId) async {
     if (_metadata.supported == null) await _probeMetadata();
     final link = await _link(skillId);
-    if (_metadata.supported == true && link?.lineageId != null) {
+    if (_syncMetadata && link?.lineageId != null) {
       await _metadata.syncBatch([link!]);
     }
   }
@@ -377,7 +385,7 @@ final class Reconciler {
   }
 
   Future<CloudApiResult<TagVocabulary>?> _probeMetadata() async {
-    if (_metadata.supported == true) return null;
+    if (!notesEnabled || _metadata.supported == true) return null;
     final result = await _metadata.probe();
     if (result is CloudApiSuccess<TagVocabulary>) {
       await _metadata.restoreAttention();
@@ -394,10 +402,15 @@ final class Reconciler {
     bool skipUnchangedAttention = false,
   }) async {
     var link = initial;
+    final blocked = initial.attentionAttempt?.outcome;
     for (var attempt = 0; attempt < 3; attempt++) {
       var local = await workspace.inspectRevisionSelections(
         link.managedSkillId,
       );
+      if (blocked?.reason == AttentionReason.syncMergeConflict &&
+          local?.effective == initial.attentionAttempt?.effective) {
+        return blocked!;
+      }
       if (link.lineageId == null) {
         if (local == null) {
           await _unlink(link.managedSkillId, link.lineageId);
@@ -572,6 +585,7 @@ final class Reconciler {
               SyncNeedsAttention(
                 AttentionReason.syncMergeConflict,
                 deviceName: head.deviceName,
+                remoteUpdatedAt: remote.updatedAt,
               ),
             );
           case WorkspaceApplyFailed(code: WorkspaceFailureCode.staleSnapshot):
@@ -698,6 +712,7 @@ final class Reconciler {
   }) async {
     final path = await _scratch();
     try {
+      onTransfer?.call(local.declaredName, true);
       final export = await workspace.exportRevisionPack(local.id, path);
       if (export is! WorkspaceExported) _workspaceDefect();
       final file = File(path);
@@ -763,6 +778,7 @@ final class Reconciler {
   ) async {
     final path = await _scratch(), head = remote.head!;
     try {
+      onTransfer?.call(head.declaredName, false);
       final result = await api.downloadPack(
         remote.id,
         generation: remote.generation,
@@ -813,7 +829,9 @@ final class Reconciler {
       }
       return WaitingToUpload(retryAfter: result.retryAfter);
     }
-    if (result is ApiSignInRequired || result is ApiStorageLimitReached) {
+    if (result is ApiSyncEpochChanged ||
+        result is ApiSignInRequired ||
+        result is ApiStorageLimitReached) {
       final outcome = SyncAccountCondition(result as CloudApiError);
       if (_accountCondition?.condition is! ApiSignInRequired) {
         _accountCondition = outcome;
@@ -828,6 +846,91 @@ final class Reconciler {
   Future<String> _scratch() async {
     await Directory(scratchDirectory).create(recursive: true);
     return '$scratchDirectory/${_uuid()}.pack';
+  }
+
+  /// Read-only comparison for an explicit enable gesture. The caller cancels
+  /// the HTTP request when its dialog is dismissed or its account changes.
+  Future<
+    ({
+      int epoch,
+      bool enabled,
+      Set<String> uploads,
+      int downloads,
+      int conflicts,
+      int remoteCount,
+    })
+  >
+  preview(Future<void> cancel) async {
+    var cancelled = false;
+    cancel.then((_) => cancelled = true);
+    void check() {
+      if (cancelled) throw StateError('sync_preview_cancelled');
+    }
+
+    final status = await api.readSyncState(abortTrigger: cancel);
+    if (status is! CloudApiSuccess<({bool enabled, int epoch})>) {
+      throw StateError('sync_preview_failed');
+    }
+    check();
+    final remote = <Lineage>[];
+    final scoped = api.atEpoch(status.value.epoch);
+    String? cursor, feedCursor;
+    final seen = <String>{};
+    while (status.value.enabled) {
+      final result = await scoped.listLibrary(
+        cursor: cursor,
+        limit: 500,
+        abortTrigger: cancel,
+      );
+      check();
+      if (result is! CloudApiSuccess<LibraryPage>) {
+        throw StateError('sync_preview_failed');
+      }
+      final page = result.value;
+      if (feedCursor != null && page.feedCursor != feedCursor) {
+        throw StateError('sync_preview_failed');
+      }
+      feedCursor = page.feedCursor;
+      remote.addAll(
+        page.lineages.where(
+          (row) => row.state == LineageState.live && row.head != null,
+        ),
+      );
+      cursor = page.next;
+      if (cursor == null) break;
+      if (!seen.add(cursor)) throw StateError('sync_preview_failed');
+    }
+    final locals = await workspace.listSkills();
+    final uploads = <String>{};
+    for (final local in locals) {
+      if (await eligible(local.id)) uploads.add(local.id);
+    }
+    var downloads = 0, conflicts = 0;
+    for (final row in remote) {
+      final head = row.head!;
+      final key = workspace.slotKeyForName(head.declaredName);
+      final local = locals.where((s) => s.slotKey == key).firstOrNull;
+      if (local == null) {
+        downloads++;
+      } else if (await eligible(local.id)) {
+        uploads.remove(local.id);
+        final source = _readPortableSource(row);
+        if (local.effective != head.effective ||
+            source == null ||
+            !local.source.sameSourceAs(source)) {
+          conflicts++;
+        }
+      }
+    }
+    check();
+    return (
+      epoch: status.value.epoch,
+      enabled: status.value.enabled,
+      uploads: uploads,
+      downloads: downloads,
+      conflicts: conflicts,
+      remoteCount: remote.length,
+    );
   }
 
   Future<SyncBootstrap> bootstrap({bool reset = false}) {
@@ -848,7 +951,7 @@ final class Reconciler {
     if (support is ApiSignInRequired) {
       return SyncBootstrap._unavailable(_accountCondition);
     }
-    final includeMetadata = _metadata.supported == true;
+    final includeMetadata = _syncMetadata;
     final library = <Lineage>[];
     final lineageMetadata = <String, LineageMetadata>{};
     TagVocabulary? vocabulary;
@@ -912,7 +1015,7 @@ final class Reconciler {
         observed: lineageMetadata,
         vocabulary: vocabulary,
       );
-      if (metadataSettled && _metadata.supported == true) {
+      if (metadataSettled && _syncMetadata) {
         final saved = await state.metadataState();
         if (!saved.bootstrapped) {
           await state.setMetadataState(saved.copyWith(bootstrapped: true));
@@ -982,15 +1085,20 @@ final class Reconciler {
         managedSkillId: null,
       );
     }
+    final slot = workspace.slotKeyForName(head.declaredName);
     final existing = (await workspace.listSkills())
-        .where(
-          (s) =>
-              s.source.sameSourceAs(source) &&
-              s.slotKey == workspace.slotKeyForName(head.declaredName) &&
-              s.effective == head.effective,
-        )
+        .where((skill) => skill.slotKey == slot)
         .firstOrNull;
-    if (existing != null) {
+    if (existing != null && !await eligible(existing.id)) {
+      return (
+        outcome: const SkillDeviceOnly(),
+        installed: null,
+        managedSkillId: null,
+      );
+    }
+    if (existing != null &&
+        existing.source.sameSourceAs(source) &&
+        existing.effective == head.effective) {
       if ((await state.links()).any((l) => l.managedSkillId == existing.id)) {
         return (
           outcome: SyncNeedsAttention(
@@ -1039,7 +1147,7 @@ final class Reconciler {
       :final managedSkillId,
       :final sourceEpoch,
     )) {
-      if (_metadata.supported == true) {
+      if (_syncMetadata) {
         await _metadata.installed(managedSkillId, remote.id);
       }
       await _remember(

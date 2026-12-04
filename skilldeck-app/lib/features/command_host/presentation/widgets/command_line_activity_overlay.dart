@@ -9,6 +9,9 @@ import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/navigation/app_routes.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 
+import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
+import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
+
 import '../command_line_activity.dart';
 
 /// Shows what the command line is doing, floating over the content panel.
@@ -23,7 +26,13 @@ class CommandLineActivityOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activity = ref.watch(commandLineActivityProvider);
+    final received = ref.watch(
+      cloudSyncStateProvider.select((state) => state.value?.received),
+    );
     final child = switch (activity) {
+      null when received != null && received.isNotEmpty => _ReceivedSummary(
+        received,
+      ),
       null => const SizedBox.shrink(key: ValueKey('command-line-idle')),
       final value when !value.finished => _RunningIndicator(
         key: const Key('command-line-running'),
@@ -102,6 +111,68 @@ NeoButtonVisualStyle _withShadow(
   hoverOverlayColor: style.hoverOverlayColor,
   hoverForegroundColor: style.hoverForegroundColor,
 );
+
+class _ReceivedSummary extends ConsumerWidget {
+  const _ReceivedSummary(this.changes);
+  final Map<String, int> changes;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final skills = ref.watch(workspaceSnapshotProvider).value?.skills;
+    final changed =
+        skills?.where((s) => changes.containsKey(s.id.value)).toList() ?? [];
+    final count = changes.values.fold(0, (sum, n) => sum + n);
+    return NeoSurface(
+      style: _neoStyle(context, NeoButtonVariant.secondary),
+      borderRadius: _panelRadius,
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      child: Row(
+        children: [
+          Icon(LucideIcons.cloudCheck, color: AppPalette.of(context).success),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.l10n.cloudReceived(count),
+                  style: AppTypography.of(context).control,
+                ),
+                if (changed.isNotEmpty)
+                  Text(
+                    changed
+                        .map(
+                          (s) => context.l10n.cloudChangeUpdated(s.displayName),
+                        )
+                        .join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.of(context).caption,
+                  ),
+              ],
+            ),
+          ),
+          AppButton(
+            label: context.l10n.cloudView,
+            size: NeoButtonSize.small,
+            onPressed: () {
+              ref.read(cloudSyncRuntimeProvider)?.dismissReceived();
+              if (changes.length == 1 && changed.length == 1) {
+                context.goNamed(
+                  AppRouteNames.skillDetail,
+                  pathParameters: {'skillId': changed.single.id.value},
+                );
+              } else {
+                context.go(AppRoutePaths.installed);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _RunningIndicator extends ConsumerWidget {
   const _RunningIndicator({required this.activity, super.key});

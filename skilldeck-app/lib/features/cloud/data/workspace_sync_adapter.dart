@@ -22,12 +22,14 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
     required String deviceLabel,
     required CloudDeviceIdentity deviceIdentity,
     void Function(String skillId, bool applying)? onApplying,
+    this.onReceived,
   }) : _repository = repository,
        _deviceLabel = deviceLabel,
        _deviceIdentity = deviceIdentity,
        _onApplying = onApplying;
 
   final SkillsWorkspaceRepository _repository;
+  final void Function(String skillId)? onReceived;
   final String _deviceLabel;
   final CloudDeviceIdentity _deviceIdentity;
   final void Function(String skillId, bool applying)? _onApplying;
@@ -139,6 +141,7 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
         note: note,
         tagIds: tagIds,
       ),
+      managedSkillId: managedSkillId,
     );
   }
 
@@ -347,6 +350,19 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
     if (managedSkillId != null) _onApplying?.call(managedSkillId, true);
     try {
       final completion = await _repository.applyRemoteState(change).completed;
+      if (completion case WorkspaceCompleted(:final value)) {
+        final changed = switch (value.kind) {
+          WorkspaceRemoteResultKind.fastForwarded ||
+          WorkspaceRemoteResultKind.merged ||
+          WorkspaceRemoteResultKind.installed ||
+          WorkspaceRemoteResultKind.removed ||
+          WorkspaceRemoteResultKind.sourceReplaced ||
+          WorkspaceRemoteResultKind.metadataApplied => true,
+          _ => false,
+        };
+        final id = value.skillId?.value ?? managedSkillId;
+        if (changed && id != null) onReceived?.call(id);
+      }
       return switch (completion) {
         WorkspaceCompleted(:final value) => switch (value.kind) {
           WorkspaceRemoteResultKind.noChange => cloud.WorkspaceNoChange(

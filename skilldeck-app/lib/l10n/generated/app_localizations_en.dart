@@ -136,7 +136,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not remove the saved session. Try again.';
 
   @override
-  String get cloudSyncToggle => 'Sync to Cloud';
+  String get cloudSyncToggle => 'Sync to other devices';
 
   @override
   String get cloudSyncDeviceOnly => 'Device Only';
@@ -217,7 +217,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Another device updated this Skill. You have a Draft here, so the update is waiting.';
 
   @override
-  String get cloudSyncMergeConflict => 'This Skill was changed on two devices.';
+  String get cloudSyncMergeConflict => 'Both Macs changed this Skill.';
 
   @override
   String get cloudSyncRemovedWithDraft =>
@@ -3356,34 +3356,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Logos, colours, fonts and other Resources sync with your SkillDeck account.';
 
   @override
-  String get cloudSyncAllTitle => 'Sync all Skills';
-
-  @override
-  String get cloudSyncAllOn =>
-      'Every Skill on this Mac syncs, including ones you add later. You can still turn off sync for a single Skill.';
-
-  @override
-  String get cloudSyncAllOff => 'Only the Skills you turn on sync.';
-
-  @override
-  String cloudSyncAllConfirmTitle(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Sync $count Skills?',
-      one: 'Sync 1 Skill?',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get cloudSyncAllConfirm =>
-      'They upload to SkillDeck Cloud and appear on your other Macs.';
-
-  @override
-  String get cloudSyncAllConfirmAction => 'Sync';
-
-  @override
   String installedMatchesIn(int count, String option) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3444,4 +3416,175 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storeLinkSeePlans => 'See plans';
+
+  @override
+  String cloudReceived(Object count) {
+    return 'Synced $count changes from other devices';
+  }
+
+  @override
+  String cloudChangeUpdated(Object name) {
+    return '$name updated';
+  }
+
+  @override
+  String get cloudOtherDevice => 'Other device';
+
+  @override
+  String get cloudConflictPaused =>
+      'Sync for this Skill is paused until you resolve the conflict.';
+
+  @override
+  String get cloudSyncGroup => 'Sync';
+
+  @override
+  String cloudMinutesAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes ago',
+      one: '1 minute ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudUploadProgress(Object current, Object name, Object total) {
+    return '$current / $total · Uploading $name';
+  }
+
+  @override
+  String cloudDownloadProgress(Object current, Object name, Object total) {
+    return '$current / $total · Downloading $name';
+  }
+
+  @override
+  String get cloudMaster => 'Sync on this Mac';
+
+  @override
+  String get cloudMasterOff =>
+      'Turning sync off deletes cloud data. Your Skills stay on this Mac.';
+
+  @override
+  String get cloudMasterOn =>
+      'This Mac uploads your changes and receives changes from your other devices.';
+
+  @override
+  String get cloudEnableTitle => 'Turn on sync on this Mac?';
+
+  @override
+  String get cloudCompare =>
+      'SkillDeck compares the Skills on this Mac with your cloud library.';
+
+  @override
+  String cloudUploads(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Upload $count Skills found only on this Mac',
+      one: 'Upload 1 Skill found only on this Mac',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDownloads(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Download $count Skills from other devices',
+      one: 'Download 1 Skill from another device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudConflicts(Object count) {
+    return '$count Skills share a name but differ. Choose which version to keep after enabling sync.';
+  }
+
+  @override
+  String get cloudAuto => 'Automatically sync newly added Skills';
+
+  @override
+  String get cloudAutoHint =>
+      'When off, new Skills stay on this Mac. Turn on sync for any Skill in its details.';
+
+  @override
+  String get cloudAutoCheck => 'Also sync Skills I add later';
+
+  @override
+  String get cloudEnable => 'Turn on sync';
+
+  @override
+  String get cloudDelete => 'Turn off and delete';
+
+  @override
+  String get cloudDeleteTitle => 'Turn off sync and delete cloud data?';
+
+  @override
+  String get cloudDeleteWarning =>
+      'SkillDeck will delete your account’s cloud sync data. This cannot be undone.';
+
+  @override
+  String cloudDeleteCount(Object count, Object size) {
+    return 'Delete $count cloud Skills and their sync records ($size)';
+  }
+
+  @override
+  String get cloudKeepHere => 'All Skills stay on this Mac';
+
+  @override
+  String get cloudKeepOthers =>
+      'Other devices will stop syncing and keep their local Skills';
+
+  @override
+  String get cloudRemoteOff =>
+      'Sync was turned off on another device and the cloud data was deleted. All Skills on this Mac have been kept.';
+
+  @override
+  String get cloudForeign =>
+      'This Skill came from another account. Sync it to the current account?';
+
+  @override
+  String get cloudContentGroup => 'Sync content';
+
+  @override
+  String get cloudContent => 'Skill content';
+
+  @override
+  String get cloudFiles => 'Skill files and version history.';
+
+  @override
+  String get cloudNotes => 'Notes and tags';
+
+  @override
+  String get cloudNotesHint => 'Notes you write and tags you assign to Skills.';
+
+  @override
+  String get cloudCurrent => 'Up to date';
+
+  @override
+  String get cloudWorking => 'Syncing…';
+
+  @override
+  String cloudSyncedCount(Object count) {
+    return '$count Skills synced';
+  }
+
+  @override
+  String get cloudThisDevice => 'Skills only on this device';
+
+  @override
+  String cloudDeviceCount(Object count) {
+    return '$count Skills stay on this Mac.';
+  }
+
+  @override
+  String get cloudView => 'View';
+
+  @override
+  String cloudUsage(Object size) {
+    return '$size used';
+  }
 }

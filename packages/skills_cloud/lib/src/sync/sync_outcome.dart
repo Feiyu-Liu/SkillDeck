@@ -38,9 +38,15 @@ enum AttentionReason {
 }
 
 final class SyncNeedsAttention extends SyncOutcome {
-  const SyncNeedsAttention(this.reason, {this.deviceName, this.occupant});
+  const SyncNeedsAttention(
+    this.reason, {
+    this.deviceName,
+    this.occupant,
+    this.remoteUpdatedAt,
+  });
   final AttentionReason reason;
   final String? deviceName, occupant;
+  final DateTime? remoteUpdatedAt;
 }
 
 final class SyncAccountCondition extends SyncOutcome {

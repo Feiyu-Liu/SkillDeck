@@ -133,7 +133,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSignOutFailed => '无法移除已保存的登录会话，请重试。';
 
   @override
-  String get cloudSyncToggle => '同步到云端';
+  String get cloudSyncToggle => '同步到其他设备';
 
   @override
   String get cloudSyncDeviceOnly => '仅此设备';
@@ -205,7 +205,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncIncomingDraft => '另一台设备更新了此 Skill。这里有草稿，所以更新还在等待。';
 
   @override
-  String get cloudSyncMergeConflict => '此 Skill 在两台设备上都有修改。';
+  String get cloudSyncMergeConflict => '两台 Mac 都修改了此 Skill';
 
   @override
   String get cloudSyncRemovedWithDraft => '另一台设备已删除此 Skill，这里还有未发布的草稿。';
@@ -237,7 +237,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudReviewIncoming => '查看更新';
 
   @override
-  String get cloudReviewConflict => '解决冲突';
+  String get cloudReviewConflict => '处理冲突';
 
   @override
   String get cloudRemoveHere => '从这台设备移除';
@@ -3073,27 +3073,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudResourceSyncDetail => '标志、颜色、字体等素材会与你的 SkillDeck 账号同步。';
 
   @override
-  String get cloudSyncAllTitle => '同步所有 Skill';
-
-  @override
-  String get cloudSyncAllOn =>
-      '这台 Mac 上的所有 Skill 都会同步，包括之后添加的。你仍可以单独关闭某个 Skill 的同步。';
-
-  @override
-  String get cloudSyncAllOff => '只同步你单独打开的 Skill。';
-
-  @override
-  String cloudSyncAllConfirmTitle(int count) {
-    return '要同步 $count 个 Skill 吗？';
-  }
-
-  @override
-  String get cloudSyncAllConfirm => '它们会上传到 SkillDeck Cloud，并出现在你的其他 Mac 上。';
-
-  @override
-  String get cloudSyncAllConfirmAction => '同步';
-
-  @override
   String installedMatchesIn(int count, String option) {
     return '在「$option」中找到 $count 个结果';
   }
@@ -3139,4 +3118,148 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get storeLinkSeePlans => '查看方案';
+
+  @override
+  String cloudReceived(Object count) {
+    return '已从其他设备同步 $count 个更改';
+  }
+
+  @override
+  String cloudChangeUpdated(Object name) {
+    return '$name 已更新';
+  }
+
+  @override
+  String get cloudOtherDevice => '其他设备';
+
+  @override
+  String get cloudConflictPaused => '处理前不会上传或接收此 Skill 的更改。';
+
+  @override
+  String get cloudSyncGroup => '同步';
+
+  @override
+  String cloudMinutesAgo(num count) {
+    return '$count 分钟前';
+  }
+
+  @override
+  String cloudUploadProgress(Object current, Object name, Object total) {
+    return '$current / $total · 正在上传 $name';
+  }
+
+  @override
+  String cloudDownloadProgress(Object current, Object name, Object total) {
+    return '$current / $total · 正在下载 $name';
+  }
+
+  @override
+  String get cloudMaster => '在这台 Mac 上同步';
+
+  @override
+  String get cloudMasterOff => '关闭同步会删除云端数据。Skill 都保留在这台 Mac 上。';
+
+  @override
+  String get cloudMasterOn => '开启后，这台 Mac 会上传自己的更改，也会接收其他设备的更改。';
+
+  @override
+  String get cloudEnableTitle => '在这台 Mac 上开启同步？';
+
+  @override
+  String get cloudCompare => 'SkillDeck 先比较这台 Mac 和云端的 Skill，结果如下。';
+
+  @override
+  String cloudUploads(num count) {
+    return '上传 $count 个只在这台 Mac 上的 Skill';
+  }
+
+  @override
+  String cloudDownloads(num count) {
+    return '下载 $count 个来自其他设备的 Skill';
+  }
+
+  @override
+  String cloudConflicts(Object count) {
+    return '$count 个同名 Skill 内容不同，开启后逐个选择保留哪一份';
+  }
+
+  @override
+  String get cloudAuto => '自动同步新添加的 Skill';
+
+  @override
+  String get cloudAutoHint => '关闭后，新 Skill 只保存在这台 Mac 上，可在 Skill 详情中单独开启同步。';
+
+  @override
+  String get cloudAutoCheck => '以后新添加的 Skill 也自动同步';
+
+  @override
+  String get cloudEnable => '开启同步';
+
+  @override
+  String get cloudDelete => '关闭并删除';
+
+  @override
+  String get cloudDeleteTitle => '关闭同步并删除云端数据？';
+
+  @override
+  String get cloudDeleteWarning => '关闭后，SkillDeck 会删除你账号在云端的全部数据。此操作无法撤销。';
+
+  @override
+  String cloudDeleteCount(Object count, Object size) {
+    return '删除云端的 $count 个 Skill 及其同步记录（$size）';
+  }
+
+  @override
+  String get cloudKeepHere => '这台 Mac 上的 Skill 全部保留';
+
+  @override
+  String get cloudKeepOthers => '其他设备也会停止同步，它们本机的 Skill 同样保留';
+
+  @override
+  String get cloudRemoteOff => '同步已在另一台设备上关闭，云端数据已删除。这台 Mac 上的 Skill 都已保留。';
+
+  @override
+  String get cloudForeign => '这个 Skill 来自另一个账号，要同步到当前账号吗？';
+
+  @override
+  String get cloudContentGroup => '同步内容';
+
+  @override
+  String get cloudContent => 'Skill 内容';
+
+  @override
+  String get cloudFiles => 'Skill 的文件和版本历史。';
+
+  @override
+  String get cloudNotes => '笔记和标签';
+
+  @override
+  String get cloudNotesHint => '你为 Skill 写的笔记和分配的标签。';
+
+  @override
+  String get cloudCurrent => '已是最新';
+
+  @override
+  String get cloudWorking => '正在同步…';
+
+  @override
+  String cloudSyncedCount(Object count) {
+    return '$count 个 Skill 已同步';
+  }
+
+  @override
+  String get cloudThisDevice => '仅此设备的 Skill';
+
+  @override
+  String cloudDeviceCount(Object count) {
+    return '$count 个 Skill 不同步到其他设备。';
+  }
+
+  @override
+  String get cloudView => '查看';
+
+  @override
+  String cloudUsage(Object size) {
+    return '已用 $size';
+  }
 }
