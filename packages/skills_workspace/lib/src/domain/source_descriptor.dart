@@ -271,7 +271,9 @@ final class CloudReleaseSourceDescriptor extends SourceDescriptor {
   }) {
     final uri = Uri.tryParse(origin);
     if (uri == null ||
-        uri.scheme != 'https' ||
+        (uri.scheme != 'https' &&
+            !(uri.scheme == 'http' &&
+                const {'localhost', '127.0.0.1', '::1'}.contains(uri.host))) ||
         uri.host.isEmpty ||
         origin != uri.origin) {
       throw ArgumentError('Invalid origin');
@@ -291,7 +293,7 @@ final class CloudReleaseSourceDescriptor extends SourceDescriptor {
   static final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
   static final _slugPattern = RegExp(r'^[a-z][a-z0-9-]{2,63}$');
 
-  /// HTTPS service origin used only as provenance.
+  /// HTTPS or local loopback HTTP origin used only as provenance.
   final String origin;
 
   /// Opaque identity of the source channel.

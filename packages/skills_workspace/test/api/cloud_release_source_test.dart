@@ -24,12 +24,45 @@ void main() {
     String label = 'Example',
     String slug = 'example-skill',
   }) => CloudReleaseSourceDescriptor(
-    origin: 'https://example.invalid',
+    origin: 'http://localhost:8787',
     channelId: channel,
     releaseId: release,
     slug: slug,
     displayLabel: label,
   );
+
+  test('validates the Store provenance origin', () {
+    CloudReleaseSourceDescriptor descriptor(String origin) =>
+        CloudReleaseSourceDescriptor(
+          origin: origin,
+          channelId: 'ch',
+          releaseId: 'rel',
+          slug: 'example',
+          displayLabel: 'Example',
+        );
+    for (final origin in [
+      'https://example.com',
+      'http://localhost:8787',
+      'http://127.0.0.1:8787',
+      'http://[::1]:8787',
+    ]) {
+      expect(descriptor(origin).origin, origin);
+    }
+    for (final origin in [
+      'http://example.com',
+      'http://localhost.evil.com',
+      'http://10.0.0.1',
+      'https://@host',
+      'https://user@host',
+      'http://@localhost:8787',
+      'https://host/',
+      'https://host/path',
+      'https://host?',
+      'https://host#',
+    ]) {
+      expect(() => descriptor(origin), throwsArgumentError, reason: origin);
+    }
+  });
 
   SkillsRepository receiver(WorkspaceLayout receiverLayout) {
     final result = createSkillsRepository(

@@ -32,9 +32,24 @@ void main() {
       isFalse,
     );
 
+    for (final origin in [
+      'http://localhost:8787',
+      'http://127.0.0.1:8787',
+      'http://[::1]:8787',
+    ]) {
+      expect(
+        PortableSource.fromJson({...encoded, 'origin': origin})
+            .toJson()['origin'],
+        origin,
+      );
+    }
     final invalid = {
       'origin': [
-        'http://127.0.0.1',
+        'http://example.com',
+        'http://localhost.evil.com',
+        'http://10.0.0.1',
+        'https://@host',
+        'http://@localhost:8787',
         'https://host/',
         'https://host/path',
         'https://host?',
