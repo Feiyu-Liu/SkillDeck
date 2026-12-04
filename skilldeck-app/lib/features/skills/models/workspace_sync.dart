@@ -29,9 +29,11 @@ final class WorkspaceRemoteContent extends WorkspaceRemoteChange {
     required this.heads,
     required this.packPath,
     this.storeRelease,
+    this.stageAsCandidate = false,
   });
 
   final WorkspaceSkillId skillId;
+  final bool stageAsCandidate;
   final String expectedEffective;
   final String? expectedSourceEpoch;
   final WorkspaceRevisionHeads heads;

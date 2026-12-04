@@ -264,6 +264,7 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
   Future<cloud.WorkspaceApply> applyContent({
     required String managedSkillId,
     required String expectedEffective,
+    bool stageAsCandidate = false,
     String? expectedSourceEpoch,
     required String effective,
     required String? upstream,
@@ -271,6 +272,7 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
     ({cloud.PortableSource source, String expectedReleaseId})? storeRelease,
   }) => _apply(
     () => WorkspaceRemoteContent(
+      stageAsCandidate: stageAsCandidate,
       skillId: WorkspaceSkillId(managedSkillId),
       expectedEffective: expectedEffective,
       expectedSourceEpoch: expectedSourceEpoch,

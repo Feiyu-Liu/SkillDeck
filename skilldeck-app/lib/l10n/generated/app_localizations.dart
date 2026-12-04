@@ -5631,6 +5631,54 @@ abstract class AppLocalizations {
   /// **'Discard Draft and update'**
   String get cloudDiscardDraftAndUpdate;
 
+  /// No description provided for @cloudResolveSkill.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve sync conflict for {name}'**
+  String cloudResolveSkill(Object name);
+
+  /// No description provided for @cloudWholeChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Both Macs changed this Skill. Choose the version to keep.'**
+  String get cloudWholeChoose;
+
+  /// No description provided for @cloudKeepMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this Mac’s version'**
+  String get cloudKeepMac;
+
+  /// No description provided for @cloudUseMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the version from {device}'**
+  String cloudUseMac(Object device);
+
+  /// No description provided for @cloudCompareSides.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare versions'**
+  String get cloudCompareSides;
+
+  /// No description provided for @cloudDiscardOther.
+  ///
+  /// In en, this message translates to:
+  /// **'The other version will be discarded. This cannot be undone.'**
+  String get cloudDiscardOther;
+
+  /// No description provided for @cloudConfirmSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep selected version'**
+  String get cloudConfirmSide;
+
+  /// No description provided for @cloudChangedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed {files}'**
+  String cloudChangedFiles(Object files);
+
   /// No description provided for @cloudConflictTitle.
   ///
   /// In en, this message translates to:

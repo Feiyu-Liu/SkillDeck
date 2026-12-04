@@ -138,8 +138,15 @@ final class FakeSkillsWorkspaceRepository implements SkillsWorkspaceRepository {
   WorkspaceTask<SkillsWorkspaceSnapshot> resolveUpdateCandidateConflicts({
     required WorkspaceUpdateCandidateReview review,
     required WorkspaceUpdateCandidateSide side,
+    bool wholeSkill = false,
   }) {
     resolvedConflictSides.add(side);
+    if (wholeSkill) {
+      _replaceSkill(
+        review.skillId,
+        (skill) => skill.copyWith(updateCandidate: null, draft: null),
+      );
+    }
     _resolvedCandidateSkills.add(review.skillId);
     return completedWorkspaceTask(
       kind: WorkspaceOperationKind.resolveUpdateCandidateConflicts,
@@ -1250,6 +1257,11 @@ final class FakeSkillsWorkspaceRepository implements SkillsWorkspaceRepository {
 
 final class _FakeWorkspaceUpdateCandidateReview
     implements WorkspaceUpdateCandidateReview {
+  @override
+  List<String> get currentFiles => summary.conflictPaths;
+  @override
+  List<String> get incomingFiles => summary.conflictPaths;
+
   const _FakeWorkspaceUpdateCandidateReview(
     this.skillId,
     this.summary,

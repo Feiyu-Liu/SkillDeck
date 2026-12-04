@@ -1455,6 +1455,20 @@ Future<void> verifyT96LiveSync(
   final a = await _open(temporary, 'epoch-a');
   final b = await _open(temporary, 'epoch-b');
   final id = await _install(a, await _source(temporary, 'epoch-skill'));
+  final otherId = await _install(
+    a,
+    await _source(temporary, 'remote-occupied', name: 'occupied'),
+  );
+  final occupiedId = await _install(
+    b,
+    await _source(temporary, 'local-occupied', name: 'occupied'),
+  );
+  await _publish(a, otherId, 'remote occupied content');
+  await _publish(b, occupiedId, 'local occupied content');
+  final localOccupiedHash = b.app.current!
+      .findSkillById(WorkspaceSkillId(occupiedId))!
+      .currentRevision
+      .contentHash;
   Future<CloudSyncRuntime> mac(_Fixture fixture, String device) async {
     final store = FileSyncStateStore(
       supportDirectory: fixture.scratch,
@@ -1485,13 +1499,14 @@ Future<void> verifyT96LiveSync(
   final first = await mac(a, 'a'), second = await mac(b, 'b');
   final cancel = Completer<void>();
   final initial = await first.preview(cancel.future);
-  expect(initial.uploads, {id});
+  expect(initial.uploads, {id, otherId});
   expect(
     await first.enable(initial.epoch, initial.enabled, initial.uploads),
     isTrue,
   );
   final download = await second.preview(cancel.future);
   expect(download.downloads, 1);
+  expect(download.conflicts, 1);
   expect(
     await second.enable(download.epoch, download.enabled, download.uploads),
     isTrue,
@@ -1500,7 +1515,42 @@ Future<void> verifyT96LiveSync(
       .watch()
       .firstWhere((state) => state.bootstrapCompleted)
       .timeout(const Duration(seconds: 20));
-  final bId = b.app.current!.skills.single.id.value;
+  final bId = b.app.current!.skills
+      .singleWhere((skill) => skill.id.value != occupiedId)
+      .id
+      .value;
+  final occupied = b.app.current!.findSkillById(WorkspaceSkillId(occupiedId))!;
+  expect(occupied.currentRevision.contentHash, localOccupiedHash);
+  expect(occupied.activations, isEmpty);
+  Future<void> choose(
+    _Fixture fixture,
+    CloudSyncRuntime runtime,
+    String id,
+    WorkspaceUpdateCandidateSide side,
+  ) async {
+    final review = await _candidateReview(fixture, WorkspaceSkillId(id));
+    _appValue(
+      await fixture.app
+          .resolveUpdateCandidateConflicts(
+            review: review,
+            side: side,
+            wholeSkill: true,
+          )
+          .completed,
+    );
+    expect(await runtime.reconcileSkill(id), isA<SkillSynced>());
+  }
+
+  await choose(b, second, occupiedId, WorkspaceUpdateCandidateSide.current);
+  expect(await first.reconcileSkill(otherId), isA<SkillSynced>());
+  expect(
+    a.app.current!
+        .findSkillById(WorkspaceSkillId(otherId))!
+        .currentRevision
+        .contentHash,
+    localOccupiedHash,
+  );
+
   expect(
     (await b.adapter.inspectRevisionSelections(bId))!.effective,
     (await a.adapter.inspectRevisionSelections(id))!.effective,
@@ -1517,6 +1567,23 @@ Future<void> verifyT96LiveSync(
       AttentionReason.syncMergeConflict,
     ),
   );
+  final chosenHash = a.app.current!
+      .findSkillById(WorkspaceSkillId(id))!
+      .currentRevision
+      .contentHash;
+  await choose(b, second, bId, WorkspaceUpdateCandidateSide.incoming);
+  expect(await first.reconcileSkill(id), isA<SkillSynced>());
+  expect(
+    b.app.current!
+        .findSkillById(WorkspaceSkillId(bId))!
+        .currentRevision
+        .contentHash,
+    chosenHash,
+  );
+  expect(
+    (await b.adapter.inspectRevisionSelections(bId))!.effective,
+    (await a.adapter.inspectRevisionSelections(id))!.effective,
+  );
   expect(await first.disable(), isTrue);
   second.syncNow();
   await second
@@ -1524,8 +1591,14 @@ Future<void> verifyT96LiveSync(
       .firstWhere((state) => !state.running)
       .timeout(const Duration(seconds: 20));
   expect(second.masterEnabled, isFalse);
-  expect(a.app.current!.skills.single.id.value, id);
-  expect(b.app.current!.skills.single.id.value, bId);
+  expect(
+    a.app.current!.skills.map((s) => s.id.value),
+    containsAll([id, otherId]),
+  );
+  expect(
+    b.app.current!.skills.map((s) => s.id.value),
+    containsAll([bId, occupiedId]),
+  );
   final api = await _api(client, origin, token);
   final off =
       (await api.readSyncState()

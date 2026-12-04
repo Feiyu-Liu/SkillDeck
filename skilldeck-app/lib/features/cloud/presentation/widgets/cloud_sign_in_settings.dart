@@ -361,7 +361,7 @@ class _ResourceSyncSettings extends ConsumerWidget {
 }
 
 String _size(int bytes) =>
-    '${(bytes / 1000000).toStringAsFixed(bytes == 0 ? 0 : 1)} MB';
+    '${(bytes / 1000000).toStringAsFixed(bytes % 1000000 == 0 ? 0 : 1)} MB';
 
 class _DeviceOnlyRow extends ConsumerStatefulWidget {
   const _DeviceOnlyRow({required this.sync});

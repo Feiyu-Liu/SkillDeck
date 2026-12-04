@@ -197,30 +197,67 @@ void main() {
     },
   );
 
+  testWidgets(
+    'compare opens the reviewed diff and returns to the uncommitted choice',
+    (tester) async {
+      final fixture = await _Fixture.open(tester, conflict: true);
+      await fixture.pump(tester, AttentionReason.syncMergeConflict);
+      fixture.app.revisionPackDiffTask =
+          ({
+            required skillId,
+            required expectedEffective,
+            required incomingEffective,
+            required incomingUpstream,
+            required packPath,
+          }) => completedWorkspaceTask(
+            kind: WorkspaceOperationKind.inspectRevisionPackDiff,
+            value: WorkspaceRevisionPackDiff(
+              skillId: skillId,
+              from: expectedEffective,
+              to: incomingEffective,
+              files: const [],
+            ),
+          );
+      await fixture.press(tester, 'reviewConflict');
+      await fixture.run(
+        tester,
+        () => tester.tap(find.text('Compare versions')),
+      );
+      expect(find.text('Discard Draft and update'), findsNothing);
+      expect(find.text('Cancel').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Keep selected version'), findsOneWidget);
+      expect(fixture.app.resolvedConflictSides, isEmpty);
+    },
+  );
+
   for (final (side, label) in [
-    (WorkspaceUpdateCandidateSide.current, "Keep this device's version"),
-    (WorkspaceUpdateCandidateSide.incoming, "Keep the other device's version"),
+    (WorkspaceUpdateCandidateSide.current, "Keep this Mac’s version"),
+    (
+      WorkspaceUpdateCandidateSide.incoming,
+      "Use the version from Other device",
+    ),
   ]) {
-    testWidgets(
-      'choosing ${side.name} resolves, and publishing is a separate action',
-      (tester) async {
-        final fixture = await _Fixture.open(tester, conflict: true);
-        await fixture.pump(tester, AttentionReason.syncMergeConflict);
-        await fixture.press(tester, 'reviewConflict');
-        await fixture.run(tester, () => tester.tap(find.text(label)));
-        expect(fixture.app.resolvedConflictSides, [side]);
-        expect(
-          fixture.app.current.findSkillById(fixture.id)?.updateCandidate,
-          isNotNull,
-        );
-        await fixture.press(tester, 'reviewConflict');
-        await fixture.run(tester, () => tester.tap(find.text("Publish")));
-        expect(
-          fixture.app.current.findSkillById(fixture.id)?.updateCandidate,
-          isNull,
-        );
-      },
-    );
+    testWidgets('choosing ${side.name} publishes the entire selected version', (
+      tester,
+    ) async {
+      final fixture = await _Fixture.open(tester, conflict: true);
+      await fixture.pump(tester, AttentionReason.syncMergeConflict);
+      await fixture.press(tester, 'reviewConflict');
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(fixture.app.resolvedConflictSides, isEmpty);
+      await fixture.run(
+        tester,
+        () => tester.tap(find.text('Keep selected version')),
+      );
+      expect(fixture.app.resolvedConflictSides, [side]);
+      expect(
+        fixture.app.current.findSkillById(fixture.id)?.updateCandidate,
+        isNull,
+      );
+    });
   }
 
   for (final reason in [AttentionReason.removedWithDraft]) {
@@ -384,6 +421,7 @@ final class _Fixture {
     this.local,
     this.remote,
     this.lineage,
+    this.version,
   );
 
   final FakeCloudService service;
@@ -394,6 +432,7 @@ final class _Fixture {
   final cloud.WorkspaceSkill local;
   final cloud.WorkspaceSkill remote;
   final String lineage;
+  final int version;
 
   WorkspaceSkillId get id => WorkspaceSkillId(local.id);
 
@@ -500,6 +539,7 @@ final class _Fixture {
         local,
         remote,
         lineage,
+        (await remoteStore.links()).single.version,
       );
     }))!;
   }
@@ -512,7 +552,13 @@ final class _Fixture {
   }) async {
     const linkedSkillId = 'previous-linked-skill';
     if (reason != AttentionReason.slotOccupied) {
-      await store.put(SyncLink(managedSkillId: id.value, lineageId: lineage));
+      await store.put(
+        SyncLink(
+          managedSkillId: id.value,
+          lineageId: lineage,
+          version: version,
+        ),
+      );
     } else if (linkedOccupant) {
       await store.put(
         SyncLink(managedSkillId: linkedSkillId, lineageId: lineage),

@@ -3064,6 +3064,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudDiscardDraftAndUpdate => '丢弃草稿并更新';
 
   @override
+  String cloudResolveSkill(Object name) {
+    return '处理 $name 的同步冲突';
+  }
+
+  @override
+  String get cloudWholeChoose => '两台 Mac 都修改了这个 Skill。选择要保留的版本，另一个版本会被丢弃。';
+
+  @override
+  String get cloudKeepMac => '保留这台 Mac 的版本';
+
+  @override
+  String cloudUseMac(Object device) {
+    return '使用 $device 的版本';
+  }
+
+  @override
+  String get cloudCompareSides => '比较两个版本';
+
+  @override
+  String get cloudDiscardOther => '未选中的版本不会保留，无法恢复。';
+
+  @override
+  String get cloudConfirmSide => '保留所选版本';
+
+  @override
+  String cloudChangedFiles(Object files) {
+    return '修改了 $files';
+  }
+
+  @override
   String get cloudConflictTitle => '解决冲突';
 
   @override

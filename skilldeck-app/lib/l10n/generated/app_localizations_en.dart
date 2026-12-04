@@ -3346,6 +3346,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudDiscardDraftAndUpdate => 'Discard Draft and update';
 
   @override
+  String cloudResolveSkill(Object name) {
+    return 'Resolve sync conflict for $name';
+  }
+
+  @override
+  String get cloudWholeChoose =>
+      'Both Macs changed this Skill. Choose the version to keep.';
+
+  @override
+  String get cloudKeepMac => 'Keep this Mac’s version';
+
+  @override
+  String cloudUseMac(Object device) {
+    return 'Use the version from $device';
+  }
+
+  @override
+  String get cloudCompareSides => 'Compare versions';
+
+  @override
+  String get cloudDiscardOther =>
+      'The other version will be discarded. This cannot be undone.';
+
+  @override
+  String get cloudConfirmSide => 'Keep selected version';
+
+  @override
+  String cloudChangedFiles(Object files) {
+    return 'Changed $files';
+  }
+
+  @override
   String get cloudConflictTitle => 'Resolve conflict';
 
   @override

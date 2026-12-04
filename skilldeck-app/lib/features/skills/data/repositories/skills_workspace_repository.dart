@@ -68,6 +68,7 @@ abstract interface class SkillsWorkspaceRepository {
   WorkspaceTask<SkillsWorkspaceSnapshot> resolveUpdateCandidateConflicts({
     required WorkspaceUpdateCandidateReview review,
     required WorkspaceUpdateCandidateSide side,
+    bool wholeSkill = false,
   });
 
   WorkspaceTask<WorkspaceMutationReceipt> publishUpdateCandidate(

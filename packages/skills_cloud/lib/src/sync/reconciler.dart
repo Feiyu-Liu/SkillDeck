@@ -1121,6 +1121,56 @@ final class Reconciler {
         managedSkillId: existing.id,
       );
     }
+    if (existing != null &&
+        existing.effective != head.effective &&
+        !(await state.links()).any(
+          (link) => link.managedSkillId == existing.id,
+        )) {
+      final staged = await _download(
+        remote,
+        (path) => workspace.applyContent(
+          managedSkillId: existing.id,
+          expectedEffective: existing.effective,
+          expectedSourceEpoch: existing.sourceEpoch,
+          effective: head.effective,
+          upstream: head.upstream,
+          packPath: path,
+          stageAsCandidate: true,
+        ),
+      );
+      if (staged.value is WorkspaceConflicted) {
+        final link = SyncLink(
+          managedSkillId: existing.id,
+          lineageId: remote.id,
+          generation: remote.generation,
+          sourceEpoch: existing.sourceEpoch,
+          effective: existing.effective,
+        );
+        final outcome = await _rememberAttention(
+          link,
+          remote.version,
+          existing,
+          SyncNeedsAttention(
+            AttentionReason.syncMergeConflict,
+            deviceName: head.deviceName,
+            remoteUpdatedAt: remote.updatedAt,
+          ),
+        );
+        return (outcome: outcome, installed: null, managedSkillId: existing.id);
+      }
+      return (
+        outcome:
+            staged.error ??
+            (staged.value is WorkspaceApplyFailed
+                ? const WaitingToUpload()
+                : SyncNeedsAttention(
+                    AttentionReason.slotOccupied,
+                    occupant: existing.id,
+                  )),
+        installed: null,
+        managedSkillId: null,
+      );
+    }
     final applied = await _download(
       remote,
       (path) => workspace.install(

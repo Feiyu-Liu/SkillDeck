@@ -31,7 +31,6 @@ import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 import 'package:skills_manager/shared/theme/app_button_theme.dart';
 import 'package:skills_manager/features/skills/models/workspace_review.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:skills_manager/l10n/l10n.dart';
 
 import '../test/support/fake_skill_browser_repository.dart';
 import '../test/support/fake_skills_workspace_repository.dart';
@@ -534,6 +533,12 @@ void main() {
                 if (reason != null || state == 'attention')
                   'skill-0': cloud.SyncNeedsAttention(
                     reason ?? cloud.AttentionReason.incomingDraft,
+                    deviceName: item == 'conflict-review'
+                        ? 'MacBook Pro 16'
+                        : null,
+                    remoteUpdatedAt: item == 'conflict-review'
+                        ? DateTime(2026, 12, 5, 14, 10)
+                        : null,
                   ),
                 if (reason == cloud.AttentionReason.slotOccupied)
                   'other-lineage': const cloud.SyncNeedsAttention(
@@ -886,20 +891,6 @@ void main() {
               await tester.pumpAndSettle();
               expect(find.text('Review'), findsWidgets);
               await capture('after-activating');
-            }
-            if (item == 'conflict-review') {
-              final l10n = AppLocalizations.of(
-                tester.element(find.byType(Text).first),
-              );
-              await tester.tap(find.text(l10n.cloudConflictKeepThis));
-              await tester.pumpAndSettle();
-              final review = find.byKey(
-                const Key('cloud-attention-reviewConflict'),
-              );
-              await tester.ensureVisible(review);
-              await tester.tap(review);
-              await tester.pumpAndSettle();
-              await capture('after-choosing');
             }
             if (store.reading case final pending?) {
               pending.complete(null);

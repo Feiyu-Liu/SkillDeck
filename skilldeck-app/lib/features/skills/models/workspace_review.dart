@@ -9,6 +9,8 @@ abstract interface class WorkspaceUpdateCandidateReview {
   WorkspaceUpdateCandidateOrigin get origin;
   WorkspaceUpdateCandidateSummary get summary;
   bool get hasUnresolvedConflicts;
+  List<String> get currentFiles;
+  List<String> get incomingFiles;
 }
 
 enum WorkspaceDiffFileStatus { added, deleted, modified, renamed, modeChanged }

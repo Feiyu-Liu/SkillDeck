@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -31,8 +33,6 @@ enum _Action {
   stop,
   uploadAsNew,
 }
-
-enum _ConflictAction { current, incoming, publish }
 
 class CloudAttentionActions extends ConsumerStatefulWidget {
   const CloudAttentionActions({required this.skillId, super.key});
@@ -224,33 +224,45 @@ class _CloudAttentionActionsState extends ConsumerState<CloudAttentionActions> {
           setState(() => _failed = true);
           return;
         }
-        final choice = await _showConflictReview(context, review);
+        final skill = workspace.current?.skills
+            .where((s) => s.id == skillId)
+            .firstOrNull;
+        final detail = ref
+            .read(cloudSyncStateProvider)
+            .value
+            ?.skill(skillId.value)
+            .attention;
+        final choice = await _showConflictReview(
+          context,
+          review,
+          name: skill?.displayName ?? '',
+          localTime: skill?.currentRevision.acquiredAt,
+          remoteTime: detail?.remoteUpdatedAt,
+          device: detail?.deviceName,
+          compare: () => runtime.runAction(
+            (reconciler) => readCloudIncomingDiff(
+              reconciler: reconciler,
+              workspace: workspace,
+              skillId: skillId,
+              expectedVersion: confirmedLineageVersion,
+            ),
+          ),
+        );
         if (choice == null || !_stillCurrent(runtime, skillId, attention)) {
           return;
         }
         final resolved = await runtime.runAction((reconciler) async {
-          if (!_stillCurrent(runtime, skillId, attention)) return null;
-          if (choice != _ConflictAction.publish) {
-            final selected = await workspace
-                .resolveUpdateCandidateConflicts(
-                  review: review,
-                  side: choice == _ConflictAction.current
-                      ? WorkspaceUpdateCandidateSide.current
-                      : WorkspaceUpdateCandidateSide.incoming,
-                )
-                .completed;
-            switch (selected) {
-              case WorkspaceFailed(:final failure):
-                throw failure;
-              case WorkspaceCommittedPending():
-                finalization.register(selected);
-              case WorkspaceCompleted():
-                break;
-            }
-            return null;
+          if (!_stillCurrent(runtime, skillId, attention) ||
+              workspace.current?.revision != confirmedRevision ||
+              _observedVersion(skillId, lineageId) != confirmedLineageVersion) {
+            throw const FormatException('cloud_confirmation_stale');
           }
           final published = await workspace
-              .publishUpdateCandidate(skillId)
+              .resolveUpdateCandidateConflicts(
+                review: review,
+                side: choice,
+                wholeSkill: true,
+              )
               .completed;
           switch (published) {
             case WorkspaceFailed(:final failure):
@@ -438,8 +450,9 @@ String _label(AppLocalizations l10n, _Action action) => switch (action) {
 
 Future<bool?> _showIncomingDiff(
   BuildContext context,
-  WorkspaceRevisionPackDiff diff,
-) => AppDialogMotion.show<bool>(
+  WorkspaceRevisionPackDiff diff, {
+  bool readOnly = false,
+}) => AppDialogMotion.show<bool>(
   context: context,
   builder: (context) {
     final l10n = context.l10n;
@@ -449,7 +462,7 @@ Future<bool?> _showIncomingDiff(
       onEscape: () => Navigator.pop(context),
       header: AppDialogHeader(
         title: l10n.cloudIncomingReviewTitle,
-        subtitle: l10n.cloudIncomingDraftWarning,
+        subtitle: readOnly ? null : l10n.cloudIncomingDraftWarning,
         icon: LucideIcons.fileDiff,
       ),
       sections: [
@@ -509,74 +522,156 @@ Future<bool?> _showIncomingDiff(
             label: l10n.commonCancel,
             onPressed: () => Navigator.pop(context),
           ),
-          AppButton(
-            label: l10n.cloudDiscardDraftAndUpdate,
-            style: NeoButtonVariant.danger,
-            onPressed: () => Navigator.pop(context, true),
-          ),
+          if (!readOnly)
+            AppButton(
+              label: l10n.cloudDiscardDraftAndUpdate,
+              style: NeoButtonVariant.danger,
+              onPressed: () => Navigator.pop(context, true),
+            ),
         ],
       ),
     );
   },
 );
 
-Future<_ConflictAction?> _showConflictReview(
+Future<WorkspaceUpdateCandidateSide?> _showConflictReview(
   BuildContext context,
-  WorkspaceUpdateCandidateReview review,
-) => AppDialogMotion.show<_ConflictAction>(
-  context: context,
-  builder: (context) {
-    final l10n = context.l10n;
-    return AppDialogScaffold(
-      width: 620,
-      onEscape: () => Navigator.pop(context),
-      header: AppDialogHeader(
-        title: l10n.cloudConflictTitle,
-        subtitle: review.hasUnresolvedConflicts
-            ? l10n.cloudConflictChooseVersion
-            : l10n.cloudConflictReviewDraft,
-        icon: LucideIcons.gitMerge,
-      ),
-      sections: [
-        for (final path in review.summary.conflictPaths)
-          AppDialogSection(
-            child: Text(path, style: AppTypography.of(context).mono),
-          ),
-      ],
-      footer: AppDialogFooter(
-        actions: [
-          AppButton(
-            label: review.hasUnresolvedConflicts
-                ? l10n.commonCancel
-                : l10n.commonClose,
-            onPressed: () => Navigator.pop(context),
-          ),
-          if (review.hasUnresolvedConflicts) ...[
-            Flexible(
-              flex: 4,
-              child: AppButton(
-                label: l10n.cloudConflictKeepOther,
-                onPressed: () =>
-                    Navigator.pop(context, _ConflictAction.incoming),
+  WorkspaceUpdateCandidateReview review, {
+  required String name,
+  required String? device,
+  required DateTime? localTime,
+  required DateTime? remoteTime,
+  required Future<Object?> Function() compare,
+}) {
+  var side = WorkspaceUpdateCandidateSide.current;
+  bool loading = false, failed = false;
+  return AppDialogMotion.show<WorkspaceUpdateCandidateSide>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, update) {
+        final l = context.l10n;
+        final time = DateFormat.Md(Localizations.localeOf(context).languageCode)
+            .add_Hm();
+        Widget option(
+          WorkspaceUpdateCandidateSide value,
+          String label,
+          DateTime? stamp,
+          List<String> files,
+        ) => CupertinoButton(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          onPressed: () => update(() => side = value),
+          child: Row(
+            children: [
+              Icon(
+                side == value ? LucideIcons.circleDot : LucideIcons.circle,
+                size: 18,
               ),
-            ),
-            Flexible(
-              flex: 4,
-              child: AppButton(
-                label: l10n.cloudConflictKeepThis,
-                onPressed: () =>
-                    Navigator.pop(context, _ConflictAction.current),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: AppTypography.of(context).control),
+                    Text(
+                      [
+                        if (stamp != null) time.format(stamp.toLocal()),
+                        if (files.isNotEmpty)
+                          l.cloudChangedFiles(files.join(', ')),
+                      ].join(' · '),
+                      style: AppTypography.of(context).caption,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ] else ...[
-            AppButton(
-              label: l10n.cloudPublishResolved,
-              style: NeoButtonVariant.primary,
-              onPressed: () => Navigator.pop(context, _ConflictAction.publish),
+            ],
+          ),
+        );
+        return AppDialogScaffold(
+          width: 540,
+          onEscape: () => Navigator.pop(context),
+          header: AppDialogHeader(
+            title: l.cloudResolveSkill(name),
+            subtitle: l.cloudWholeChoose,
+            icon: LucideIcons.gitMerge,
+          ),
+          sections: [
+            AppDialogSection(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  option(
+                    WorkspaceUpdateCandidateSide.current,
+                    l.cloudKeepMac,
+                    localTime,
+                    review.currentFiles,
+                  ),
+                  option(
+                    WorkspaceUpdateCandidateSide.incoming,
+                    l.cloudUseMac(device ?? l.cloudOtherDevice),
+                    remoteTime,
+                    review.incomingFiles,
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: AppButton(
+                      label: l.cloudCompareSides,
+                      size: NeoButtonSize.small,
+                      loading: loading,
+                      onPressed: loading
+                          ? null
+                          : () async {
+                              update(() {
+                                loading = true;
+                                failed = false;
+                              });
+                              try {
+                                final diff = await compare();
+                                if (!context.mounted) return;
+                                update(() => loading = false);
+                                if (diff is WorkspaceRevisionPackDiff) {
+                                  await _showIncomingDiff(
+                                    context,
+                                    diff,
+                                    readOnly: true,
+                                  );
+                                } else {
+                                  failed = true;
+                                }
+                              } on Object {
+                                failed = true;
+                              }
+                              if (context.mounted) {
+                                update(() => loading = false);
+                              }
+                            },
+                    ),
+                  ),
+                  if (failed) Text(l.cloudAttentionActionFailed),
+                  const SizedBox(height: 8),
+                  Text(
+                    l.cloudDiscardOther,
+                    style: AppTypography.of(context).caption,
+                  ),
+                ],
+              ),
             ),
           ],
-        ],
-      ),
-    );
-  },
-);
+          footer: AppDialogFooter(
+            equalWidth: true,
+            actions: [
+              AppButton(
+                label: l.commonCancel,
+                onPressed: () => Navigator.pop(context),
+              ),
+              AppButton(
+                label: l.cloudConfirmSide,
+                style: NeoButtonVariant.primary,
+                onPressed: loading ? null : () => Navigator.pop(context, side),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
