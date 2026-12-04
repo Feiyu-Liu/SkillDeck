@@ -195,7 +195,7 @@ void main() {
         clock,
         initialReply: () async => http.Response('null', 200),
       );
-      unawaited(fixture.vm.startSignIn());
+      expect(fixture.vm.beginSignIn(), isTrue);
       expect(fixture.phase, CloudSignInPhase.signingIn);
       clock.elapse(const Duration(minutes: 20));
       expect(fixture.phase, CloudSignInPhase.signingIn);

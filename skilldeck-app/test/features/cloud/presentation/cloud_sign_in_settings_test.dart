@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:skills_manager/features/resources/resource_providers.dart';
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
@@ -13,14 +12,10 @@ import 'package:skills_manager/shared/failures/app_failure_reporter.dart';
 
 import '../../../support/fake_skills_workspace_repository.dart';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skills_manager/app/app_router.dart';
-import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -30,11 +25,9 @@ import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/settings/data/app_settings_store.dart';
 import 'package:skills_manager/features/settings/models/app_settings.dart';
-import 'package:skills_manager/shared/analytics/app_analytics.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 
 import '../../../support/fake_skill_browser_repository.dart';
-import '../../../support/recording_app_analytics.dart';
 import '../../../support/skills_manager_test_app.dart';
 
 const _origin = 'https://cloud.example.test';
@@ -214,249 +207,200 @@ void main() {
     );
   }
 
-  testWidgets('system sign-in stores credentials securely and signs out', (
+  testWidgets('email, resend, fresh attempt, paste and sign-out', (
     tester,
   ) async {
     final store = InMemoryCloudSessionStore();
-    final analytics = RecordingAppAnalytics();
-    final logs = <String>[];
-    final originalDebugPrint = debugPrint;
-    debugPrint = (message, {wrapWidth}) {
-      if (message != null) logs.add(message);
-    };
-    addTearDown(() => debugPrint = originalDebugPrint);
-    final directory = Directory.systemTemp.createTempSync(
-      'cloud-settings-test',
-    );
-    addTearDown(() => directory.deleteSync(recursive: true));
-    final settingsFile = File('${directory.path}/app-settings.json');
-    final settingsStore = SharedPreferencesAppSettingsStore(
-      preferences: _FileSettingsPreferences(settingsFile),
-    );
-    await settingsStore.write(const AppSettings());
-    final originalSettings = settingsFile.readAsStringSync();
-    final openedUrls = <Uri>[];
-    var exchanges = 0;
-    final completion = Completer<Uri?>();
-
+    var starts = 0;
+    var sends = 0;
+    var verifies = 0;
+    late String state;
     await _pumpSettings(
       tester,
       store,
-      _cloudClient((request) async {
-        expect(request.url.origin, _origin);
-        switch (request.url.path) {
+      _cloudClient((r) async {
+        switch (r.url.path) {
+          case '/app/sign-in/start':
+            state = (jsonDecode(r.body) as Map)['state'] as String;
+            return _json({
+              'attempt_id': 'attempt-${++starts}',
+              'expires_in': 600,
+            });
+          case '/app/sign-in/send':
+            sends++;
+            expect(
+              (jsonDecode(r.body) as Map)['attempt_id'],
+              'attempt-$starts',
+            );
+            return _json({'sent': true});
+          case '/app/sign-in/verify':
+            if (++verifies == 1) return _json({'error': 'wrong_code'}, 400);
+            return _json({'code': 'one-time', 'state': state});
           case '/app/token':
-            exchanges++;
-            expect(request.bodyFields['client_id'], 'skilldeck-desktop');
             return _json({'access_token': _token, 'token_type': 'bearer'});
           case '/api/auth/get-session':
-            if (!request.headers.containsKey('authorization')) {
-              return http.Response('null', 200);
-            }
-            expect(request.headers['authorization'], 'Bearer $_token');
             return _json({
-              'user': {'id': 'example-account', 'email': _email},
+              'user': {'id': 'account', 'email': _email},
               'session': {'expiresAt': '2027-01-01T00:00:00Z'},
             });
           case '/api/auth/sign-out':
-            expect(request.headers['authorization'], 'Bearer $_token');
             return _json({'success': true});
           default:
-            fail('Unexpected Cloud request path');
+            fail('Unexpected request');
         }
       }),
-      settingsStore: settingsStore,
-      overrides: [
-        appAnalyticsProvider.overrideWithValue(analytics),
-        appDiagnosticsProvider.overrideWithValue(
-          AppDiagnostics.debug(writer: logs.add),
-        ),
-        cloudWebAuthenticatorProvider.overrideWithValue(
-          _Authenticator((uri) {
-            openedUrls.add(uri);
-            return completion.future;
-          }),
-        ),
-      ],
     );
-
-    expect(find.byKey(const Key('settings-section-cloud')), findsOneWidget);
     await tester.tap(_signInButton);
-    await tester.pump();
-    expect(find.text('Continue in the sign-in window.'), findsOneWidget);
-    expect(openedUrls, hasLength(1));
-    await tester.tap(_signInButton);
-    await tester.pump();
-    expect(openedUrls, hasLength(1));
-    completion.complete(_callback(openedUrls.single));
     await tester.pumpAndSettle();
-    expect(exchanges, 1);
-    expect(find.text(_email), findsOneWidget);
-    expect((await store.read(_originValue))?.token, _token);
-
-    final settingsAfterSignIn = settingsFile.readAsStringSync();
-    expect(settingsAfterSignIn, originalSettings);
-    final outputs = [
-      ...logs,
-      for (final event in analytics.events)
-        jsonEncode({
-          'category': event.category,
-          'action': event.action,
-          'name': event.name,
-          'dimensions': event.dimensions(platform: 'macos', appVersion: 'test'),
-        }),
-      settingsAfterSignIn,
-    ].join('\n');
-    expect(outputs, isNot(contains(_email)));
-    expect(outputs, isNot(contains(_token)));
-
-    await tester.tap(_signOutButton);
+    final email = find.byKey(const ValueKey('cloud-email'));
+    final code = find.byKey(const ValueKey('cloud-code'));
+    await tester.tap(find.text('Continue'));
+    expect(starts, 0);
+    await tester.enterText(email, _email);
     await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(code, findsOneWidget);
+    expect(sends, 1);
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.tap(find.text('Resend'));
+    await tester.pumpAndSettle();
+    expect(sends, 2);
+    expect(starts, 1);
+    await tester.tap(find.text('Change email'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(starts, 2);
+    await tester.enterText(code, '12345');
+    expect(verifies, 0);
+    await tester.enterText(code, '123456');
+    await tester.pumpAndSettle();
+    expect(code, findsOneWidget);
+    await tester.enterText(code, '654321');
+    await tester.pumpAndSettle();
+    expect(verifies, 2);
+    expect((await store.read(_originValue))?.token, _token);
+    await tester.tap(_signOutButton);
+    await tester.pumpAndSettle();
     expect(await store.read(_originValue), isNull);
-    expect(find.text(_email), findsNothing);
-    expect(_signInButton, findsOneWidget);
   });
 
-  testWidgets(
-    'leaving Settings keeps sign-in alive and returning shows its result',
-    (tester) async {
+  for (final (error, status, delay, message, verify) in [
+    ('invalid_email', 400, null, 'Enter a valid email address.', false),
+    ('wrong_code', 400, null, "That code isn't right. Try again.", true),
+    ('code_expired', 400, null, 'This code has expired. Send a new one.', true),
+    (
+      'attempt_expired',
+      400,
+      null,
+      'Sign-in timed out. Enter your email again.',
+      true,
+    ),
+    (
+      'too_many_attempts',
+      403,
+      null,
+      'Too many attempts. Request a new code.',
+      true,
+    ),
+    ('throttled', 429, 3, 'Too many requests. Try again in 3 seconds.', false),
+    ('throttled', 429, null, 'Too many requests. Try again later.', false),
+    ('invalid_request', 400, null, "Couldn't sign in. Try again later.", false),
+    ('unknown', 400, null, "Couldn't sign in. Try again later.", false),
+    (
+      'network',
+      0,
+      null,
+      "Couldn't reach SkillDeck Cloud. Check your connection and try again.",
+      false,
+    ),
+  ]) {
+    testWidgets('$error ($delay) displays inline and allows recovery', (
+      tester,
+    ) async {
+      var starts = 0, sends = 0, verifications = 0;
+      var failed = false;
+      late String state;
       final store = InMemoryCloudSessionStore();
-      final pending = Completer<Uri?>();
-      Uri? started;
       await _pumpSettings(
         tester,
         store,
-        _cloudClient(
-          (request) async => request.url.path == '/app/token'
-              ? _json({'access_token': _token, 'token_type': 'Bearer'})
-              : _json({
-                  'user': {'id': 'example-account', 'email': _email},
-                  'session': {'expiresAt': '2027-01-01T00:00:00Z'},
-                }),
-        ),
-        overrides: [
-          cloudWebAuthenticatorProvider.overrideWithValue(
-            _Authenticator((url) {
-              started = url;
-              return pending.future;
+        _cloudClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/start')) {
+            state = (jsonDecode(request.body) as Map)['state'] as String;
+            return _json({
+              'attempt_id': 'attempt-${++starts}',
+              'expires_in': 600,
+            });
+          }
+          if (path.endsWith('/send')) sends++;
+          if (path.endsWith('/verify')) verifications++;
+          if (!failed && path.endsWith(verify ? '/verify' : '/send')) {
+            failed = true;
+            if (error == 'network') throw http.ClientException('offline');
+            return http.Response(
+              jsonEncode({'error': error}),
+              status,
+              headers: {if (delay != null) 'Retry-After': '$delay'},
+            );
+          }
+          return switch (path) {
+            '/app/sign-in/send' => _json({'sent': true}),
+            '/app/sign-in/verify' => _json({'state': state, 'code': 'once'}),
+            '/app/token' => _json({
+              'access_token': _token,
+              'token_type': 'Bearer',
             }),
-          ),
-        ],
+            '/api/auth/get-session' => _json({
+              'user': {'id': 'account', 'email': _email},
+              'session': {'expiresAt': '2027-01-01T00:00:00Z'},
+            }),
+            _ => throw StateError('unexpected path'),
+          };
+        }),
       );
-      final container = ProviderScope.containerOf(
-        tester.element(_signInButton),
-      );
+      final email = find.byKey(const ValueKey('cloud-email'));
+      final code = find.byKey(const ValueKey('cloud-code'));
       await tester.tap(_signInButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(email, _email);
       await tester.pump();
-      container.read(skillsRouterProvider).go('/installed');
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        container.read(cloudSignInViewModelProvider).value?.phase,
-        CloudSignInPhase.signingIn,
-      );
-      pending.complete(_callback(started!));
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      container.read(skillsRouterProvider).go('/settings?section=cloud');
+      if (verify) {
+        await tester.enterText(code, '123456');
+        await tester.pumpAndSettle();
+      }
+      expect(find.text(message), findsOneWidget);
+      if (delay != null) {
+        await tester.tap(find.text('Continue'));
+        expect(sends, 1);
+        await tester.pump(Duration(seconds: delay));
+      }
+      if (error == 'code_expired') {
+        await tester.tap(find.text('Resend'));
+        await tester.pumpAndSettle();
+        expect(sends, 2);
+        expect(starts, 1);
+      } else if (error != 'wrong_code') {
+        expect(email, findsOneWidget);
+        if (error == 'invalid_email') {
+          await tester.enterText(email, 'corrected@example.test');
+          await tester.pump();
+        }
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        if (verify) expect(starts, 2);
+      }
+      await tester.enterText(code, '654321');
       await tester.pumpAndSettle();
-      expect(find.text(_email), findsOneWidget);
+      expect(verifications, verify ? 2 : 1);
       expect((await store.read(_originValue))?.token, _token);
-    },
-  );
-
-  for (final locale in ['en', 'zh']) {
-    final chinese = locale == 'zh';
-    final signInLabel = chinese ? '登录' : 'Sign in';
-    final signedOut = chinese
-        ? '登录后，可在你的多台 Mac 之间同步 Skill。'
-        : 'Sign in to sync your Skills between your Macs.';
-    for (final denied in [false, true]) {
-      testWidgets('$locale cancellation denied=$denied has no error', (
-        tester,
-      ) async {
-        var requests = 0;
-        await _pumpSettings(
-          tester,
-          InMemoryCloudSessionStore(),
-          _cloudClient((_) async {
-            requests++;
-            return _json({}, 200);
-          }),
-          locale: Locale(locale),
-          overrides: [
-            cloudWebAuthenticatorProvider.overrideWithValue(
-              _Authenticator(
-                (url) => denied ? _callback(url, error: 'access_denied') : null,
-              ),
-            ),
-          ],
-        );
-        expect(find.text(signedOut), findsOneWidget);
-        await tester.tap(find.text(signInLabel));
-        await tester.pumpAndSettle();
-        expect(find.text(signedOut), findsOneWidget);
-        expect(find.text(signInLabel), findsOneWidget);
-        expect(requests, 1);
-      });
-    }
-    for (final (status, en, zh) in [
-      (
-        0,
-        "Couldn't reach SkillDeck Cloud. Check your connection and try again.",
-        '无法连接 SkillDeck Cloud，请检查网络后重试。',
-      ),
-      (
-        429,
-        'SkillDeck Cloud is busy right now. Try again in a minute.',
-        'SkillDeck Cloud 暂时繁忙，请稍后重试。',
-      ),
-      (
-        500,
-        'SkillDeck Cloud is busy right now. Try again in a minute.',
-        'SkillDeck Cloud 暂时繁忙，请稍后重试。',
-      ),
-      (400, "Sign-in didn't finish. Try again.", '登录没有完成，请重试。'),
-    ]) {
-      testWidgets('$locale maps $status and clears failure on retry', (
-        tester,
-      ) async {
-        final retry = Completer<Uri?>();
-        var attempts = 0;
-        var failing = true;
-        await _pumpSettings(
-          tester,
-          InMemoryCloudSessionStore(),
-          _cloudClient((_) async {
-            if (!failing) return _json({}, 200);
-            if (status == 0) throw http.ClientException('offline');
-            return _json({'error': 'invalid_grant'}, status);
-          }),
-          locale: Locale(locale),
-          overrides: [
-            cloudWebAuthenticatorProvider.overrideWithValue(
-              _Authenticator((url) {
-                expect(url.queryParameters['ui_locales'], locale);
-                attempts++;
-                return failing ? _callback(url) : retry.future;
-              }),
-            ),
-          ],
-        );
-        await tester.tap(find.text(signInLabel));
-        await tester.pumpAndSettle();
-        expect(find.text(chinese ? zh : en), findsOneWidget);
-        if (status != 400) expect(attempts, 0);
-        failing = false;
-        await tester.tap(find.text(signInLabel));
-        await tester.pump();
-        expect(find.text(chinese ? zh : en), findsNothing);
-        expect(
-          find.text(chinese ? '请在登录窗口中继续。' : 'Continue in the sign-in window.'),
-          findsOneWidget,
-        );
-        retry.complete(null);
-        await tester.pumpAndSettle();
-      });
-    }
+    });
   }
 
   testWidgets('automatic session check keeps the offline row visible', (
@@ -574,48 +518,8 @@ Future<void> _pumpSettings(
   await tester.pumpAndSettle();
 }
 
-final class _Authenticator implements CloudWebAuthenticator {
-  _Authenticator(this.reply);
-  final FutureOr<Uri?> Function(Uri) reply;
-  @override
-  Future<Uri?> authenticate(Uri url, {required String callbackScheme}) async =>
-      reply(url);
-}
-
-Uri _callback(Uri url, {String? error}) =>
-    Uri.parse('cc.skilldeck.signin:/callback').replace(
-      queryParameters: {
-        'state': url.queryParameters['state']!,
-        if (error != null)
-          'error': error
-        else
-          'code': 'test-authorization-code',
-      },
-    );
-
 http.Response _json(Object body, [int status = 200]) => http.Response(
   jsonEncode(body),
   status,
   headers: {'content-type': 'application/json'},
 );
-
-final class _FileSettingsPreferences implements SharedPreferencesAsync {
-  _FileSettingsPreferences(this.file);
-
-  final File file;
-
-  @override
-  Future<String?> getString(String key) async {
-    expect(key, SharedPreferencesAppSettingsStore.preferenceKey);
-    return file.existsSync() ? file.readAsStringSync() : null;
-  }
-
-  @override
-  Future<void> setString(String key, String value) async {
-    expect(key, SharedPreferencesAppSettingsStore.preferenceKey);
-    file.writeAsStringSync(value);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}

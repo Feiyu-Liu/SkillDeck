@@ -441,8 +441,10 @@ void main() {
         expect(launched, 'https://skilldeck.cc/pricing');
       } else if (action == 'Sign in') {
         await tester.tap(find.text(action!));
-        await tester.pump();
-        expect(f.readDeviceCalls, 1);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('cloud-email')), findsOneWidget);
+        expect(f.readDeviceCalls, 0);
+        await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
       } else {
         await tester.tap(find.text('Close'));

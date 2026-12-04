@@ -8,7 +8,7 @@ import 'package:next_ui/next_ui.dart';
 import 'package:skills_cloud/skills_cloud.dart'
     show ApiNotFound, CloudApiSuccess, StoreChannel;
 import 'package:skills_manager/app/app_router.dart';
-import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
+import 'package:skills_manager/features/cloud/presentation/widgets/cloud_sign_in_dialog.dart';
 import 'package:skills_manager/features/command_host/presentation/command_line_approval.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/workspace_finalization_coordinator.dart';
@@ -396,11 +396,9 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
                     ? null
                     : () {
                         if (signIn) {
-                          final controller = ref.read(
-                            cloudSignInViewModelProvider.notifier,
-                          );
+                          final dialog = showCloudSignInDialog(context, ref);
                           _close();
-                          unawaited(controller.startSignIn(uiLocale: locale));
+                          unawaited(dialog);
                         } else if (plans) {
                           _close();
                           unawaited(_openPlans());

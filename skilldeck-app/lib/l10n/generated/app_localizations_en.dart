@@ -82,6 +82,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudCheckingSession => 'Checking your session…';
 
   @override
+  String get cloudEmailTitle => 'Sign in to SkillDeck Cloud';
+
+  @override
+  String get cloudEmailSubtitle =>
+      'Enter your email and we’ll send you a 6-digit code. No password needed.';
+
+  @override
+  String get cloudEmailLabel => 'Email';
+
+  @override
+  String get cloudCodeTitle => 'Enter verification code';
+
+  @override
+  String cloudCodeSubtitle(String email) {
+    return 'We sent a code to $email. It expires in 5 minutes.';
+  }
+
+  @override
+  String get cloudChangeEmail => 'Change email';
+
+  @override
+  String get cloudResend => 'Resend';
+
+  @override
+  String cloudResendCountdown(int seconds) {
+    return 'Resend (${seconds}s)';
+  }
+
+  @override
   String get cloudSignIn => 'Sign in';
 
   @override
@@ -3228,9 +3257,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudSigningIn => 'Continue in the sign-in window.';
-
-  @override
   String get cloudSignInNetworkFailed =>
       'Couldn\'t reach SkillDeck Cloud. Check your connection and try again.';
 
@@ -3239,7 +3265,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'SkillDeck Cloud is busy right now. Try again in a minute.';
 
   @override
-  String get cloudSignInOtherFailed => 'Sign-in didn\'t finish. Try again.';
+  String get cloudInvalidEmail => 'Enter a valid email address.';
+
+  @override
+  String get cloudWrongCode => 'That code isn\'t right. Try again.';
+
+  @override
+  String get cloudCodeExpired => 'This code has expired. Send a new one.';
+
+  @override
+  String get cloudAttemptExpired =>
+      'Sign-in timed out. Enter your email again.';
+
+  @override
+  String get cloudTooManyAttempts => 'Too many attempts. Request a new code.';
+
+  @override
+  String cloudThrottledSeconds(int seconds) {
+    return 'Too many requests. Try again in $seconds seconds.';
+  }
+
+  @override
+  String get cloudThrottled => 'Too many requests. Try again later.';
+
+  @override
+  String get cloudSignInOtherFailed => 'Couldn\'t sign in. Try again later.';
 
   @override
   String get cloudNoteReviewTitle => 'Choose which note to keep';

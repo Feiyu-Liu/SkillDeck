@@ -25,90 +25,47 @@ enum CloudFailureCode {
   server,
 }
 
-/// The result of [CloudSignIn.start].
-sealed class CloudSignInStart {
-  const CloudSignInStart();
+enum EmailSignInError {
+  invalidEmail,
+  wrongCode,
+  codeExpired,
+  attemptExpired,
+  tooManyAttempts,
+  throttled,
+  invalidRequest,
+  unauthorized,
+  network,
+  server,
+  protocol,
 }
 
-/// A device code the person has yet to approve on the web.
-final class PendingSignIn extends CloudSignInStart {
-  PendingSignIn._({
-    required this._owner,
-    required this._deviceCode,
-    required this._interval,
-    required this._deadline,
-    required this.userCode,
-    required this.verificationUri,
-    required this.verificationUriComplete,
-    required this.expiresIn,
-  });
+sealed class EmailSignInResult<T> {
+  const EmailSignInResult();
+}
 
+final class EmailSignInSuccess<T> extends EmailSignInResult<T> {
+  const EmailSignInSuccess(this.value);
+  final T value;
+}
+
+final class EmailSignInFailure extends EmailSignInResult<Never> {
+  const EmailSignInFailure(this.reason, {this.retryAfter});
+  final EmailSignInError reason;
+  final Duration? retryAfter;
+}
+
+final class EmailSignInAttempt {
+  EmailSignInAttempt._(this._owner, this._id, this._state, this._verifier);
   final CloudSignIn _owner;
-  final String _deviceCode;
-  final Duration _interval;
-  final Duration _deadline;
-  final _cancelled = Completer<void>();
-  bool _completing = false;
-
-  /// The code the person checks on the approval page.
-  final String userCode;
-
-  /// The approval page, on the service origin.
-  final Uri verificationUri;
-
-  /// The approval page with [userCode] filled in. Open this one.
-  final Uri verificationUriComplete;
-
-  /// How long the codes were valid when the service issued them.
-  final Duration expiresIn;
-
-  /// Ends [CloudSignIn.complete] with [CloudSignInCancelled] at once.
-  void cancel() {
-    if (!_cancelled.isCompleted) _cancelled.complete();
-  }
+  final String _id;
+  final String _state;
+  final String _verifier;
 }
 
-/// [CloudSignIn.start] could not obtain a device code.
-final class CloudSignInStartFailed extends CloudSignInStart {
-  const CloudSignInStartFailed(this.code);
-
-  final CloudFailureCode code;
-}
-
-/// The result of [CloudSignIn.complete].
-sealed class CloudSignInResult {
-  const CloudSignInResult();
-}
-
-/// The Device is signed in, and its Cloud Session is stored.
-final class CloudSignInSucceeded extends CloudSignInResult {
+final class CloudSignInSucceeded {
   const CloudSignInSucceeded(this.account, {this.entitlements});
-
   final CloudAccount account;
-
-  /// Billing read made immediately after storing the new session.
   final CloudApiResult<BillingAccount>? entitlements;
-}
-
-/// The person denied this Device on the approval page.
-final class CloudSignInDenied extends CloudSignInResult {
-  const CloudSignInDenied();
-}
-
-/// The codes expired before the person approved the Device.
-final class CloudSignInExpired extends CloudSignInResult {
-  const CloudSignInExpired();
-}
-
-/// [PendingSignIn.cancel] was called.
-final class CloudSignInCancelled extends CloudSignInResult {
-  const CloudSignInCancelled();
-}
-
-final class CloudSignInFailed extends CloudSignInResult {
-  const CloudSignInFailed(this.code);
-
-  final CloudFailureCode code;
 }
 
 /// The result of [CloudSignIn.currentSession].
@@ -137,254 +94,186 @@ final class CloudSessionUnavailable extends CloudSessionStatus {
   final CloudAccount? account;
 }
 
-/// Opens an App-provided system web authentication window.
-abstract interface class CloudWebAuthenticator {
-  /// Returns the callback URL, or null when the person cancels.
-  Future<Uri?> authenticate(Uri url, {required String callbackScheme});
-}
-
-/// Sign-in against one service origin.
-///
-/// See `cloud-api-contract-v0.md`. The Cloud Session token is sent only in
-/// the `Authorization` header to [origin], and device codes only in request
-/// bodies.
+/// Native sign-in and session management for one Cloud origin.
 final class CloudSignIn {
   CloudSignIn({
     required this._client,
     required this.origin,
     required this._store,
-    Duration Function()? elapsed,
-  }) : _elapsed = elapsed ?? _startClock();
+  });
 
   static const clientId = 'skilldeck-desktop';
-  static const _deviceCodeGrant =
-      'urn:ietf:params:oauth:grant-type:device_code';
-  static const _defaultInterval = Duration(seconds: 5);
-  static const _minimumInterval = Duration(seconds: 1);
-  static const _slowDownStep = Duration(seconds: 5);
-
+  static const _redirect = 'cc.skilldeck.signin:/callback';
   final CloudServiceOrigin origin;
   final http.Client _client;
   final CloudSessionStore _store;
-  final Duration Function() _elapsed;
 
-  bool _browserSignInRunning = false;
-
-  /// Signs in through the App's system authentication window.
-  Future<CloudSignInResult> signInWithBrowser(
-    CloudDevice device,
-    CloudWebAuthenticator authenticator, {
+  Future<EmailSignInResult<EmailSignInAttempt>> startEmailSignIn(
+    CloudDevice device, {
     String? uiLocale,
   }) async {
-    if (_browserSignInRunning) {
-      throw StateError('A browser sign-in is already running.');
-    }
-    _browserSignInRunning = true;
-    try {
-      final abort = Completer<void>();
-      try {
-        final request = http.AbortableRequest(
-          'GET',
-          origin.resolve('/api/auth/get-session'),
-          abortTrigger: abort.future,
-        )..followRedirects = false;
-        final status = await _client
-            .send(request)
-            .then((response) {
-              unawaited(
-                response.stream.listen(null).cancel().catchError((Object _) {}),
-              );
-              return response.statusCode;
-            })
-            .timeout(const Duration(seconds: 10));
-        if (status == 429 || status >= 500) {
-          return const CloudSignInFailed(CloudFailureCode.server);
-        }
-        if (status < 200) {
-          return const CloudSignInFailed(CloudFailureCode.protocol);
-        }
-      } on Object {
-        return const CloudSignInFailed(CloudFailureCode.network);
-      } finally {
-        abort.complete();
-      }
-      final random = Random.secure();
-      String nonce() => base64Url
-          .encode(List<int>.generate(32, (_) => random.nextInt(256)))
-          .replaceAll('=', '');
-      final verifier = nonce();
-      final state = nonce();
-      final challenge = base64Url
+    final random = Random.secure();
+    String nonce() => base64Url
+        .encode(List<int>.generate(32, (_) => random.nextInt(256)))
+        .replaceAll('=', '');
+    final verifier = nonce();
+    final state = nonce();
+    final reply = await _postJson('/app/sign-in/start', {
+      'client_id': clientId,
+      'redirect_uri': _redirect,
+      'response_type': 'code',
+      'code_challenge': base64Url
           .encode(sha256.convert(ascii.encode(verifier)).bytes)
-          .replaceAll('=', '');
-      const callbackScheme = 'cc.skilldeck.signin';
-      const redirectUri = '$callbackScheme:/callback';
-      final callback = await authenticator.authenticate(
-        origin
-            .resolve('/app/sign-in')
-            .replace(
-              queryParameters: {
-                'client_id': clientId,
-                'redirect_uri': redirectUri,
-                'response_type': 'code',
-                'code_challenge': challenge,
-                'code_challenge_method': 'S256',
-                'state': state,
-                'device_name': device.name,
-                'device_platform': device.platform.wireName,
-                if (uiLocale == 'en' || uiLocale == 'zh')
-                  'ui_locales': uiLocale!,
-              },
-            ),
-        callbackScheme: callbackScheme,
+          .replaceAll('=', ''),
+      'code_challenge_method': 'S256',
+      'state': state,
+      'device_name': device.name,
+      'device_platform': device.platform.wireName,
+      if (uiLocale == 'zh' || uiLocale == 'en') 'ui_locales': uiLocale!,
+    });
+    if (reply is EmailSignInFailure) return reply;
+    final body = (reply as EmailSignInSuccess<Map<String, Object?>>).value;
+    if (body case {'attempt_id': final String id, 'expires_in': final int ttl}
+        when id.isNotEmpty && ttl > 0) {
+      return EmailSignInSuccess(
+        EmailSignInAttempt._(this, id, state, verifier),
       );
-      if (callback == null) return const CloudSignInCancelled();
-      final params = callback.queryParametersAll;
-      if (callback.scheme != callbackScheme ||
-          callback.hasAuthority ||
-          callback.path != '/callback' ||
-          callback.hasFragment ||
-          params.values.any((values) => values.length != 1) ||
-          params['state']?.single != state) {
-        return const CloudSignInFailed(CloudFailureCode.protocol);
-      }
-      final error = params['error']?.single;
-      final code = params['code']?.single;
-      if (error != null) {
-        return error == 'access_denied' && code == null
-            ? const CloudSignInDenied()
-            : const CloudSignInFailed(CloudFailureCode.protocol);
-      }
-      if (code == null || code.isEmpty) {
-        return const CloudSignInFailed(CloudFailureCode.protocol);
-      }
-      final reply = await _send(
-        () => _client.post(
-          origin.resolve('/app/token'),
-          headers: const {'Accept': 'application/json'},
-          body: {
-            'grant_type': 'authorization_code',
-            'code': code,
-            'code_verifier': verifier,
-            'client_id': clientId,
-            'redirect_uri': redirectUri,
-          },
-        ),
-      );
-      return switch (reply) {
-        _NetworkFailure() => const CloudSignInFailed(CloudFailureCode.network),
-        _Response(:final response) when response.statusCode == 200 =>
-          await _finishSignIn(null, response),
-        _Response(:final response) => CloudSignInFailed(
-          _statusFailure(response.statusCode),
-        ),
-      };
-    } on Object {
-      // Platform failures can contain the callback and must not escape.
-      return const CloudSignInFailed(CloudFailureCode.protocol);
-    } finally {
-      _browserSignInRunning = false;
     }
+    return const EmailSignInFailure(EmailSignInError.protocol);
   }
 
-  /// Requests a device code for clients without a web authentication window.
-  Future<CloudSignInStart> start(CloudDevice device) async {
-    final reply = await _send(
+  Future<EmailSignInResult<void>> sendEmailCode(
+    EmailSignInAttempt attempt,
+    String email,
+  ) async {
+    if (!identical(attempt._owner, this)) {
+      return const EmailSignInFailure(EmailSignInError.invalidRequest);
+    }
+    final reply = await _postJson('/app/sign-in/send', {
+      'attempt_id': attempt._id,
+      'email': email,
+    });
+    if (reply is EmailSignInFailure) return reply;
+    return (reply as EmailSignInSuccess<Map<String, Object?>>).value['sent'] ==
+            true
+        ? const EmailSignInSuccess(null)
+        : const EmailSignInFailure(EmailSignInError.protocol);
+  }
+
+  Future<EmailSignInResult<CloudSignInSucceeded>> verifyEmailCode(
+    EmailSignInAttempt attempt,
+    String email,
+    String otp,
+  ) async {
+    if (!identical(attempt._owner, this)) {
+      return const EmailSignInFailure(EmailSignInError.invalidRequest);
+    }
+    final reply = await _postJson('/app/sign-in/verify', {
+      'attempt_id': attempt._id,
+      'email': email,
+      'otp': otp,
+    });
+    if (reply is EmailSignInFailure) return reply;
+    final body = (reply as EmailSignInSuccess<Map<String, Object?>>).value;
+    final code = body['code'];
+    if (code is! String || code.isEmpty || body['state'] != attempt._state) {
+      return const EmailSignInFailure(EmailSignInError.protocol);
+    }
+    final token = await _send(
       () => _client.post(
-        origin.resolve('/api/auth/device/code'),
+        origin.resolve('/app/token'),
         headers: const {'Accept': 'application/json'},
         body: {
+          'grant_type': 'authorization_code',
+          'code': code,
+          'code_verifier': attempt._verifier,
           'client_id': clientId,
-          'device_name': device.name,
-          'device_platform': device.platform.wireName,
+          'redirect_uri': _redirect,
         },
       ),
     );
-    final issuedAt = _elapsed();
-    switch (reply) {
-      case _NetworkFailure():
-        return const CloudSignInStartFailed(CloudFailureCode.network);
-      case _Response(:final response) when response.statusCode != 200:
-        return CloudSignInStartFailed(_statusFailure(response.statusCode));
-      case _Response(:final response):
-        final pending = _parseDeviceCode(response, issuedAt);
-        return pending ??
-            const CloudSignInStartFailed(CloudFailureCode.protocol);
+    if (token is! _Response) {
+      return const EmailSignInFailure(EmailSignInError.network);
     }
+    if (token.response.statusCode != 200) return _failure(token.response);
+    return _finishSignIn(token.response);
   }
 
-  /// Polls until [pending] is approved, denied, expired, or cancelled.
-  ///
-  /// Only [CloudSignInSucceeded] writes the session store. Call it once per
-  /// [PendingSignIn].
-  Future<CloudSignInResult> complete(PendingSignIn pending) async {
-    if (!identical(pending._owner, this)) {
-      throw ArgumentError.value(
-        pending,
-        'pending',
-        'belongs to another client',
-      );
+  Future<EmailSignInResult<Uri>> storeHandoff(String returnPath) async {
+    final session = await _readOwnSession();
+    if (session == null) {
+      return const EmailSignInFailure(EmailSignInError.unauthorized);
     }
-    if (pending._completing) {
-      throw StateError('This sign-in is already being completed.');
+    final reply = await _postJson('/app/store/handoff', {
+      'return_path': returnPath,
+    }, token: session.token);
+    if (reply is EmailSignInFailure) return reply;
+    final body = (reply as EmailSignInSuccess<Map<String, Object?>>).value;
+    final url = _ownedUri(body['handoff_url']);
+    if (url == null ||
+        url.path != '/app/store/handoff' ||
+        url.hasFragment ||
+        url.queryParametersAll.length != 1 ||
+        url.queryParametersAll['code']?.length != 1 ||
+        url.queryParameters['code']!.isEmpty ||
+        url.queryParameters['code'] == session.token ||
+        body['expires_in'] is! int ||
+        (body['expires_in'] as int) <= 0) {
+      return const EmailSignInFailure(EmailSignInError.protocol);
     }
-    pending._completing = true;
+    return EmailSignInSuccess(url);
+  }
 
-    var interval = pending._interval;
-    while (true) {
-      final remaining = pending._deadline - _elapsed();
-      if (remaining <= Duration.zero) return const CloudSignInExpired();
-      if (interval >= remaining) {
-        // The next poll would come after the codes expire.
-        return await _wait(remaining, pending)
-            ? const CloudSignInExpired()
-            : const CloudSignInCancelled();
-      }
-      if (!await _wait(interval, pending)) return const CloudSignInCancelled();
-
-      final reply = await _unlessCancelled(
-        pending,
-        _send(
-          () => _client.post(
-            origin.resolve('/api/auth/device/token'),
-            headers: const {'Accept': 'application/json'},
-            body: {
-              'grant_type': _deviceCodeGrant,
-              'device_code': pending._deviceCode,
-              'client_id': clientId,
-            },
-          ),
-        ),
-      );
-      switch (reply) {
-        case null:
-          return const CloudSignInCancelled();
-        case _NetworkFailure():
-          continue;
-        case _Response(:final response)
-            when response.statusCode >= 500 || response.statusCode == 429:
-          // Server errors and rate limits mean "try again later".
-          continue;
-        case _Response(:final response) when response.statusCode == 200:
-          return _finishSignIn(pending, response);
-        case _Response(:final response) when response.statusCode == 400:
-          switch (_errorCode(response)) {
-            case 'authorization_pending':
-              continue;
-            case 'slow_down':
-              interval += _slowDownStep;
-              continue;
-            case 'access_denied':
-              return const CloudSignInDenied();
-            case 'expired_token':
-              return const CloudSignInExpired();
-            default:
-              return const CloudSignInFailed(CloudFailureCode.protocol);
-          }
-        case _Response():
-          return const CloudSignInFailed(CloudFailureCode.protocol);
-      }
+  Future<EmailSignInResult<Map<String, Object?>>> _postJson(
+    String path,
+    Map<String, String> data, {
+    String? token,
+  }) async {
+    final reply = await _send(
+      () => _client.post(
+        origin.resolve(path),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          if (token != null) ..._authorization(token),
+        },
+        body: jsonEncode(data),
+      ),
+    );
+    if (reply is! _Response) {
+      return const EmailSignInFailure(EmailSignInError.network);
     }
+    if (reply.response.statusCode != 200) return _failure(reply.response);
+    final body = _decodeObject(reply.response);
+    return body == null
+        ? const EmailSignInFailure(EmailSignInError.protocol)
+        : EmailSignInSuccess(body);
+  }
+
+  static EmailSignInFailure _failure(http.Response response) {
+    final reason = switch ((response.statusCode, _errorCode(response))) {
+      (400, 'invalid_email') => EmailSignInError.invalidEmail,
+      (400, 'wrong_code') => EmailSignInError.wrongCode,
+      (400, 'code_expired') => EmailSignInError.codeExpired,
+      (400, 'attempt_expired') => EmailSignInError.attemptExpired,
+      (400, 'invalid_request') => EmailSignInError.invalidRequest,
+      (403, 'too_many_attempts') => EmailSignInError.tooManyAttempts,
+      (429, 'throttled') => EmailSignInError.throttled,
+      (401, 'unauthorized') => EmailSignInError.unauthorized,
+      (>= 500, _) => EmailSignInError.server,
+      _ => EmailSignInError.protocol,
+    };
+    if (reason == EmailSignInError.throttled) {
+      final header = response.headers.entries
+          .where((entry) => entry.key.toLowerCase() == 'retry-after')
+          .firstOrNull;
+      final seconds = int.tryParse(header?.value ?? '');
+      if (seconds == null || seconds < 0) {
+        return EmailSignInFailure(reason);
+      }
+      return EmailSignInFailure(reason, retryAfter: Duration(seconds: seconds));
+    }
+    return EmailSignInFailure(reason);
   }
 
   /// Checks the stored Cloud Session with the service.
@@ -438,46 +327,7 @@ final class CloudSignIn {
     }
   }
 
-  PendingSignIn? _parseDeviceCode(http.Response response, Duration issuedAt) {
-    final body = _decodeObject(response);
-    if (body == null) return null;
-    final deviceCode = body['device_code'];
-    final userCode = body['user_code'];
-    final verificationUri = _ownedUri(body['verification_uri']);
-    final verificationUriComplete = _ownedUri(
-      body['verification_uri_complete'],
-    );
-    final expiresIn = body['expires_in'];
-    final interval = body['interval'];
-    if (deviceCode is! String ||
-        deviceCode.isEmpty ||
-        userCode is! String ||
-        userCode.isEmpty ||
-        verificationUri == null ||
-        verificationUriComplete == null ||
-        expiresIn is! int ||
-        expiresIn <= 0 ||
-        (interval != null && (interval is! int || interval < 0))) {
-      return null;
-    }
-    final lifetime = Duration(seconds: expiresIn);
-    final pollInterval = interval == null
-        ? _defaultInterval
-        : _max(Duration(seconds: interval as int), _minimumInterval);
-    return PendingSignIn._(
-      owner: this,
-      deviceCode: deviceCode,
-      interval: pollInterval,
-      deadline: issuedAt + lifetime,
-      userCode: userCode,
-      verificationUri: verificationUri,
-      verificationUriComplete: verificationUriComplete,
-      expiresIn: lifetime,
-    );
-  }
-
-  Future<CloudSignInResult> _finishSignIn(
-    PendingSignIn? pending,
+  Future<EmailSignInResult<CloudSignInSucceeded>> _finishSignIn(
     http.Response response,
   ) async {
     final body = _decodeObject(response);
@@ -487,14 +337,9 @@ final class CloudSignIn {
         token.isEmpty ||
         tokenType is! String ||
         tokenType.toLowerCase() != 'bearer') {
-      return const CloudSignInFailed(CloudFailureCode.protocol);
+      return const EmailSignInFailure(EmailSignInError.protocol);
     }
-    final read = pending == null
-        ? await _readAccount(token)
-        : await _unlessCancelled(pending, _readAccount(token));
-    if (read == null || (pending?._cancelled.isCompleted ?? false)) {
-      return const CloudSignInCancelled();
-    }
+    final read = await _readAccount(token);
     switch (read) {
       case _AccountFound(:final account):
         await _store.write(
@@ -506,13 +351,19 @@ final class CloudSignIn {
           sessions: _store,
         ).readEntitlements();
         if (entitlements is ApiSignInRequired) {
-          return const CloudSignInFailed(CloudFailureCode.protocol);
+          return const EmailSignInFailure(EmailSignInError.protocol);
         }
-        return CloudSignInSucceeded(account, entitlements: entitlements);
+        return EmailSignInSuccess(
+          CloudSignInSucceeded(account, entitlements: entitlements),
+        );
       case _SessionEnded():
-        return const CloudSignInFailed(CloudFailureCode.protocol);
+        return const EmailSignInFailure(EmailSignInError.protocol);
       case _AccountUnreadable(:final code):
-        return CloudSignInFailed(code);
+        return EmailSignInFailure(switch (code) {
+          CloudFailureCode.network => EmailSignInError.network,
+          CloudFailureCode.protocol => EmailSignInError.protocol,
+          CloudFailureCode.server => EmailSignInError.server,
+        });
     }
   }
 
@@ -575,30 +426,6 @@ final class CloudSignIn {
     return uri != null && origin.owns(uri) ? uri : null;
   }
 
-  /// Completes with true after [duration], or false once [pending] is
-  /// cancelled.
-  Future<bool> _wait(Duration duration, PendingSignIn pending) {
-    if (pending._cancelled.isCompleted) return Future.value(false);
-    final done = Completer<bool>();
-    final timer = Timer(duration, () {
-      if (!done.isCompleted) done.complete(true);
-    });
-    pending._cancelled.future.then((_) {
-      timer.cancel();
-      if (!done.isCompleted) done.complete(false);
-    });
-    return done.future;
-  }
-
-  /// Completes with [work]'s value, or null as soon as [pending] is cancelled.
-  static Future<T?> _unlessCancelled<T extends Object>(
-    PendingSignIn pending,
-    Future<T> work,
-  ) {
-    if (pending._cancelled.isCompleted) return Future.value(null);
-    return Future.any<T?>([work, pending._cancelled.future.then((_) => null)]);
-  }
-
   static Future<_Reply> _send(Future<http.Response> Function() request) async {
     try {
       return _Response(await request());
@@ -632,13 +459,6 @@ final class CloudSignIn {
       status >= 500 || status == 429
       ? CloudFailureCode.server
       : CloudFailureCode.protocol;
-
-  static Duration _max(Duration a, Duration b) => a > b ? a : b;
-
-  static Duration Function() _startClock() {
-    final stopwatch = Stopwatch()..start();
-    return () => stopwatch.elapsed;
-  }
 }
 
 sealed class _Reply {

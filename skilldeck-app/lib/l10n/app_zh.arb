@@ -22,6 +22,28 @@
   "cloudPlanPro": "专业版",
   "cloudAccount": "云端账号",
   "cloudCheckingSession": "正在检查登录状态…",
+  "cloudEmailTitle": "登录 SkillDeck Cloud",
+  "cloudEmailSubtitle": "输入你的邮箱，我们会发送一个 6 位验证码。不需要密码。",
+  "cloudEmailLabel": "邮箱",
+  "cloudCodeTitle": "输入验证码",
+  "cloudCodeSubtitle": "验证码已发送到 {email}，5 分钟内有效。",
+  "cloudChangeEmail": "更换邮箱",
+  "cloudResend": "重新发送",
+  "cloudResendCountdown": "重新发送（{seconds} 秒）",
+  "@cloudCodeSubtitle": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "@cloudResendCountdown": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSignIn": "登录",
   "cloudSignedOut": "登录后，可在你的多台 Mac 之间同步 Skill。",
   "cloudSessionCheckFailed": "无法读取已保存的登录会话。",
@@ -983,10 +1005,23 @@
   "browserSortGroupingTags": "排序、分组与标签",
 "browserGroupSkillCount": "{count} Skills",
 "@browserGroupSkillCount": {"placeholders": {"count": {"type": "int"}}},
-  "cloudSigningIn": "请在登录窗口中继续。",
   "cloudSignInNetworkFailed": "无法连接 SkillDeck Cloud，请检查网络后重试。",
   "cloudSignInBusy": "SkillDeck Cloud 暂时繁忙，请稍后重试。",
-  "cloudSignInOtherFailed": "登录没有完成，请重试。",
+  "cloudInvalidEmail": "请输入有效的邮箱地址。",
+  "cloudWrongCode": "验证码不正确，请重新输入。",
+  "cloudCodeExpired": "验证码已过期，请重新发送。",
+  "cloudAttemptExpired": "登录已超时，请重新输入邮箱。",
+  "cloudTooManyAttempts": "尝试次数过多，请重新获取验证码。",
+  "cloudThrottledSeconds": "请求太频繁，请在 {seconds} 秒后重试。",
+  "cloudThrottled": "请求太频繁，请稍后重试。",
+  "cloudSignInOtherFailed": "登录失败，请稍后重试。",
+  "@cloudThrottledSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "cloudNoteReviewTitle": "选择要保留的备注",
   "cloudNoteEditorTooLarge": "备注太长，无法同步。请缩短后再保存。",
   "cloudNoteFromDevice": "来自 {device}",

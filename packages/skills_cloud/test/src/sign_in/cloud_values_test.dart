@@ -83,7 +83,6 @@ void main() {
     final service = FakeCloudService();
     final store = InMemoryCloudSessionStore();
     final signIn = service.signIn(store);
-    final pending = await signIn.start(device) as PendingSignIn;
     final account = CloudAccount(
       id: 'account-1',
       email: accountEmail,
@@ -94,15 +93,9 @@ void main() {
       device,
       signIn,
       store,
-      pending,
       account,
       StoredCloudSession(origin: origin, token: sessionToken),
-      const CloudSignInStartFailed(CloudFailureCode.protocol),
       CloudSignInSucceeded(account),
-      const CloudSignInDenied(),
-      const CloudSignInExpired(),
-      const CloudSignInCancelled(),
-      const CloudSignInFailed(CloudFailureCode.network),
       CloudSignedIn(account),
       const CloudSignInRequired(),
       const CloudSessionUnavailable(CloudFailureCode.server),
@@ -119,6 +112,5 @@ void main() {
         expect(text, isNot(contains(secret)), reason: '${value.runtimeType}');
       }
     }
-    pending.cancel();
   });
 }

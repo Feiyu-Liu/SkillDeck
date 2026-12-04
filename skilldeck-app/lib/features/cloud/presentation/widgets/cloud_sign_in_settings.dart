@@ -1,3 +1,5 @@
+import 'cloud_sign_in_dialog.dart';
+
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -30,11 +32,7 @@ class CloudSignInSettings extends ConsumerWidget {
     final l10n = context.l10n;
     final state = ref.watch(cloudSignInViewModelProvider).value;
     final vm = ref.read(cloudSignInViewModelProvider.notifier);
-    void startSignIn() => vm.startSignIn(
-      uiLocale: Localizations.localeOf(context).languageCode == 'zh'
-          ? 'zh'
-          : 'en',
-    );
+    void startSignIn() => unawaited(showCloudSignInDialog(context, ref));
     final email = state?.account?.email;
     final phase = state?.phase;
     final metadataUnavailable =
@@ -77,12 +75,7 @@ class CloudSignInSettings extends ConsumerWidget {
         button(l10n.cloudSignIn, startSignIn, primary: true),
         null,
       ),
-      CloudSignInPhase.signingIn => (
-        l10n.cloudAccount,
-        l10n.cloudSigningIn,
-        button(l10n.cloudSignIn, startSignIn, primary: true, loading: true),
-        null,
-      ),
+      CloudSignInPhase.signingIn => (l10n.cloudAccount, null, null, null),
       CloudSignInPhase.failed => (
         l10n.cloudAccount,
         switch (state?.failure) {

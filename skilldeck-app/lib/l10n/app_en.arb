@@ -22,6 +22,28 @@
   "cloudPlanPro": "Pro plan",
   "cloudAccount": "Cloud account",
   "cloudCheckingSession": "Checking your session…",
+  "cloudEmailTitle": "Sign in to SkillDeck Cloud",
+  "cloudEmailSubtitle": "Enter your email and we’ll send you a 6-digit code. No password needed.",
+  "cloudEmailLabel": "Email",
+  "cloudCodeTitle": "Enter verification code",
+  "cloudCodeSubtitle": "We sent a code to {email}. It expires in 5 minutes.",
+  "cloudChangeEmail": "Change email",
+  "cloudResend": "Resend",
+  "cloudResendCountdown": "Resend ({seconds}s)",
+  "@cloudCodeSubtitle": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "@cloudResendCountdown": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSignIn": "Sign in",
   "cloudSignedOut": "Sign in to sync your Skills between your Macs.",
   "cloudSessionCheckFailed": "Could not read your saved session.",
@@ -1014,10 +1036,23 @@
   "browserSortGroupingTags": "Sort, grouping and tags",
 "browserGroupSkillCount": "{count, plural, =1{1 Skill} other{{count} Skills}}",
 "@browserGroupSkillCount": {"placeholders": {"count": {"type": "int"}}},
-  "cloudSigningIn": "Continue in the sign-in window.",
   "cloudSignInNetworkFailed": "Couldn't reach SkillDeck Cloud. Check your connection and try again.",
   "cloudSignInBusy": "SkillDeck Cloud is busy right now. Try again in a minute.",
-  "cloudSignInOtherFailed": "Sign-in didn't finish. Try again.",
+  "cloudInvalidEmail": "Enter a valid email address.",
+  "cloudWrongCode": "That code isn't right. Try again.",
+  "cloudCodeExpired": "This code has expired. Send a new one.",
+  "cloudAttemptExpired": "Sign-in timed out. Enter your email again.",
+  "cloudTooManyAttempts": "Too many attempts. Request a new code.",
+  "cloudThrottledSeconds": "Too many requests. Try again in {seconds} seconds.",
+  "cloudThrottled": "Too many requests. Try again later.",
+  "cloudSignInOtherFailed": "Couldn't sign in. Try again later.",
+  "@cloudThrottledSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "cloudNoteReviewTitle": "Choose which note to keep",
   "cloudNoteEditorTooLarge": "This note is too long to sync. Shorten it, then save.",
   "cloudNoteFromDevice": "From {device}",

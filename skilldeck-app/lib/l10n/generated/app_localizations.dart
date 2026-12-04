@@ -238,6 +238,54 @@ abstract class AppLocalizations {
   /// **'Checking your session…'**
   String get cloudCheckingSession;
 
+  /// No description provided for @cloudEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to SkillDeck Cloud'**
+  String get cloudEmailTitle;
+
+  /// No description provided for @cloudEmailSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email and we’ll send you a 6-digit code. No password needed.'**
+  String get cloudEmailSubtitle;
+
+  /// No description provided for @cloudEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get cloudEmailLabel;
+
+  /// No description provided for @cloudCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter verification code'**
+  String get cloudCodeTitle;
+
+  /// No description provided for @cloudCodeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a code to {email}. It expires in 5 minutes.'**
+  String cloudCodeSubtitle(String email);
+
+  /// No description provided for @cloudChangeEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Change email'**
+  String get cloudChangeEmail;
+
+  /// No description provided for @cloudResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend'**
+  String get cloudResend;
+
+  /// No description provided for @cloudResendCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend ({seconds}s)'**
+  String cloudResendCountdown(int seconds);
+
   /// No description provided for @cloudSignIn.
   ///
   /// In en, this message translates to:
@@ -5427,12 +5475,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 Skill} other{{count} Skills}}'**
   String browserGroupSkillCount(int count);
 
-  /// No description provided for @cloudSigningIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue in the sign-in window.'**
-  String get cloudSigningIn;
-
   /// No description provided for @cloudSignInNetworkFailed.
   ///
   /// In en, this message translates to:
@@ -5445,10 +5487,52 @@ abstract class AppLocalizations {
   /// **'SkillDeck Cloud is busy right now. Try again in a minute.'**
   String get cloudSignInBusy;
 
+  /// No description provided for @cloudInvalidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get cloudInvalidEmail;
+
+  /// No description provided for @cloudWrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'That code isn\'t right. Try again.'**
+  String get cloudWrongCode;
+
+  /// No description provided for @cloudCodeExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has expired. Send a new one.'**
+  String get cloudCodeExpired;
+
+  /// No description provided for @cloudAttemptExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in timed out. Enter your email again.'**
+  String get cloudAttemptExpired;
+
+  /// No description provided for @cloudTooManyAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Request a new code.'**
+  String get cloudTooManyAttempts;
+
+  /// No description provided for @cloudThrottledSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many requests. Try again in {seconds} seconds.'**
+  String cloudThrottledSeconds(int seconds);
+
+  /// No description provided for @cloudThrottled.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many requests. Try again later.'**
+  String get cloudThrottled;
+
   /// No description provided for @cloudSignInOtherFailed.
   ///
   /// In en, this message translates to:
-  /// **'Sign-in didn\'t finish. Try again.'**
+  /// **'Couldn\'t sign in. Try again later.'**
   String get cloudSignInOtherFailed;
 
   /// No description provided for @cloudNoteReviewTitle.

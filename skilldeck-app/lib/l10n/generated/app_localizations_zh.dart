@@ -81,6 +81,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudCheckingSession => '正在检查登录状态…';
 
   @override
+  String get cloudEmailTitle => '登录 SkillDeck Cloud';
+
+  @override
+  String get cloudEmailSubtitle => '输入你的邮箱，我们会发送一个 6 位验证码。不需要密码。';
+
+  @override
+  String get cloudEmailLabel => '邮箱';
+
+  @override
+  String get cloudCodeTitle => '输入验证码';
+
+  @override
+  String cloudCodeSubtitle(String email) {
+    return '验证码已发送到 $email，5 分钟内有效。';
+  }
+
+  @override
+  String get cloudChangeEmail => '更换邮箱';
+
+  @override
+  String get cloudResend => '重新发送';
+
+  @override
+  String cloudResendCountdown(int seconds) {
+    return '重新发送（$seconds 秒）';
+  }
+
+  @override
   String get cloudSignIn => '登录';
 
   @override
@@ -2953,16 +2981,36 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get cloudSigningIn => '请在登录窗口中继续。';
-
-  @override
   String get cloudSignInNetworkFailed => '无法连接 SkillDeck Cloud，请检查网络后重试。';
 
   @override
   String get cloudSignInBusy => 'SkillDeck Cloud 暂时繁忙，请稍后重试。';
 
   @override
-  String get cloudSignInOtherFailed => '登录没有完成，请重试。';
+  String get cloudInvalidEmail => '请输入有效的邮箱地址。';
+
+  @override
+  String get cloudWrongCode => '验证码不正确，请重新输入。';
+
+  @override
+  String get cloudCodeExpired => '验证码已过期，请重新发送。';
+
+  @override
+  String get cloudAttemptExpired => '登录已超时，请重新输入邮箱。';
+
+  @override
+  String get cloudTooManyAttempts => '尝试次数过多，请重新获取验证码。';
+
+  @override
+  String cloudThrottledSeconds(int seconds) {
+    return '请求太频繁，请在 $seconds 秒后重试。';
+  }
+
+  @override
+  String get cloudThrottled => '请求太频繁，请稍后重试。';
+
+  @override
+  String get cloudSignInOtherFailed => '登录失败，请稍后重试。';
 
   @override
   String get cloudNoteReviewTitle => '选择要保留的备注';
