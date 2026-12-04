@@ -105,6 +105,9 @@ using `architecture_specific_binaries`; the release tool verifies each exact
 slice and rejects a missing payload. All other Mach-O files must remain Universal.
 Test `skilldeck --help` on both hosts and require SkillDeck usage, not Dart VM
 usage. Acceptance must use the same final Release archive on both Apple Silicon and Intel; a Debug-only result is insufficient.
+After the first launch from that archive on each host, run
+`~/.skilldeck/bin/skilldeck --help` and confirm that the stable copy prints
+SkillDeck usage.
 
 Existing arm64 and Intel installations still use their old updater feeds. Keep
 those URLs served until their clients have migrated. The current release runner
