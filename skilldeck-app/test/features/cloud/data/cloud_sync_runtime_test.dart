@@ -81,6 +81,88 @@ void main() {
     },
   );
 
+  for (final remoteState in ['off', 'on']) {
+    test(
+      'turn-off at a stale epoch clears local sync once (remote $remoteState)',
+      () async {
+        final service = FakeCloudService();
+        addTearDown(service.client.close);
+        final client = MockClient((request) async {
+          expect(request.url.path, '/v0/sync/off');
+          return http.Response(
+            jsonEncode({
+              'error': 'syncEpochChanged',
+              'state': remoteState,
+              'epoch': 5,
+            }),
+            409,
+          );
+        });
+        addTearDown(client.close);
+        final state = InMemorySyncStateStore();
+        await state.put(
+          const SyncLink(managedSkillId: 'local', lineageId: 'old'),
+        );
+        await state.setFeedCursor('old');
+        final purges = <bool>[];
+        late final CloudSyncRuntime runtime;
+        runtime = await _runtime(
+          service,
+          session: service.session('owner'),
+          client: client,
+          state: state,
+          onEpochChanged: () => runtime.remoteEpochChanged(),
+          purge: (remote) async {
+            purges.add(remote);
+            await state.unlink('local');
+            await state.setFeedCursor(null);
+          },
+        );
+        await runtime.runAction((sync) async {
+          sync.api.syncEpoch = 3;
+        });
+        expect(await runtime.disable(), isTrue);
+        expect(runtime.masterEnabled, isFalse);
+        expect(purges, [true]);
+        expect(await state.links(), isEmpty);
+        expect(await state.feedCursor(), isNull);
+        expect((await runtime.watch().first).notice, CloudSyncNotice.remoteOff);
+      },
+    );
+  }
+
+  test(
+    'enable waits for an in-flight feed check before handling the request',
+    () async {
+      final service = FakeCloudService();
+      addTearDown(service.client.close);
+      final entered = Completer<void>(), release = Completer<void>();
+      service.beforeRequest = (request) async {
+        if (request.url.path == '/v0/feed') {
+          entered.complete();
+          await release.future;
+        }
+      };
+      final runtime = await _runtime(
+        service,
+        session: service.session('owner'),
+      );
+      runtime.start();
+      await entered.future.timeout(const Duration(seconds: 5));
+      var finished = false;
+      final duplicate = runtime
+          .enable(1, true, [])
+          .whenComplete(() => finished = true);
+      try {
+        await Future<void>.delayed(Duration.zero);
+        expect(finished, isFalse);
+      } finally {
+        release.complete();
+      }
+      expect(await duplicate, isFalse);
+    },
+  );
+
   test(
     'disabled notes and tags skip metadata traffic while content synchronizes',
     () async {
@@ -608,6 +690,8 @@ Future<CloudSyncRuntime> _runtime(
   FakeCloudService service, {
   required String session,
   http.Client? client,
+  void Function()? onEpochChanged,
+  Future<void> Function(bool)? purge,
   void Function()? onSignInRequired,
   AppDiagnostics? diagnostics,
   FakeSyncWorkspace? workspace,
@@ -624,6 +708,7 @@ Future<CloudSyncRuntime> _runtime(
     reconciler: Reconciler(
       api: CloudApi(
         client: client ?? service.client,
+        onEpochChanged: onEpochChanged,
         origin: _origin,
         sessions: sessions,
       ),
@@ -631,6 +716,7 @@ Future<CloudSyncRuntime> _runtime(
       state: state ?? InMemorySyncStateStore(),
       scratchDirectory: directory.path,
     ),
+    purge: purge,
     diagnostics: diagnostics ?? AppDiagnostics.disabled(),
     elapsed: elapsed,
     rebaselineTagsOnStart: rebaselineTagsOnStart,

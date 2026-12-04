@@ -209,50 +209,68 @@ final class CloudSyncRuntime {
     bool alreadyOn,
     Iterable<String> uploads,
   ) async {
-    if (_stopped || masterEnabled) return false;
-    final api = _reconciler.api;
-    if (!alreadyOn) {
-      final result = await api.setSyncState(true, epoch);
-      if (result is! CloudApiSuccess<({bool enabled, int epoch})> ||
-          !result.value.enabled) {
-        return false;
+    if (_stopped) return false;
+    final enabled = await _enqueue(() async {
+      if (masterEnabled) return false;
+      final api = _reconciler.api;
+      if (!alreadyOn) {
+        final result = await api.setSyncState(true, epoch);
+        if (result is! CloudApiSuccess<({bool enabled, int epoch})> ||
+            !result.value.enabled) {
+          return false;
+        }
+        epoch = result.value.epoch;
       }
-      epoch = result.value.epoch;
-    }
-    if (_stopped) return false;
-    await saveEpoch?.call(epoch);
-    if (_stopped) return false;
-    api.syncEpoch = epoch;
-    masterEnabled = true;
-    _notice = null;
-    if (_scheduler.running) {
-      _scheduler.onForeground();
-    } else {
-      start();
-    }
+      if (_stopped) return false;
+      await saveEpoch?.call(epoch);
+      if (_stopped) return false;
+      api.syncEpoch = epoch;
+      masterEnabled = true;
+      _notice = null;
+      if (_scheduler.running) {
+        _scheduler.onForeground();
+      } else {
+        start();
+      }
+      return true;
+    });
+    if (!enabled) return false;
+    // Each upload already runs in the same queue. Bootstrap gets the first
+    // opportunity to link matching Skills before the upload eligibility check.
     await startDeviceOnlySkills(uploads);
     return true;
   }
 
-  Future<bool> disable() => _enqueue(() async {
-    final api = _reconciler.api;
-    final epoch = api.syncEpoch;
-    if (epoch == null || !masterEnabled) return false;
-    final result = await api.setSyncState(false, epoch);
-    if (result is! CloudApiSuccess<({bool enabled, int epoch})> ||
-        result.value.enabled) {
-      return false;
-    }
-    await _disableLocally(false);
-    return true;
-  });
+  Future<bool> disable() async {
+    final disabled = await _enqueue(() async {
+      final api = _reconciler.api;
+      final epoch = api.syncEpoch;
+      if (epoch == null || !masterEnabled) return false;
+      final result = await api.setSyncState(false, epoch);
+      if (result is ApiSyncEpochChanged) {
+        remoteEpochChanged();
+        return true;
+      }
+      if (result is! CloudApiSuccess<({bool enabled, int epoch})> ||
+          result.value.enabled) {
+        return false;
+      }
+      await _disableLocally(false);
+      return true;
+    });
+    // The API callback can already have queued cleanup behind this operation.
+    await _remoteCleanup;
+    return disabled;
+  }
+
+  Future<void>? _remoteCleanup;
 
   void remoteEpochChanged() {
     if (_stopped || !masterEnabled) return;
     masterEnabled = false;
     _stop();
     final drained = _tail;
-    _tail = drained.then((_) async {
+    _tail = _remoteCleanup = drained.then((_) async {
       await purge?.call(true);
       _notice = CloudSyncNotice.remoteOff;
       _publish({}, {});
