@@ -66,17 +66,22 @@ final entitlementsProvider = NotifierProvider<StoreEntitlements, Set<String>>(
 final class StoreEntitlements extends Notifier<Set<String>> {
   String? _accountId;
   int _generation = 0;
+  bool _known = false;
+
+  bool knownFor(String id) => _known && _accountId == id;
 
   @override
   Set<String> build() {
     final initial = ref.read(cloudSignInViewModelProvider).value;
     _accountId = initial?.verifiedAccount?.id;
     final initialEntitlements = initial?.initialEntitlements;
+    _known = initialEntitlements != null;
     ref.listen(cloudSignInViewModelProvider, (_, next) {
       final value = next.value;
       final id = value?.verifiedAccount?.id;
       if (_accountId == id) return;
       _accountId = id;
+      _known = value?.initialEntitlements != null;
       _generation++;
       state = Set.unmodifiable(value?.initialEntitlements ?? const <String>[]);
       if (id != null && value?.initialEntitlements == null) {
@@ -92,6 +97,7 @@ final class StoreEntitlements extends Notifier<Set<String>> {
   void apply(String accountId, BillingAccount value) {
     if (accountId != _accountId) return;
     _generation++;
+    _known = true;
     state = Set.unmodifiable(value.entitlements);
   }
 

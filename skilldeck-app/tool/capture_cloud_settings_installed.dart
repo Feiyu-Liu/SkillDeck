@@ -31,18 +31,20 @@ Future<void> main() async {
   final state = env['SKILLDECK_CAPTURE_STATE']!;
   final locale = env['SKILLDECK_CAPTURE_LOCALE']!;
   final mode = AppearanceMode.values.byName(env['SKILLDECK_CAPTURE_MODE']!);
-  final cloud = state == 'cloud';
+  final cloud = state == 'cloud' || state == 'cloud-signed-out';
   await MyTopProgressiveBlur.precache();
   await windowManager.ensureInitialized();
   await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
   await windowManager.setSize(const Size(800, 600));
   await windowManager.setOpacity(1);
   await windowManager.show();
-  await windowManager.focus();
+
   final output = await Directory(path).create(recursive: true);
   final origin = CloudServiceOrigin.parse('https://cloud.example.test');
   final sessions = InMemoryCloudSessionStore();
-  await sessions.write(StoredCloudSession(origin: origin, token: 'fixture'));
+  if (state != 'cloud-signed-out') {
+    await sessions.write(StoredCloudSession(origin: origin, token: 'fixture'));
+  }
   final client = MockClient(
     (request) async => http.Response(
       jsonEncode(
@@ -142,6 +144,7 @@ Future<void> main() async {
     await Future<void>.delayed(const Duration(milliseconds: 75));
   }
   final visible = switch (state) {
+    'cloud-signed-out' => find.text(locale == 'en' ? 'Sign in' : '登录'),
     'cloud' => find.byKey(const Key('cloud-sync-now')),
     'installed-search' => find.byKey(const Key('installed-search-other-scope')),
     _ => find.text(locale == 'en' ? 'Inactive (2)' : '未激活 (2)'),

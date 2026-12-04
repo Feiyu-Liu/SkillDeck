@@ -188,7 +188,7 @@ void main() {
         expect(toggle, findsNothing);
         expect(find.text(title), findsNothing);
         expect(
-          find.text(locale == 'zh' ? '多设备同步' : 'Multi-device sync'),
+          find.text(locale == 'zh' ? '这台 Mac' : 'This Mac'),
           findsOneWidget,
         );
         await tester.pumpWidget(const SizedBox.shrink());

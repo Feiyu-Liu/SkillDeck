@@ -178,17 +178,53 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get commonCancel;
 
-  /// No description provided for @cloudSettingsTitle.
+  /// No description provided for @settingsNavGroupCloud.
   ///
   /// In en, this message translates to:
   /// **'Cloud'**
-  String get cloudSettingsTitle;
+  String get settingsNavGroupCloud;
 
-  /// No description provided for @cloudMultiDeviceSync.
+  /// No description provided for @cloudSettingsTitle.
   ///
   /// In en, this message translates to:
   /// **'Multi-device sync'**
-  String get cloudMultiDeviceSync;
+  String get cloudSettingsTitle;
+
+  /// No description provided for @cloudSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Skills across your Macs with your SkillDeck account.'**
+  String get cloudSettingsSubtitle;
+
+  /// No description provided for @cloudSettingsAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get cloudSettingsAccount;
+
+  /// No description provided for @cloudThisMac.
+  ///
+  /// In en, this message translates to:
+  /// **'This Mac'**
+  String get cloudThisMac;
+
+  /// No description provided for @cloudSyncedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced just now'**
+  String get cloudSyncedJustNow;
+
+  /// No description provided for @cloudPlanFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free plan'**
+  String get cloudPlanFree;
+
+  /// No description provided for @cloudPlanPro.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro plan'**
+  String get cloudPlanPro;
 
   /// No description provided for @cloudAccount.
   ///

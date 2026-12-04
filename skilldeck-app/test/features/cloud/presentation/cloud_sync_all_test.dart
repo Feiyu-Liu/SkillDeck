@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
+import 'package:skills_manager/features/settings/presentation/widgets/settings_layout.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -243,16 +244,38 @@ void main() {
       final states = StreamController<CloudSyncState>();
       await tester.pumpWidget(fixture.app(states: states.stream));
       await tester.pumpAndSettle();
+      final nav = tester
+          .widgetList<SettingsNavGroup>(find.byType(SettingsNavGroup))
+          .toList();
+      expect(nav.map((group) => group.label), ['App', 'Cloud', 'System']);
+      final item = nav[1].children.single as SettingsNavItem;
+      expect(item.key, const Key('settings-section-cloud'));
+      expect(item.label, 'Multi-device sync');
+      expect(
+        find.text('Sync Skills across your Macs with your SkillDeck account.'),
+        findsOneWidget,
+      );
+      final accountGroup = find.byWidgetPredicate(
+        (w) => w is SettingsGroup && w.label == 'Account',
+      );
+      expect(
+        find.descendant(of: accountGroup, matching: find.text('Free plan')),
+        findsOneWidget,
+      );
       final button = find.byKey(const Key('cloud-sync-now'));
       expect(button, findsNothing);
-      void publish({bool checking = false, bool retryPending = false}) {
+      void publish({
+        bool checking = false,
+        bool retryPending = false,
+        Duration age = const Duration(minutes: 3),
+      }) {
         states.add(
           CloudSyncState(
             accountId: 'owner',
             running: true,
             checking: checking,
             retryPending: retryPending,
-            lastFeedCheck: DateTime.now().subtract(const Duration(minutes: 3)),
+            lastFeedCheck: DateTime.now().subtract(age),
           ),
         );
       }
@@ -273,6 +296,16 @@ void main() {
         find.text('Sync is temporarily unavailable. Try again later.'),
         findsOneWidget,
       );
+      publish(age: const Duration(seconds: 58));
+      await tester.pumpAndSettle();
+      expect(find.text('Synced just now'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('Last sync: 1 minute ago'), findsOneWidget);
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text('Last sync: 2 minutes ago'), findsOneWidget);
+      publish(age: Duration.zero);
+      await tester.pumpAndSettle();
+      expect(find.text('Synced just now'), findsOneWidget);
       await states.close();
       await fixture.close(tester);
     },

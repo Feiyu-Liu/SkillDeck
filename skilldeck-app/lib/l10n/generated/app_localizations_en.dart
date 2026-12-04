@@ -51,10 +51,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonCancel => 'Cancel';
 
   @override
-  String get cloudSettingsTitle => 'Cloud';
+  String get settingsNavGroupCloud => 'Cloud';
 
   @override
-  String get cloudMultiDeviceSync => 'Multi-device sync';
+  String get cloudSettingsTitle => 'Multi-device sync';
+
+  @override
+  String get cloudSettingsSubtitle =>
+      'Sync Skills across your Macs with your SkillDeck account.';
+
+  @override
+  String get cloudSettingsAccount => 'Account';
+
+  @override
+  String get cloudThisMac => 'This Mac';
+
+  @override
+  String get cloudSyncedJustNow => 'Synced just now';
+
+  @override
+  String get cloudPlanFree => 'Free plan';
+
+  @override
+  String get cloudPlanPro => 'Pro plan';
 
   @override
   String get cloudAccount => 'Cloud account';
