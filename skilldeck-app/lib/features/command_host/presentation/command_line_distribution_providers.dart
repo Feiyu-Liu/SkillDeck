@@ -1,3 +1,4 @@
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -44,6 +45,7 @@ final commandLineDistributionServiceProvider =
                 ),
               ),
         isWindows: configuration.isWindows,
+        macOsAbi: Platform.isMacOS ? Abi.current() : null,
         loadSkill: () async {
           final data = await rootBundle.load(skillDeckAgentSkillAsset);
           return data.buffer.asUint8List(

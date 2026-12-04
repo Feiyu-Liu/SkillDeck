@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -27,10 +28,12 @@ void main() {
   CommandLineDistributionService distribution({
     Future<void> Function(File)? prepareExecutable,
     bool isWindows = false,
+    Abi? macOsAbi,
   }) => CommandLineDistributionService(
     rootDirectory: p.join(temp.path, '.skilldeck'),
     bundledExecutable: bundled.path,
     isWindows: isWindows,
+    macOsAbi: macOsAbi,
     loadSkill: () async => skillBytes,
     diagnostics: AppDiagnostics.debug(writer: diagnostics.add),
     prepareExecutable: prepareExecutable,
@@ -38,7 +41,8 @@ void main() {
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('sd-distribution-');
-    bundled = File(p.join(temp.path, 'bundled'));
+    bundled = File(p.join(temp.path, 'Helpers', 'skilldeck'));
+    await bundled.parent.create();
     skillBytes = utf8.encode('first asset');
     diagnostics = [];
   });
@@ -132,6 +136,75 @@ void main() {
 
     test('Windows uses skilldeck.exe', () async {
       expect(distribution(isWindows: true).toolPath, endsWith('skilldeck.exe'));
+    });
+  });
+
+  group('macOS CLI layout', () {
+    const launcher = 'Universal launcher';
+    const armPayload = 'Apple Silicon CLI';
+    const intelPayload = 'Intel CLI';
+
+    File payload(String architecture) => File(
+      p.join(bundled.parent.path, 'SkillDeckCLI', 'skilldeck.$architecture'),
+    );
+
+    Future<void> writeUniversalBundle() async {
+      await bundled.writeAsString(launcher);
+      await payload('arm64').parent.create();
+      await payload('arm64').writeAsString(armPayload);
+      await payload('x86_64').writeAsString(intelPayload);
+    }
+
+    for (final (abi, contents) in [
+      (Abi.macosArm64, armPayload),
+      (Abi.macosX64, intelPayload),
+    ]) {
+      test('copies the matching payload for $abi', () async {
+        await writeUniversalBundle();
+        final state = await distribution(macOsAbi: abi).ensureTool();
+        expect(state.status, CommandLineToolStatus.ready);
+        expect(await File(state.path).readAsString(), contents);
+      });
+    }
+
+    test('replaces a previously copied launcher', () async {
+      await writeUniversalBundle();
+      final service = distribution(macOsAbi: Abi.macosArm64);
+      final target = await File(service.toolPath).create(recursive: true);
+      await target.writeAsString(launcher);
+
+      expect((await service.ensureTool()).status, CommandLineToolStatus.ready);
+      expect(await target.readAsString(), armPayload);
+    });
+
+    test('leaves identical payload bytes in place', () async {
+      await writeUniversalBundle();
+      final service = distribution(macOsAbi: Abi.macosArm64);
+      final target = await File(service.toolPath).create(recursive: true);
+      await target.writeAsString(armPayload);
+      final oldTime = DateTime.utc(2001);
+      await target.setLastModified(oldTime);
+
+      expect((await service.ensureTool()).status, CommandLineToolStatus.ready);
+      expect((await target.lastModified()).toUtc(), oldTime);
+    });
+
+    test('copies Helpers/skilldeck from a thin bundle', () async {
+      await bundled.writeAsString(armPayload);
+      final state = await distribution(macOsAbi: Abi.macosArm64).ensureTool();
+      expect(state.status, CommandLineToolStatus.ready);
+      expect(await File(state.path).readAsString(), armPayload);
+    });
+
+    test('preserves the previous copy when its payload is missing', () async {
+      await writeUniversalBundle();
+      await payload('arm64').delete();
+      final service = distribution(macOsAbi: Abi.macosArm64);
+      final target = await File(service.toolPath).create(recursive: true);
+      await target.writeAsString('previous CLI');
+
+      expect((await service.ensureTool()).status, CommandLineToolStatus.failed);
+      expect(await target.readAsString(), 'previous CLI');
     });
   });
 

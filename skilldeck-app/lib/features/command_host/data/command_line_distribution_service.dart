@@ -1,3 +1,4 @@
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -18,12 +19,14 @@ final class CommandLineDistributionService {
     required this.isWindows,
     required this.loadSkill,
     required this.diagnostics,
+    this.macOsAbi,
     Future<void> Function(File)? prepareExecutable,
   }) : _prepareExecutable = prepareExecutable ?? _makeExecutable;
 
   final String rootDirectory;
   final String bundledExecutable;
   final bool isWindows;
+  final Abi? macOsAbi;
   final Future<List<int>> Function() loadSkill;
   final AppDiagnostics diagnostics;
   final Future<void> Function(File) _prepareExecutable;
@@ -40,9 +43,18 @@ final class CommandLineDistributionService {
   Future<CommandLineToolState> _ensureTool() async {
     var status = CommandLineToolStatus.failed;
     try {
-      final bundled = File(bundledExecutable);
+      final abi = macOsAbi;
+      final payloadDirectory = Directory(
+        p.join(p.dirname(bundledExecutable), 'SkillDeckCLI'),
+      );
+      final hasUniversalCli = abi != null && await payloadDirectory.exists();
+      final bundled = hasUniversalCli
+          ? _universalCliPayload(payloadDirectory.path, abi)
+          : File(bundledExecutable);
       if (!await bundled.exists()) {
-        status = CommandLineToolStatus.notBundled;
+        status = hasUniversalCli
+            ? CommandLineToolStatus.failed
+            : CommandLineToolStatus.notBundled;
       } else {
         await ensurePrivateDirectory(rootDirectory);
         await ensurePrivateDirectory(p.dirname(toolPath));
@@ -110,6 +122,15 @@ final class CommandLineDistributionService {
     }
     return sourceDirectory;
   }
+}
+
+File _universalCliPayload(String directory, Abi abi) {
+  final architecture = switch (abi) {
+    Abi.macosArm64 => 'arm64',
+    Abi.macosX64 => 'x86_64',
+    _ => throw UnsupportedError('Unsupported macOS ABI.'),
+  };
+  return File(p.join(directory, 'skilldeck.$architecture'));
 }
 
 Future<String> _hash(File file) async =>
