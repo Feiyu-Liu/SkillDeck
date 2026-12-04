@@ -691,35 +691,89 @@ final class WorkspaceRevisionPreparationService
     try {
       _throwIfCancelled(cancellationToken);
       final store = _storePath(intent.managedSkillId);
-      final executableIntentOverrides = <String, bool>{};
-      if (!_capturePosixExecutableIntent) {
-        final base = await _revisions.readTree(store, intent.candidateObjectId);
-        executableIntentOverrides.addAll(_executableIntentOverrides(base));
-      }
-      final capture = await _drafts.captureForDirectPublish(
-        request: DraftCaptureRequest(
-          liveDraftPath: _layout.draftPath(intent.managedSkillId),
-          stagingDestinationPath: _candidateDraftPath(
-            operationId,
-            intent.managedSkillId,
-          ),
-          capturePosixExecutableIntent: _capturePosixExecutableIntent,
-          executableIntentOverrides: executableIntentOverrides,
-          isCancelled: () => cancellationToken.isCancelled,
-        ),
-        expectedDeclaredName: intent.requiredDeclaredName,
-      );
-      if (capture.failureOrNull case final failure?) {
-        return UpdateCandidatePublishPreparationFailure(
-          _updateDraftFailure(failure.code),
-        );
-      }
-      final snapshot = capture.valueOrNull!;
-      final tree = snapshot.normalizedTree;
       final mergeParent = await _revisions.readMergeParent(
         store,
         intent.candidateObjectId,
       );
+      final side = intent.wholeSide;
+      final NormalizedSkillTree tree;
+      final String declaredName;
+      final DraftFingerprint fingerprint;
+      if (side != null) {
+        if (mergeParent == null) {
+          return const UpdateCandidatePublishPreparationFailure(
+            UpdateRevisionPreparationFailureCode.staleIntent,
+          );
+        }
+        final candidate = await _revisions.readTree(
+          store,
+          intent.candidateObjectId,
+        );
+        final inspected = await _drafts.fingerprint(
+          _conflictCaptureRequest(
+            draftPath: _layout.draftPath(intent.managedSkillId),
+            stagingPath: _candidateDraftPath(
+              operationId,
+              intent.managedSkillId,
+            ),
+            candidate: candidate,
+            token: cancellationToken,
+          ),
+        );
+        if (inspected.failureOrNull case final failure?) {
+          return UpdateCandidatePublishPreparationFailure(
+            _updateDraftFailure(failure.code),
+          );
+        }
+        fingerprint = inspected.valueOrNull!;
+        tree = await _revisions.readTree(
+          store,
+          side == UpdateCandidateSide.current
+              ? intent.previousEffective
+              : mergeParent,
+        );
+        final validation = _validateMergedTree(
+          tree,
+          requiredDeclaredName: intent.requiredDeclaredName,
+        );
+        if (validation.failureCode != null) {
+          return const UpdateCandidatePublishPreparationFailure(
+            UpdateRevisionPreparationFailureCode.invalidSkill,
+          );
+        }
+        declaredName = validation.frontmatter!.declaredName;
+      } else {
+        final executableIntentOverrides = <String, bool>{};
+        if (!_capturePosixExecutableIntent) {
+          final base = await _revisions.readTree(
+            store,
+            intent.candidateObjectId,
+          );
+          executableIntentOverrides.addAll(_executableIntentOverrides(base));
+        }
+        final capture = await _drafts.captureForDirectPublish(
+          request: DraftCaptureRequest(
+            liveDraftPath: _layout.draftPath(intent.managedSkillId),
+            stagingDestinationPath: _candidateDraftPath(
+              operationId,
+              intent.managedSkillId,
+            ),
+            capturePosixExecutableIntent: _capturePosixExecutableIntent,
+            executableIntentOverrides: executableIntentOverrides,
+            isCancelled: () => cancellationToken.isCancelled,
+          ),
+          expectedDeclaredName: intent.requiredDeclaredName,
+        );
+        if (capture.failureOrNull case final failure?) {
+          return UpdateCandidatePublishPreparationFailure(
+            _updateDraftFailure(failure.code),
+          );
+        }
+        final snapshot = capture.valueOrNull!;
+        tree = snapshot.normalizedTree;
+        declaredName = snapshot.declaredName;
+        fingerprint = snapshot.capture.fingerprint;
+      }
       final request = RevisionCommitRequest(
         tree: await _revisions.writeTree(store, tree),
         parents: [
@@ -754,10 +808,10 @@ final class WorkspaceRevisionPreparationService
           effectiveRequest: request,
           mergeParent: mergeParent,
           publishedTree: tree,
-          declaredName: snapshot.declaredName,
+          declaredName: declaredName,
           description: _description(tree),
           draftDisposition: UpdateDraftDisposition.preserveAndReanchor,
-          capturedDraftFingerprint: snapshot.capture.fingerprint,
+          capturedDraftFingerprint: fingerprint,
           candidateRecoveryReference: operationRecoveryReference(
             operationId,
             'candidate-${intent.managedSkillId.value}',

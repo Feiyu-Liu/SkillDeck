@@ -16,6 +16,7 @@ import '../domain/public_models.dart';
 import '../domain/source_descriptor.dart';
 import '../infrastructure/database/source_descriptor_codec.dart';
 import 'mutation_command_support.dart';
+import 'candidate_conflict_commands.dart' show reviewedCandidateFingerprint;
 
 List<SkillsCommandHandler> buildUpdateCommandHandlers({
   required WorkspaceSnapshotPublisher snapshots,
@@ -41,7 +42,7 @@ List<SkillsCommandHandler> buildUpdateCommandHandlers({
   ),
   TypedSkillsCommandHandler<PublishUpdateCandidateRequest, MutationReport>(
     kind: WorkspaceOperationKind.publishUpdateCandidate,
-    handle: (request, context) => _publishCandidate(
+    handle: (request, context) => publishReviewedCandidate(
       request: request,
       context: context,
       snapshots: snapshots,
@@ -355,7 +356,7 @@ Future<SkillsResult<MutationReport>> _update({
   );
 }
 
-Future<SkillsResult<MutationReport>> _publishCandidate({
+Future<SkillsResult<MutationReport>> publishReviewedCandidate({
   required PublishUpdateCandidateRequest request,
   required SkillsCommandContext context,
   required WorkspaceSnapshotPublisher snapshots,
@@ -370,11 +371,24 @@ Future<SkillsResult<MutationReport>> _publishCandidate({
   final planned = await candidates.planPublish(
     snapshot: snapshot,
     managedSkillId: request.managedSkillId,
+    wholeSide: request.choice?.side,
     cancellationToken: context.cancellationToken,
   );
   final failure = planned.failureOrNull;
   if (failure != null) return _updateFailure<MutationReport>(failure);
   final preflight = planned.valueOrNull!;
+  final choice = request.choice;
+  final reviewed = choice == null
+      ? null
+      : reviewedCandidateFingerprint(
+          choice.token,
+          snapshots,
+          preflight.state,
+          preflight.currentSkill,
+        );
+  if (choice != null && reviewed == null) {
+    return SkillsFailure(code: SkillsErrorCode.staleSnapshot);
+  }
 
   UpdatePlanningFailure<Object?>? preparationFailure;
   final outcome = await operations.executeDeferred<PreparedUpdatePlan>(
@@ -398,6 +412,16 @@ Future<SkillsResult<MutationReport>> _publishCandidate({
         :final detail,
       )) {
         preparationFailure = _preparationFailure(code, detail);
+        throw const _UpdatePreparationRejected();
+      }
+      if (reviewed != null &&
+          (prepared as UpdateCandidatePublishPreparationSuccess)
+                  .prepared
+                  .capturedDraftFingerprint !=
+              reviewed) {
+        preparationFailure = UpdatePlanningFailure(
+          code: UpdatePlanningFailureCode.staleIntent,
+        );
         throw const _UpdatePreparationRejected();
       }
       final assembled = assembler.assembleCandidatePublish(

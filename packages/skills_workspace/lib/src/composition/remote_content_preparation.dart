@@ -72,11 +72,12 @@ extension WorkspaceRemoteContentPreparation
       final store = staged.storePath;
       final incoming = await _revisions.readTree(store, remote);
       if (local == remote ||
-          await _revisions.isAncestor(
-            repositoryPath: store,
-            ancestor: remote,
-            descendant: local,
-          )) {
+          !request.stageAsCandidate &&
+              await _revisions.isAncestor(
+                repositoryPath: store,
+                ancestor: remote,
+                descendant: local,
+              )) {
         if (releaseJson == null || remoteUpstream != state.previousUpstream) {
           return _remoteUnchanged(const RemoteApplyNoChange());
         }
@@ -178,6 +179,9 @@ extension WorkspaceRemoteContentPreparation
       if (slot == null) {
         return SkillsFailure(code: SkillsErrorCode.unsupportedSkillName);
       }
+      if (request.stageAsCandidate && slot != skill.slotKey) {
+        return SkillsFailure(code: SkillsErrorCode.staleSnapshot);
+      }
       if (slot != skill.slotKey) {
         final occupied = snapshot.findSkillBySlotKey(slot);
         if (occupied != null && occupied.id != id) {
@@ -196,7 +200,27 @@ extension WorkspaceRemoteContentPreparation
       }
 
       RevisionMergeResult? merge;
-      if (!await _revisions.isAncestor(
+      if (request.stageAsCandidate) {
+        final changes = await _revisions.diff(
+          repositoryPath: store,
+          oldCommit: local,
+          newCommit: remote,
+        );
+        if (changes.isEmpty) {
+          return _remoteUnchanged(const RemoteApplyNoChange());
+        }
+        merge = RevisionMergeConflicted(
+          tree: await _revisions.writeTree(store, incoming),
+          conflicts: [
+            for (final change in changes)
+              RevisionMergeConflict(
+                ancestorPath: null,
+                currentPath: change.oldPath,
+                incomingPath: change.newPath,
+              ),
+          ],
+        );
+      } else if (!await _revisions.isAncestor(
         repositoryPath: store,
         ancestor: local,
         descendant: remote,
