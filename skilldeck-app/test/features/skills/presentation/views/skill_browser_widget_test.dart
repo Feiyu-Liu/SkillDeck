@@ -1,4 +1,3 @@
-import 'dart:ffi' show Abi;
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
@@ -1863,8 +1862,6 @@ title: Guide
     tester,
   ) async {
     // This test is about the blur, so it pays for the shader.
-    AppCollapsingPageFrame.processAbi = () => Abi.macosArm64;
-    addTearDown(() => AppCollapsingPageFrame.processAbi = Abi.current);
     await tester.runAsync(MyTopProgressiveBlur.precache);
     AppCollapsingPageFrame.blurEnabled = true;
     addTearDown(() => AppCollapsingPageFrame.blurEnabled = false);

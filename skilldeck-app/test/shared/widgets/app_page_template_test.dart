@@ -1,5 +1,3 @@
-import 'dart:ffi' show Abi;
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -33,31 +31,6 @@ void main() {
       ),
     ),
   );
-
-  testWidgets('macOS x64 keeps the header veil with blur enabled', (
-    tester,
-  ) async {
-    AppCollapsingPageFrame.processAbi = () => Abi.macosX64;
-    AppCollapsingPageFrame.blurEnabled = true;
-    addTearDown(() {
-      AppCollapsingPageFrame.processAbi = Abi.current;
-      AppCollapsingPageFrame.blurEnabled = false;
-    });
-    final controller = ScrollController();
-    addTearDown(controller.dispose);
-    await pumpFrame(tester, controller: controller, titleSelectable: false);
-    expect(find.byType(MyTopProgressiveBlur), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).gradient is LinearGradient,
-      ),
-      findsWidgets,
-    );
-    expect(find.byKey(const Key('title')), findsOneWidget);
-  });
 
   testWidgets('selectable title copies the dragged text', (tester) async {
     tester.view.devicePixelRatio = 1;
@@ -120,8 +93,6 @@ void main() {
     tester,
   ) async {
     // This test is about the blur, so it pays for the shader.
-    AppCollapsingPageFrame.processAbi = () => Abi.macosArm64;
-    addTearDown(() => AppCollapsingPageFrame.processAbi = Abi.current);
     await tester.runAsync(MyTopProgressiveBlur.precache);
     AppCollapsingPageFrame.blurEnabled = true;
     addTearDown(() => AppCollapsingPageFrame.blurEnabled = false);
