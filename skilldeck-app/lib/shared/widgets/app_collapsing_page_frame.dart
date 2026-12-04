@@ -1,3 +1,5 @@
+import 'dart:ffi' show Abi;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:skills_manager/shared/theme/app_palette.dart';
@@ -61,6 +63,10 @@ class AppCollapsingPageFrame extends StatelessWidget {
   @visibleForTesting
   static bool blurEnabled = true;
 
+  // The process ABI also identifies x86_64 execution under Rosetta.
+  @visibleForTesting
+  static Abi Function() processAbi = Abi.current;
+
   /// Vertical white veil composited over the blurred region.
   ///
   /// Blur alone only removes detail; it leaves contrast intact, so blurred
@@ -111,7 +117,7 @@ class AppCollapsingPageFrame extends StatelessWidget {
     return Stack(
       alignment: Alignment.bottomCenter,
       children: [
-        if (blurEnabled)
+        if (blurEnabled && processAbi() != Abi.macosX64)
           MyTopProgressiveBlur(
             key: blurKey,
             blurExtent: blurExtent,
