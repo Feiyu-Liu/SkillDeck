@@ -186,3 +186,15 @@ keeps the blur. On the Intel Mac with integrated graphics,
 Impeller caused visible jank when scrolling and expanding cards. Keep the
 Intel update feed on this target until animation performance qualifies a
 replacement. The Universal target has its own feed.
+
+### macOS window resize stability
+
+Before releasing, use an isolated App, Workspace and Agent home (no production
+account or Keychain access). On the Store page, continuously resize the App's
+own window for at least 10 minutes, then repeat on Installed. Check that the
+Store view disappears during live resize and returns with its navigation state
+intact. Repeat with accessibility semantics enabled and check navigation and
+keyboard focus after resizing. Record build mode, duration, resize cycles,
+crashes, resize timeouts, Impeller errors and accessibility-tree errors.
+A passing build or widget test does not replace this desktop check; qualify
+both the debug reproduction build and the release candidate.
