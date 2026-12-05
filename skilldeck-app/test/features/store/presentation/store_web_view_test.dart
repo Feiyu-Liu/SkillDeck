@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skills_manager/app/app_router.dart';
@@ -106,6 +107,7 @@ void main() {
     tester,
   ) async {
     const pageKey = Key('test-store-page');
+    final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
       skillsManagerTestApp(
         browserRepository: FakeSkillBrowserRepository(),
@@ -120,7 +122,11 @@ void main() {
           cloudHttpClientProvider.overrideWithValue(null),
           storeWebViewContentProvider.overrideWithValue((origin) {
             expect(origin, Uri.parse('https://store.example.test'));
-            return const SizedBox(key: pageKey);
+            return Semantics(
+              key: pageKey,
+              label: 'Store fixture',
+              child: const SizedBox(),
+            );
           }),
         ],
       ),
@@ -133,11 +139,41 @@ void main() {
 
     await openStore();
     expect(find.byType(StoreWebViewHost), findsOneWidget);
+    expect(find.bySemanticsLabel('Store fixture'), findsOneWidget);
     final element = tester.element(find.byKey(pageKey));
+    Future<void> resize(bool active) async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'skilldeck/store_live_resize',
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('resizing', active),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+    }
+
+    await resize(true);
+    expect(find.byKey(pageKey), findsNothing);
+    expect(find.bySemanticsLabel('Store fixture'), findsNothing);
+    expect(
+      tester.element(find.byKey(pageKey, skipOffstage: false)),
+      same(element),
+    );
+    await resize(true);
+    await resize(false);
+    expect(tester.element(find.byKey(pageKey)), same(element));
+    expect(find.bySemanticsLabel('Store fixture'), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('nav-item-installed')));
     await tester.pumpAndSettle();
     expect(find.byKey(pageKey), findsNothing);
+    await resize(true);
+    await resize(false);
     await openStore();
     expect(tester.element(find.byKey(pageKey)), same(element));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await resize(false);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 }

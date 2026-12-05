@@ -84,14 +84,42 @@ final storeWebViewContentProvider = Provider<Widget Function(Uri)>(
       (origin) => _StoreWebView(key: ValueKey(origin), origin: origin),
 );
 
-class StoreWebViewHost extends ConsumerWidget {
+class StoreWebViewHost extends ConsumerStatefulWidget {
   const StoreWebViewHost({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StoreWebViewHost> createState() => _StoreWebViewHostState();
+}
+
+class _StoreWebViewHostState extends ConsumerState<StoreWebViewHost> {
+  static const _resize = MethodChannel('skilldeck/store_live_resize');
+  bool _resizing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resize.setMethodCallHandler((call) async {
+      if (call.method == 'resizing' && mounted) {
+        setState(() => _resizing = call.arguments == true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _resize.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final origin = ref.watch(storeWebOriginProvider);
     if (origin == null) return const SizedBox.shrink();
-    return ref.watch(storeWebViewContentProvider)(origin);
+    // Keep WebKit navigation state while removing its platform-view layer.
+    return Offstage(
+      offstage: _resizing,
+      child: ref.watch(storeWebViewContentProvider)(origin),
+    );
   }
 }
 
