@@ -224,8 +224,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncSourceReplaced => '另一台设备把此 Skill 换成了新的来源，这台设备上的更改还没有同步。';
 
   @override
-  String get cloudSyncStorageLimit =>
-      '你的 SkillDeck Cloud 存储空间已满。新的更改会先保存在这台设备上，有空间后再同步。';
+  String get cloudSyncStorageLimit => '云端空间已满，新的更改暂不上传。其他设备的更改仍会同步到这台 Mac。';
 
   @override
   String get cloudSyncStopped => '同步因这台设备上的问题而停止。这里的 Skill 不受影响。';
@@ -3304,6 +3303,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudView => '查看';
+
+  @override
+  String cloudQuotaUsage(Object limit, Object used) {
+    return '已用 $used，共 $limit';
+  }
+
+  @override
+  String get cloudQuotaUpgrade => '升级';
 
   @override
   String cloudUsage(Object size) {

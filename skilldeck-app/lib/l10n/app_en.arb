@@ -82,7 +82,7 @@
   "cloudSyncSlotOccupied": "A synced Skill has the same name as this Skill.",
   "cloudSyncMissingAfterReset": "This Skill is no longer in your SkillDeck Cloud library.",
   "cloudSyncSourceReplaced": "Another device switched this Skill to a new source. Changes on this device haven't synced.",
-  "cloudSyncStorageLimit": "Your SkillDeck Cloud storage is full. New changes stay on this device until there's room.",
+  "cloudSyncStorageLimit": "Cloud storage is full. New changes won't upload; changes from your other Macs still arrive.",
   "cloudSyncStopped": "Sync stopped because of a problem on this device. Your Skills here are safe.",
   "cloudPublishDraft": "Publish Draft",
   "cloudReviewIncoming": "Review update",
@@ -1169,5 +1169,7 @@
   "cloudThisDevice": "Skills only on this device",
   "cloudDeviceCount": "{count} Skills stay on this Mac.",
   "cloudView": "View",
+  "cloudQuotaUsage": "{used} of {limit} used",
+  "cloudQuotaUpgrade": "Upgrade",
   "cloudUsage": "{size} used"
 }

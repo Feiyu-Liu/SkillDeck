@@ -31,6 +31,7 @@ import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 import 'package:skills_manager/shared/theme/app_button_theme.dart';
 import 'package:skills_manager/features/skills/models/workspace_review.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:skills_manager/features/settings/presentation/widgets/settings_layout.dart';
 
 import '../test/support/fake_skill_browser_repository.dart';
 import '../test/support/fake_skills_workspace_repository.dart';
@@ -169,6 +170,16 @@ void main() {
           'conflict',
         ])
           ('t96', frame),
+        for (final state in [
+          'legacy',
+          'normal',
+          'warning',
+          'free-full',
+          'pro-full',
+          'enable-full',
+          'enable-over',
+        ])
+          ('t98', state),
         ('t97', 'settings'),
         ('t97', 'received'),
         for (final name in ['inactive-with-skills', 'inactive-empty'])
@@ -213,7 +224,14 @@ void main() {
             final syncAllCapture = item == 'sync-all-and-inactive';
             final inactiveListCapture =
                 syncAllCapture && state.startsWith('inactive-');
-            if (syncAllCapture || item == 't96' || item == 't97') {
+            final quota = item == 't98';
+            final refused =
+                quota && (state == 'free-full' || state == 'pro-full');
+            final enableQuota = quota && state.startsWith('enable-');
+            final pro = quota && state == 'pro-full';
+            const mb = 1024 * 1024;
+            final limit = (pro ? 2048 : 100) * mb;
+            if (quota || syncAllCapture || item == 't96' || item == 't97') {
               SharedPreferencesAsyncPlatform.instance =
                   InMemorySharedPreferencesAsync.empty();
             }
@@ -267,11 +285,29 @@ void main() {
             final runtime = CloudSyncRuntime(
               accountId: _account,
               masterEnabled:
-                  item != 't96' ||
-                  !['off', 'enable', 'signed-out'].contains(state),
+                  !enableQuota &&
+                  (item != 't96' ||
+                      !['off', 'enable', 'signed-out'].contains(state)),
               reconciler: cloud.Reconciler(
                 api: cloud.CloudApi(
-                  client: item != 't96'
+                  client: refused
+                      ? MockClient((request) async {
+                          if (request.method == 'PUT' &&
+                              request.url.path.contains('/packs/')) {
+                            return http.Response(
+                              '{"error":"storageLimitReached"}',
+                              403,
+                            );
+                          }
+                          final forwarded =
+                              http.Request(request.method, request.url)
+                                ..headers.addAll(request.headers)
+                                ..bodyBytes = request.bodyBytes;
+                          return http.Response.fromStream(
+                            await service.client.send(forwarded),
+                          );
+                        })
+                      : item != 't96' && !enableQuota
                       ? service.client
                       : MockClient((request) async {
                           if (request.url.path == '/v0/sync') {
@@ -315,7 +351,7 @@ void main() {
                       ? {
                           'user': {
                             'id': _account,
-                            'email': syncAllCapture
+                            'email': quota || syncAllCapture
                                 ? 'Test account'
                                 : 'review@example.test',
                           },
@@ -325,8 +361,18 @@ void main() {
                       ? {
                           'plan': null,
                           'status': 'none',
-                          'entitlements': [],
-                          'syncUsedBytes': 12000000,
+                          'entitlements': [if (pro) 'pro'],
+                          if (quota && state != 'legacy')
+                            'syncLimitBytes': limit,
+                          'syncUsedBytes': quota
+                              ? switch (state) {
+                                  'legacy' => 12000000,
+                                  'normal' => 12 * mb,
+                                  'warning' => 80 * mb,
+                                  'enable-over' => limit + 12 * mb,
+                                  _ => limit,
+                                }
+                              : 12000000,
                         }
                       : {'success': true},
                 ),
@@ -502,6 +548,13 @@ void main() {
               );
               service.beforeRequest = (_) => actionRequest.future;
             }
+            if (refused) {
+              await runtime.startDeviceOnlySkills([local.id]);
+              expect(
+                (await runtime.watch().first).notice,
+                CloudSyncNotice.storageLimit,
+              );
+            }
             final snapshot = CloudSyncState(
               accountId: _account,
               bootstrapCompleted: true,
@@ -637,6 +690,7 @@ void main() {
                 (item == 't96' &&
                         !['received', 'detail', 'conflict'].contains(state)) ||
                     (item == 't97' && state == 'settings') ||
+                    quota ||
                     item == 'settings' ||
                     (syncAllCapture && !inactiveListCapture)
                 ? '/settings?section=cloud'
@@ -677,7 +731,7 @@ void main() {
                       cloudHttpClientProvider.overrideWithValue(client),
                       cloudSyncRuntimeProvider.overrideWithValue(runtime),
                       cloudSyncStateProvider.overrideWith(
-                        (ref) => changes.stream,
+                        (ref) => refused ? runtime.watch() : changes.stream,
                       ),
                       claimCloudActivationOfferProvider.overrideWithValue(
                         (_) async => true,
@@ -704,7 +758,8 @@ void main() {
                 findsOneWidget,
               );
             }
-            if (item == 't96' && ['enable', 'disable'].contains(state)) {
+            if (enableQuota ||
+                (item == 't96' && ['enable', 'disable'].contains(state))) {
               await tester.tap(find.byKey(const Key('cloud-master')));
               await tester.pumpAndSettle();
             }
@@ -815,6 +870,25 @@ void main() {
                 ),
                 findsOneWidget,
               );
+            }
+            if (enableQuota || refused) {
+              final notice = find.textContaining(
+                locale == 'en' ? 'Cloud storage is full.' : '云端空间已满',
+              );
+              if (refused) {
+                final row = find.descendant(
+                  of: find.byType(SettingsRow),
+                  matching: notice,
+                );
+                await tester.ensureVisible(row);
+                expect(
+                  find.text(locale == 'en' ? 'Upgrade' : '升级'),
+                  pro ? findsNothing : findsOneWidget,
+                );
+              } else {
+                expect(notice, findsOneWidget);
+              }
+              await tester.pumpAndSettle();
             }
             await capture(state);
             if (item == 'note-review' &&

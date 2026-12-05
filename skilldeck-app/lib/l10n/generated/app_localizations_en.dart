@@ -241,7 +241,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSyncStorageLimit =>
-      'Your SkillDeck Cloud storage is full. New changes stay on this device until there\'s room.';
+      'Cloud storage is full. New changes won\'t upload; changes from your other Macs still arrive.';
 
   @override
   String get cloudSyncStopped =>
@@ -3631,6 +3631,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudView => 'View';
+
+  @override
+  String cloudQuotaUsage(Object limit, Object used) {
+    return '$used of $limit used';
+  }
+
+  @override
+  String get cloudQuotaUpgrade => 'Upgrade';
 
   @override
   String cloudUsage(Object size) {

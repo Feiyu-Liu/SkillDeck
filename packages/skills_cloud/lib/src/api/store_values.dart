@@ -13,6 +13,7 @@ final class BillingAccount {
 
   BillingAccount._(Map<String, Object?> json)
     : syncUsedBytes = json['syncUsedBytes'] as int?,
+      syncLimitBytes = json['syncLimitBytes'] as int?,
       plan = nullableString(json['plan']),
       status = BillingPlanStatus.values.byName(jsonString(json['status'])),
       entitlements = List.unmodifiable(
@@ -20,6 +21,7 @@ final class BillingAccount {
       );
 
   final int? syncUsedBytes;
+  final int? syncLimitBytes;
   final String? plan;
   final BillingPlanStatus status;
   final List<String> entitlements;
