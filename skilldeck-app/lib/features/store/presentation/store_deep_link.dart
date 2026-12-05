@@ -8,6 +8,7 @@ import 'package:next_ui/next_ui.dart';
 import 'package:skills_cloud/skills_cloud.dart'
     show ApiNotFound, CloudApiSuccess, StoreChannel;
 import 'package:skills_manager/app/app_router.dart';
+import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_sign_in_dialog.dart';
 import 'package:skills_manager/features/command_host/presentation/command_line_approval.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
@@ -26,7 +27,11 @@ import 'store_plans.dart';
 import '../data/store_repository.dart';
 import '../store_providers.dart';
 
-final _storeLink = RegExp(r'^skilldeck://store/([a-z][a-z0-9-]{2,63})/?$');
+const _storeScheme = isStagingBuild ? 'skilldeck-staging' : 'skilldeck';
+final _storeLink = RegExp(
+  '^$_storeScheme'
+  r'://store/([a-z][a-z0-9-]{2,63})/?$',
+);
 
 String? parseStoreDeepLink(String raw) {
   final match = _storeLink.firstMatch(raw);

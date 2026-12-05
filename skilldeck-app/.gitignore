@@ -45,3 +45,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Temporary inputs for the staging macOS build.
+/macos/Runner/Configs/Staging.local.xcconfig
+/macos/Runner/Staging.local.plist

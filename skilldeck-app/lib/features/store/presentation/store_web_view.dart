@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:skills_cloud/skills_cloud.dart';
+import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_sign_in_dialog.dart';
@@ -65,14 +66,22 @@ StoreNavigation dispatchStoreNavigation(
   Uri? accountOrigin,
   Uri? issuedHandoff,
 }) {
+  // The staging website still emits the public Store scheme. Convert it
+  // inside WKWebView and pass it directly to this App's install sheet.
+  final raw =
+      isStagingBuild &&
+          origin.toString() == stagingWebsiteOrigin &&
+          request.url.startsWith('skilldeck://')
+      ? request.url.replaceFirst('skilldeck://', 'skilldeck-staging://')
+      : request.url;
   final decision = storeNavigation(
     origin,
-    request.url,
+    raw,
     isMainFrame: request.isMainFrame,
     accountOrigin: accountOrigin,
     issuedHandoff: issuedHandoff,
   );
-  if (decision == StoreNavigation.handoff) onStoreLink(request.url);
+  if (decision == StoreNavigation.handoff) onStoreLink(raw);
   return decision;
 }
 

@@ -15,3 +15,6 @@ DEVELOPMENT_TEAM = NRGLCK24WD
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 Feiyu Liu. All rights reserved.
+
+SKILLDECK_INFO_PLIST = Runner/Info.plist
+#include? "Staging.local.xcconfig"

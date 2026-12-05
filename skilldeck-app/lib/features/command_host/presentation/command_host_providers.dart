@@ -43,10 +43,16 @@ final class CommandHostConfiguration {
     required Map<String, String> environment,
     required this.isWindows,
     this.bundleIdentifier,
+    this.runDirectoryOverride,
   }) : environment = Map.unmodifiable(environment);
   final Map<String, String> environment;
   final bool isWindows;
   final String? bundleIdentifier;
+  final String? runDirectoryOverride;
+
+  String get runDirectory =>
+      runDirectoryOverride ??
+      commandHostRunDirectory(environment: environment, isWindows: isWindows);
 }
 
 /// Bootstrap supplies platform inputs. Embedded Apps and tests opt in with an
@@ -119,10 +125,7 @@ final commandHostProvider = FutureProvider<CommandHostServer?>((ref) async {
     approvals = registry;
     final cache = ResourceExportCache(getApplicationCacheDirectory);
     server = CommandHostServer(
-      runDirectory: commandHostRunDirectory(
-        environment: configuration.environment,
-        isWindows: configuration.isWindows,
-      ),
+      runDirectory: configuration.runDirectory,
       isWindows: configuration.isWindows,
       appVersion: () async => version,
       bundleIdentifier: configuration.bundleIdentifier,

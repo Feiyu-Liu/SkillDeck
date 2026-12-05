@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
@@ -26,10 +27,12 @@ final storeAppVersionProvider = FutureProvider<String>(
 );
 
 final storeWebOriginDefineProvider = Provider<String>(
-  (ref) => const String.fromEnvironment(
-    'SKILLDECK_STORE_WEB_ORIGIN',
-    defaultValue: kDebugMode ? 'http://localhost:3000' : '',
-  ),
+  (ref) => isStagingBuild
+      ? stagingWebsiteOrigin
+      : const String.fromEnvironment(
+          'SKILLDECK_STORE_WEB_ORIGIN',
+          defaultValue: kDebugMode ? 'http://localhost:3000' : '',
+        ),
 );
 
 /// The Web Store needs both a configured site and Cloud for Add to SkillDeck.

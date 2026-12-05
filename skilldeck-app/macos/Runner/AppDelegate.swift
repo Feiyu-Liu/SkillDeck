@@ -28,11 +28,16 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func application(_ application: NSApplication, open urls: [URL]) {
-    let otherURLs = urls.filter { $0.scheme?.lowercased() != "skilldeck" }
+    let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
+    let storeType = types?.first(where: {
+      ($0["CFBundleURLName"] as? String) == "\(Bundle.main.bundleIdentifier ?? "").store"
+    })
+    let storeScheme = (storeType?["CFBundleURLSchemes"] as? [String])?.first ?? "skilldeck"
+    let otherURLs = urls.filter { $0.scheme?.lowercased() != storeScheme }
     if !otherURLs.isEmpty {
       super.application(application, open: otherURLs)
     }
-    guard let url = urls.last(where: { $0.scheme?.lowercased() == "skilldeck" }) else {
+    guard let url = urls.last(where: { $0.scheme?.lowercased() == storeScheme }) else {
       return
     }
     _ = applicationShouldHandleReopen(application, hasVisibleWindows: false)
