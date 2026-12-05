@@ -517,7 +517,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncStorageLimit.
   ///
   /// In en, this message translates to:
-  /// **'Your SkillDeck Cloud storage is full. New changes stay on this device until there\'s room.'**
+  /// **'Cloud storage is full. New changes won\'t upload; changes from your other Macs still arrive.'**
   String get cloudSyncStorageLimit;
 
   /// No description provided for @cloudSyncStopped.
@@ -6032,6 +6032,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View'**
   String get cloudView;
+
+  /// No description provided for @cloudQuotaUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {limit} used'**
+  String cloudQuotaUsage(Object limit, Object used);
+
+  /// No description provided for @cloudQuotaUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade'**
+  String get cloudQuotaUpgrade;
 
   /// No description provided for @cloudUsage.
   ///

@@ -20,7 +20,8 @@ import 'package:skills_manager/shared/navigation/app_routes.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 import 'package:skills_manager/shared/widgets/app_dialog.dart';
 import 'package:skills_manager/shared/widgets/app_dialog_motion.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import 'store_plans.dart';
 
 import '../data/store_repository.dart';
 import '../store_providers.dart';
@@ -313,17 +314,6 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
     }
   }
 
-  Future<void> _openPlans() async {
-    try {
-      await launchUrl(
-        Uri.https('skilldeck.cc', '/pricing'),
-        mode: LaunchMode.externalApplication,
-      );
-    } on PlatformException {
-      // The system browser could not be opened.
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -401,7 +391,7 @@ class _StoreDeepLinkSheetState extends ConsumerState<StoreDeepLinkSheet> {
                           unawaited(dialog);
                         } else if (plans) {
                           _close();
-                          unawaited(_openPlans());
+                          unawaited(openStorePlans());
                         } else {
                           unawaited(_add(channel!));
                         }

@@ -10,6 +10,7 @@ import 'package:next_ui/next_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:skills_manager/features/cloud/cloud_auto_sync.dart';
 import 'package:skills_manager/features/store/store_providers.dart';
+import 'package:skills_manager/features/store/presentation/store_plans.dart';
 import 'package:skills_manager/features/cloud/resource_sync_providers.dart';
 import 'package:skills_manager/features/resources/resource_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
@@ -69,6 +70,7 @@ class CloudSignInSettings extends ConsumerWidget {
       loading: loading,
     );
 
+    final plans = ref.watch(entitlementsProvider);
     final (title, description, action, additionalAction) = switch (phase) {
       null => (l10n.cloudAccount, l10n.cloudCheckingSession, null, null),
       CloudSignInPhase.signedOut => (
@@ -239,6 +241,14 @@ class CloudSignInSettings extends ConsumerWidget {
                     CloudSyncNotice.storageLimit => l10n.cloudSyncStorageLimit,
                     null => l10n.cloudSignInNetworkFailed,
                   },
+                  trailing:
+                      sync.notice == CloudSyncNotice.storageLimit &&
+                          ref
+                              .read(entitlementsProvider.notifier)
+                              .knownFor(account.id) &&
+                          !plans.contains('pro')
+                      ? button(l10n.cloudQuotaUpgrade, openStorePlans)
+                      : null,
                 ),
             ],
           ),
@@ -286,16 +296,38 @@ class _AccountPlan extends ConsumerWidget {
     if (!ref.read(entitlementsProvider.notifier).knownFor(id)) {
       return const SizedBox.shrink();
     }
-    final size = ref.read(entitlementsProvider.notifier).billing?.syncUsedBytes;
+    final billing = ref.read(entitlementsProvider.notifier).billing;
+    final size = billing?.syncUsedBytes;
+    final limit = billing?.syncLimitBytes;
     final plan = entitlements.contains('pro')
         ? context.l10n.cloudPlanPro
         : context.l10n.cloudPlanFree;
-    return Text(
-      [
-        plan,
-        if (size != null) context.l10n.cloudUsage(_size(size)),
-      ].join(' · '),
-      style: AppTypography.of(context).caption,
+    final caption = AppTypography.of(context).caption;
+    if (size == null || limit == null) {
+      return Text(
+        [
+          plan,
+          if (size != null) context.l10n.cloudUsage(_size(size)),
+        ].join(' · '),
+        style: caption,
+      );
+    }
+    return Text.rich(
+      TextSpan(
+        text: '$plan · ',
+        children: [
+          TextSpan(
+            text: context.l10n.cloudQuotaUsage(
+              _quotaSize(limit),
+              _quotaSize(size),
+            ),
+            style: size * 5 >= limit * 4
+                ? TextStyle(color: AppPalette.of(context).warningStrong)
+                : null,
+          ),
+        ],
+      ),
+      style: caption,
     );
   }
 }
@@ -370,6 +402,14 @@ class _ResourceSyncSettings extends ConsumerWidget {
 
 String _size(int bytes) =>
     '${(bytes / 1000000).toStringAsFixed(bytes % 1000000 == 0 ? 0 : 1)} MB';
+
+String _quotaSize(int bytes) {
+  const mb = 1024 * 1024;
+  const gb = 1024 * mb;
+  final unit = bytes >= gb ? gb : mb;
+  final value = (bytes / unit).toStringAsFixed(bytes % unit == 0 ? 0 : 1);
+  return '$value ${unit == gb ? 'GB' : 'MB'}';
+}
 
 class _DeviceOnlyRow extends ConsumerStatefulWidget {
   const _DeviceOnlyRow({required this.sync});
@@ -466,15 +506,18 @@ class _MasterDialogState extends ConsumerState<_MasterDialog> {
     ref.listen(cloudSyncRuntimeProvider, (_, next) {
       if (next != widget.runtime && mounted && !saving) close();
     });
+    ref.watch(entitlementsProvider);
+    final entitlements = ref.read(entitlementsProvider.notifier);
+    final billing = entitlements.knownFor(widget.runtime.accountId)
+        ? entitlements.billing
+        : null;
+    final size = billing?.syncUsedBytes;
+    final limit = billing?.syncLimitBytes;
     return FutureBuilder(
       future: preview,
       builder: (context, snapshot) {
         final plan = snapshot.data;
         final error = snapshot.hasError || failed;
-        final size = ref
-            .watch(entitlementsProvider.notifier)
-            .billing
-            ?.syncUsedBytes;
         return AppConfirmDialog(
           icon: widget.enable ? LucideIcons.cloudUpload : LucideIcons.trash2,
           tone: widget.enable ? AppDialogTone.info : AppDialogTone.danger,
@@ -498,6 +541,8 @@ class _MasterDialogState extends ConsumerState<_MasterDialog> {
                       Text(l.cloudDownloads(plan.downloads)),
                     if (plan.conflicts > 0)
                       Text(l.cloudConflicts(plan.conflicts)),
+                    if (size != null && limit != null && size >= limit)
+                      Text(l.cloudSyncStorageLimit),
                     Row(
                       children: [
                         CupertinoCheckbox(

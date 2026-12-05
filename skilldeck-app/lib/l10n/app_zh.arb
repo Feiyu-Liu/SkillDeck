@@ -82,7 +82,7 @@
   "cloudSyncSlotOccupied": "有一个已同步的 Skill 与此 Skill 同名。",
   "cloudSyncMissingAfterReset": "此 Skill 已不在你的 SkillDeck Cloud 资料库中。",
   "cloudSyncSourceReplaced": "另一台设备把此 Skill 换成了新的来源，这台设备上的更改还没有同步。",
-  "cloudSyncStorageLimit": "你的 SkillDeck Cloud 存储空间已满。新的更改会先保存在这台设备上，有空间后再同步。",
+  "cloudSyncStorageLimit": "云端空间已满，新的更改暂不上传。其他设备的更改仍会同步到这台 Mac。",
   "cloudSyncStopped": "同步因这台设备上的问题而停止。这里的 Skill 不受影响。",
   "cloudPublishDraft": "发布草稿",
   "cloudReviewIncoming": "查看更新",
@@ -1114,5 +1114,7 @@
   "cloudThisDevice": "仅此设备的 Skill",
   "cloudDeviceCount": "{count} 个 Skill 不同步到其他设备。",
   "cloudView": "查看",
+  "cloudQuotaUsage": "已用 {used}，共 {limit}",
+  "cloudQuotaUpgrade": "升级",
   "cloudUsage": "已用 {size}"
 }

@@ -26,6 +26,7 @@ import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/settings/data/app_settings_store.dart';
 import 'package:skills_manager/features/settings/models/app_settings.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
+import 'package:skills_manager/shared/theme/app_theme.dart';
 
 import '../../../support/fake_skill_browser_repository.dart';
 import '../../../support/skills_manager_test_app.dart';
@@ -39,6 +40,104 @@ final _signInButton = find.text('Sign in');
 final _signOutButton = find.text('Sign out');
 
 void main() {
+  const mb = 1024 * 1024;
+  for (final (name, used, limit, pro, refused, expected, warn) in [
+    ('older service', 12000000, null, false, false, '12 MB used', false),
+    (
+      'under threshold',
+      80 * mb - 1,
+      100 * mb,
+      false,
+      false,
+      '80.0 MB of 100 MB used',
+      false,
+    ),
+    (
+      'at threshold',
+      80 * mb,
+      100 * mb,
+      false,
+      false,
+      '80 MB of 100 MB used',
+      true,
+    ),
+    (
+      'Free refusal before billing refresh',
+      12 * mb,
+      100 * mb,
+      false,
+      true,
+      '12 MB of 100 MB used',
+      false,
+    ),
+    ('full Pro', 2048 * mb, 2048 * mb, true, true, '2 GB of 2 GB used', true),
+    (
+      'above downgraded limit',
+      120 * mb,
+      100 * mb,
+      false,
+      true,
+      '120 MB of 100 MB used',
+      true,
+    ),
+  ]) {
+    testWidgets('Cloud quota in Settings: $name', (tester) async {
+      final store = InMemoryCloudSessionStore();
+      await store.write(
+        StoredCloudSession(origin: _originValue, token: _token),
+      );
+      final client = MockClient(
+        (request) async => request.url.path == '/v0/billing/account'
+            ? _json({
+                'status': pro ? 'active' : 'none',
+                'entitlements': [if (pro) 'pro'],
+                'syncUsedBytes': used,
+                'syncLimitBytes': ?limit,
+              })
+            : _json({
+                'user': {'id': 'account', 'email': _email},
+                'session': {'expiresAt': '2027-12-01T00:00:00Z'},
+              }),
+      );
+      await _pumpSettings(
+        tester,
+        store,
+        client,
+        syncState: CloudSyncState(
+          accountId: 'account',
+          notice: refused ? CloudSyncNotice.storageLimit : null,
+        ),
+      );
+      final row = find.text("${pro ? 'Pro' : 'Free'} plan · $expected");
+      expect(row, findsOneWidget);
+      if (limit != null) {
+        final span = tester.widget<Text>(row).textSpan! as TextSpan;
+        expect(
+          span.children!.single.style?.color,
+          warn ? AppPalette.of(tester.element(row)).warningStrong : null,
+        );
+      }
+      final upgrade = find.text('Upgrade');
+      if (refused && !pro) {
+        await tester.drag(find.text(_email), const Offset(0, -350));
+        await tester.pumpAndSettle();
+        final messenger = tester.binding.defaultBinaryMessenger;
+        const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+        String? opened;
+        messenger.setMockMethodCallHandler(launcher, (call) async {
+          opened = (call.arguments as Map)['url'] as String;
+          return true;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
+        await tester.tap(upgrade);
+        await tester.pumpAndSettle();
+        expect(opened, 'https://skilldeck.cc/pricing');
+      } else {
+        expect(upgrade, findsNothing);
+      }
+    });
+  }
+
   testWidgets(
     'stopped notice retries startup and remains recoverable after another failure',
     (tester) async {
@@ -486,6 +585,7 @@ Future<void> _pumpSettings(
   WidgetTester tester,
   CloudSessionStore store,
   MockClient client, {
+  CloudSyncState syncState = const CloudSyncState(),
   AppSettingsStore? settingsStore,
   List<Override> overrides = const [],
   Locale locale = const Locale('en'),
@@ -498,9 +598,7 @@ Future<void> _pumpSettings(
       appSettingsStore: settingsStore,
       overrides: [
         cloudSyncRuntimeProvider.overrideWithValue(null),
-        cloudSyncStateProvider.overrideWith(
-          (ref) => Stream.value(const CloudSyncState()),
-        ),
+        cloudSyncStateProvider.overrideWith((ref) => Stream.value(syncState)),
         cloudIsMacOSProvider.overrideWithValue(true),
         cloudOriginDefineProvider.overrideWithValue(_origin),
         cloudSessionStoreProvider.overrideWithValue(store),
