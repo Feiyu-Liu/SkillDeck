@@ -143,6 +143,45 @@ final class CloudAssignment {
   };
 }
 
+String activationAgentKey(Object? value) {
+  final key = jsonString(value);
+  if (RegExp(r'^[a-z0-9][a-z0-9-]{0,63}$').matchAsPrefix(key)?.end !=
+      key.length) {
+    throw const FormatException('cloud_protocol');
+  }
+  return key;
+}
+
+final class CloudActivation {
+  const CloudActivation(this.agent, this.enabled, this.version, this.device);
+  final String agent;
+  final bool enabled;
+  final int version;
+  final CloudNoteDevice device;
+
+  factory CloudActivation.fromJson(Object? value, {String? expectedAgent}) {
+    final json = jsonObject(value);
+    final agent = activationAgentKey(json['agent']);
+    final version = fieldVersion(json['version']);
+    if (version == 0 || (expectedAgent != null && agent != expectedAgent)) {
+      throw const FormatException('cloud_protocol');
+    }
+    return CloudActivation(
+      agent,
+      jsonBool(json['enabled']),
+      version,
+      CloudNoteDevice.fromJson(json['device']),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'agent': agent,
+    'enabled': enabled,
+    'version': version,
+    'device': device.toJson(),
+  };
+}
+
 final class LineageMetadata {
   LineageMetadata({
     required this.lineageId,
@@ -151,7 +190,12 @@ final class LineageMetadata {
     required this.note,
     required this.assignmentVersion,
     required Map<String, CloudAssignment> assignments,
-  }) : assignments = Map.unmodifiable(assignments);
+    Map<String, CloudActivation>? activations,
+  }) : assignments = Map.unmodifiable(assignments),
+       activations = activations == null ? null : Map.unmodifiable(activations);
+
+  /// Absent on services predating the activation contract.
+  final Map<String, CloudActivation>? activations;
 
   final String lineageId;
   final int version, assignmentVersion;
@@ -174,7 +218,18 @@ final class LineageMetadata {
         fieldVersion(entry['version']),
       );
     }
+    final activations = <String, CloudActivation>{};
+    if (json.containsKey('activations')) {
+      for (final item in jsonList(json['activations'])) {
+        final entry = CloudActivation.fromJson(item);
+        if (activations.containsKey(entry.agent) || activations.length == 64) {
+          throw const FormatException('cloud_protocol');
+        }
+        activations[entry.agent] = entry;
+      }
+    }
     return LineageMetadata(
+      activations: json.containsKey('activations') ? activations : null,
       lineageId: metadataId(json['lineageId']),
       version: fieldVersion(json['version']),
       favorite: CloudFavorite.fromJson(json['favorite']),
@@ -189,6 +244,8 @@ final class LineageMetadata {
     'version': version,
     'favorite': favorite.toJson(),
     'note': note.toJson(),
+    if (activations case final entries?)
+      'activations': entries.values.map((e) => e.toJson()).toList(),
     'assignments': {
       'version': assignmentVersion,
       'items': [

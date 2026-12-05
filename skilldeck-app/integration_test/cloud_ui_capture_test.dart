@@ -169,6 +169,8 @@ void main() {
           'conflict',
         ])
           ('t96', frame),
+        ('t97', 'settings'),
+        ('t97', 'received'),
         for (final name in ['inactive-with-skills', 'inactive-empty'])
           ('sync-all-and-inactive', name),
         ('notices', 'storage-limit'),
@@ -211,7 +213,7 @@ void main() {
             final syncAllCapture = item == 'sync-all-and-inactive';
             final inactiveListCapture =
                 syncAllCapture && state.startsWith('inactive-');
-            if (syncAllCapture || item == 't96') {
+            if (syncAllCapture || item == 't96' || item == 't97') {
               SharedPreferencesAsyncPlatform.instance =
                   InMemorySharedPreferencesAsync.empty();
             }
@@ -331,7 +333,9 @@ void main() {
                 200,
               );
             });
-            final names = !syncAllCapture
+            final names = item == 't97'
+                ? ['pdf', 'release-notes']
+                : !syncAllCapture
                 ? ['Review', 'Release', 'Research']
                 : switch (state) {
                     'switch-on' => const <String>[],
@@ -501,7 +505,8 @@ void main() {
             final snapshot = CloudSyncState(
               accountId: _account,
               bootstrapCompleted: true,
-              running: item == 't96' && runtime.masterEnabled,
+              running:
+                  (item == 't96' || item == 't97') && runtime.masterEnabled,
               checking: state == 'working',
               lastFeedCheck: item == 't96'
                   ? DateTime.now().subtract(const Duration(minutes: 2))
@@ -509,7 +514,12 @@ void main() {
               transfer: state == 'working'
                   ? (current: 1, total: 3, name: 'Review', upload: true)
                   : null,
-              received: state == 'received'
+              receivedActivations: item == 't97' && state == 'received'
+                  ? {(skill: 'pdf', agent: 'Codex'): true}
+                  : const {},
+              received: item == 't97' && state == 'received'
+                  ? {'release-notes': 1}
+                  : state == 'received'
                   ? {'skill-0': 1, 'Release': 1}
                   : const {},
               links: state == 'device-only' || syncAllCapture
@@ -600,13 +610,15 @@ void main() {
                       contentHash: skill.currentRevision.contentHash,
                       currentRevision: skill.currentRevision,
                       activationCount:
-                          item == 'skill-row' ||
+                          (item == 't97' && state == 'received') ||
+                              item == 'skill-row' ||
                               (state == 'inactive-with-skills' &&
                                   skill.slotKey == 'Review')
                           ? 1
                           : 0,
                       activations:
-                          item == 'skill-row' ||
+                          (item == 't97' && state == 'received') ||
+                              item == 'skill-row' ||
                               (state == 'inactive-with-skills' &&
                                   skill.slotKey == 'Review')
                           ? globalActivation()
@@ -624,6 +636,7 @@ void main() {
             final route =
                 (item == 't96' &&
                         !['received', 'detail', 'conflict'].contains(state)) ||
+                    (item == 't97' && state == 'settings') ||
                     item == 'settings' ||
                     (syncAllCapture && !inactiveListCapture)
                 ? '/settings?section=cloud'
@@ -787,6 +800,22 @@ void main() {
               });
             }
 
+            if (item == 't97' && state == 'settings') {
+              await tester.ensureVisible(
+                find.text(locale == 'en' ? 'Agent activation' : 'Agent 启用状态'),
+              );
+              await tester.pumpAndSettle();
+            }
+            if (item == 't97' && state == 'received') {
+              expect(
+                find.textContaining(
+                  locale == 'en'
+                      ? 'pdf was enabled in Codex'
+                      : 'pdf 已在 Codex 中启用',
+                ),
+                findsOneWidget,
+              );
+            }
             await capture(state);
             if (item == 'note-review' &&
                 ['two-texts', 'three-texts', 'named-device'].contains(state)) {

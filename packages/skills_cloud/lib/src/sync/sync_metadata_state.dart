@@ -6,6 +6,8 @@ import '../api/metadata_values.dart';
 final class SyncMetadataState {
   const SyncMetadataState({
     this.bootstrapped = false,
+    this.activations = const {},
+    this.blockedActivations = const {},
     this.knownTagIds,
     this.eligibleTagIds = const {},
     this.tags = const {},
@@ -13,6 +15,8 @@ final class SyncMetadataState {
   });
 
   final bool bootstrapped;
+  final Set<String> blockedActivations;
+  final Map<String, Map<String, ActivationObservation>> activations;
   final Set<String>? knownTagIds;
   final Set<String> eligibleTagIds;
   final Map<String, SyncTagBaseline> tags;
@@ -20,11 +24,15 @@ final class SyncMetadataState {
 
   SyncMetadataState copyWith({
     bool? bootstrapped,
+    Set<String>? blockedActivations,
+    Map<String, Map<String, ActivationObservation>>? activations,
     Set<String>? knownTagIds,
     Set<String>? eligibleTagIds,
     Map<String, SyncTagBaseline>? tags,
     Map<String, SyncMetadataBaseline>? lineages,
   }) => SyncMetadataState(
+    blockedActivations: blockedActivations ?? this.blockedActivations,
+    activations: activations ?? this.activations,
     bootstrapped: bootstrapped ?? this.bootstrapped,
     knownTagIds: knownTagIds == null
         ? this.knownTagIds
@@ -39,6 +47,16 @@ final class SyncMetadataState {
   factory SyncMetadataState.fromJson(
     Map<String, Object?> json,
   ) => SyncMetadataState(
+    blockedActivations: _ids(json['blockedActivations'] ?? []),
+    activations: {
+      for (final lineage in jsonObject(json['activations'] ?? {}).entries)
+        metadataId(lineage.key): {
+          for (final agent in jsonObject(lineage.value).entries)
+            activationAgentKey(agent.key): ActivationObservation.fromJson(
+              agent.value,
+            ),
+        },
+    },
     bootstrapped: jsonBool(json['bootstrapped']),
     knownTagIds: json['knownTagIds'] == null ? null : _ids(json['knownTagIds']),
     eligibleTagIds: _ids(json['eligibleTagIds']),
@@ -58,6 +76,13 @@ final class SyncMetadataState {
   );
 
   Map<String, Object?> toJson() => {
+    'activations': activations.map(
+      (id, agents) => MapEntry(
+        id,
+        agents.map((key, record) => MapEntry(key, record.toJson())),
+      ),
+    ),
+    'blockedActivations': blockedActivations.toList(),
     'bootstrapped': bootstrapped,
     'knownTagIds': knownTagIds?.toList(),
     'eligibleTagIds': eligibleTagIds.toList(),
@@ -174,3 +199,18 @@ final class SyncMetadataBaseline {
 
 Set<String> _ids(Object? value) =>
     Set.unmodifiable(jsonList(value).map(jsonString));
+
+/// Last settled local state and observed remote version, scoped per Agent.
+final class ActivationObservation {
+  const ActivationObservation(this.enabled, this.version);
+  final bool enabled;
+  final int version;
+  factory ActivationObservation.fromJson(Object? value) {
+    final json = jsonObject(value);
+    return ActivationObservation(
+      jsonBool(json['enabled']),
+      fieldVersion(json['version']),
+    );
+  }
+  Map<String, Object?> toJson() => {'enabled': enabled, 'version': version};
+}

@@ -8,7 +8,7 @@ import '../sync/sync_workspace.dart';
 import 'fake_pack.dart';
 
 /// Test Workspace owns ancestry and merges; production Reconciler never does.
-final class FakeSyncWorkspace implements SyncWorkspace {
+base class FakeSyncWorkspace implements SyncWorkspace {
   @override
   String? slotKeyForName(String name) {
     final normalized = name
@@ -673,4 +673,42 @@ final class FakeSyncWorkspace implements SyncWorkspace {
     slotKey: slotKeyForName(name ?? old.declaredName)!,
     sourceEpoch: old.sourceEpoch,
   );
+}
+
+/// Test device whose listed global locations can each reach several Agents.
+final class FakeActivationWorkspace extends FakeSyncWorkspace
+    implements ActivationSyncWorkspace {
+  FakeActivationWorkspace(this.locations);
+  final Map<String, Map<String, String>> locations;
+  final occupied = <String>{};
+  void setGlobal(String skillId, String location, bool enabled) {
+    final active = activations.putIfAbsent(skillId, () => {});
+    if (enabled ? active.add(location) : active.remove(location)) {
+      _changed(skillId);
+    }
+  }
+
+  @override
+  Future<List<WorkspaceActivationGroup>> activationGroups(
+    String skillId,
+  ) async => [
+    for (final group in locations.entries)
+      WorkspaceActivationGroup(
+        group.key,
+        group.value,
+        activations[skillId]?.contains(group.key) ?? false,
+      ),
+  ];
+  @override
+  Future<ActivationApplyResult> applyActivation(
+    String skillId,
+    WorkspaceActivationGroup group,
+    bool enabled,
+  ) async {
+    if (enabled && occupied.contains(group.location)) {
+      return ActivationApplyResult.occupied;
+    }
+    setGlobal(skillId, group.location, enabled);
+    return ActivationApplyResult.applied;
+  }
 }

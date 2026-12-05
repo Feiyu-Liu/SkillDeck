@@ -16,13 +16,16 @@ final class WorkspaceSyncReadFailure implements Exception {
   String toString() => 'Workspace sync read failed: ${code.name}';
 }
 
-final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
+final class WorkspaceSyncAdapter
+    implements cloud.SyncWorkspace, cloud.ActivationSyncWorkspace {
   const WorkspaceSyncAdapter({
     required SkillsWorkspaceRepository repository,
     required String deviceLabel,
     required CloudDeviceIdentity deviceIdentity,
     void Function(String skillId, bool applying)? onApplying,
     this.onReceived,
+    this.activationMethod,
+    this.agentMembers,
   }) : _repository = repository,
        _deviceLabel = deviceLabel,
        _deviceIdentity = deviceIdentity,
@@ -30,6 +33,8 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
 
   final SkillsWorkspaceRepository _repository;
   final void Function(String skillId)? onReceived;
+  final WorkspaceActivationMethod Function()? activationMethod;
+  final Set<String> Function(List<WorkspaceAgentInfo>)? agentMembers;
   final String _deviceLabel;
   final CloudDeviceIdentity _deviceIdentity;
   final void Function(String skillId, bool applying)? _onApplying;
@@ -73,6 +78,89 @@ final class WorkspaceSyncAdapter implements cloud.SyncWorkspace {
 
   Future<SkillsWorkspaceSnapshot> _refresh() async =>
       _read(await _repository.refresh());
+
+  @override
+  Future<List<cloud.WorkspaceActivationGroup>> activationGroups(
+    String skillId,
+  ) async {
+    final catalog = _read(await _repository.inspectAgents().completed);
+    final members =
+        agentMembers?.call(catalog) ??
+        {
+          for (final agent in catalog)
+            if (agent.detectedGlobally) agent.id,
+        };
+    final available = {
+      for (final agent in catalog)
+        if (agent.isBuiltIn &&
+            agent.detectedGlobally &&
+            agent.id != 'universal' &&
+            members.contains(agent.id))
+          agent.id: agent.displayName,
+    };
+    final targets = _read(
+      await _repository
+          .inspectActivationTargets(scope: WorkspaceScope.global)
+          .completed,
+    );
+    final snapshot = _repository.current ?? await _refresh();
+    final skill = snapshot.findSkillById(WorkspaceSkillId(skillId));
+    if (skill == null) return [];
+    final active = {
+      for (final activation in skill.activations)
+        if (activation.scope == WorkspaceScope.global) activation.location,
+    };
+    final groups = <String, Map<String, String>>{};
+    for (final target in targets) {
+      final name = available[target.agentId];
+      if (name != null &&
+          target.scope == WorkspaceScope.global &&
+          target.location.isNotEmpty) {
+        groups.putIfAbsent(target.location, () => {})[target.agentId] = name;
+      }
+    }
+    return [
+      for (final entry in groups.entries)
+        cloud.WorkspaceActivationGroup(
+          entry.key,
+          entry.value,
+          active.contains(entry.key),
+        ),
+    ];
+  }
+
+  @override
+  Future<cloud.ActivationApplyResult> applyActivation(
+    String skillId,
+    cloud.WorkspaceActivationGroup group,
+    bool enabled,
+  ) async {
+    final ids = {WorkspaceSkillId(skillId)};
+    if (!enabled) {
+      final result = await _repository
+          .deactivate(skillIds: ids, locations: {group.location})
+          .completed;
+      return result is WorkspaceCompleted
+          ? cloud.ActivationApplyResult.applied
+          : cloud.ActivationApplyResult.retry;
+    }
+    final result = await _repository
+        .activate(
+          skillIds: ids,
+          scope: WorkspaceScope.global,
+          agentIds: group.agents.keys.toSet(),
+          activationMethod:
+              activationMethod?.call() ?? WorkspaceActivationMethod.automatic,
+        )
+        .completed;
+    return switch (result) {
+      WorkspaceCompleted(value: WorkspaceActivationCompleted()) =>
+        cloud.ActivationApplyResult.applied,
+      WorkspaceCompleted(value: WorkspaceActivationTakeoverRequired()) =>
+        cloud.ActivationApplyResult.occupied,
+      _ => cloud.ActivationApplyResult.retry,
+    };
+  }
 
   @override
   Future<cloud.WorkspaceMetadataSnapshot> inspectMetadata() async {

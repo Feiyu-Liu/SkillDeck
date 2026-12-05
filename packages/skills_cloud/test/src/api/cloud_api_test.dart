@@ -31,6 +31,48 @@ Map<String, Object?> lineageJson() => {
   'updatedAt': '2026-11-27T00:00:00Z',
 };
 void main() {
+  test(
+    'activation writes use the per-Agent version and adopt typed conflicts',
+    () async {
+      final entry = {
+        'agent': 'codex',
+        'enabled': false,
+        'version': 1,
+        'device': {'name': 'Studio', 'platform': 'macos'},
+      };
+      Object? body = entry;
+      var status = 200;
+      final client = await api(
+        MockClient((request) async {
+          expect(request.method, 'PUT');
+          expect(
+            request.url.path,
+            '/v0/lineages/l1/metadata/activations/codex',
+          );
+          expect(request.headers['SkillDeck-Sync-Epoch'], '7');
+          expect(jsonDecode(request.body), {'enabled': false, 'version': 0});
+          return http.Response(jsonEncode(body), status);
+        }),
+      );
+      client.syncEpoch = 7;
+      Future<CloudApiResult<CloudActivation>> write() =>
+          client.writeActivation('l1', 'codex', enabled: false, version: 0);
+      expect(
+        (await write() as CloudApiSuccess<CloudActivation>).value.enabled,
+        false,
+      );
+      status = 409;
+      body = {'error': 'activationChanged', 'current': entry};
+      expect((await write() as ApiActivationChanged).current?.version, 1);
+      body = {'error': 'activationChanged', 'current': null};
+      expect((await write() as ApiActivationChanged).current, isNull);
+      body = {
+        'error': 'activationChanged',
+        'current': {...entry, 'agent': 'other'},
+      };
+      expect((await write() as ApiUnavailable).code, CloudFailureCode.protocol);
+    },
+  );
   test('every Lineage path rejects invalid IDs before doing I/O', () async {
     final requests = <http.Request>[];
     final client = await api(

@@ -101,6 +101,18 @@ final class CloudApi {
         }
         return metadata;
       });
+  Future<CloudApiResult<CloudActivation>> writeActivation(
+    String id,
+    String agent, {
+    required bool enabled,
+    required int version,
+  }) => _json(
+    'PUT',
+    '${_lineage(id)}/metadata/activations/${activationAgentKey(agent)}',
+    (value) => CloudActivation.fromJson(value, expectedAgent: agent),
+    body: {'enabled': enabled, 'version': version},
+  );
+
   Future<CloudApiResult<CloudFavorite>> readFavorite(String id) =>
       _json('GET', '${_lineage(id)}/metadata/favorite', CloudFavorite.fromJson);
   Future<CloudApiResult<CloudFavorite>> writeFavorite(
@@ -436,6 +448,15 @@ final class CloudApi {
       (422, 'packRejected') => ApiPackRejected(
         PackRejectionReason.values.byName(jsonString(error['reason'])),
       ),
+      (409, 'activationChanged') when error.containsKey('current') =>
+        ApiActivationChanged(
+          error['current'] == null
+              ? null
+              : CloudActivation.fromJson(
+                  error['current'],
+                  expectedAgent: request.url.pathSegments.last,
+                ),
+        ),
       (409, 'staleFieldVersion') => ApiStaleFieldVersion(
         _currentMetadata(request.url.path, error['current']),
       ),
@@ -708,6 +729,7 @@ Set<String> _allowedErrors(http.BaseRequest request) {
       if (!collection) 'notFound',
       if (path.contains('/metadata')) 'lineageEnded',
       if (write) 'storageLimitReached',
+      if (write && path.contains('/activations/')) 'activationChanged',
       if (write && !collection) 'staleFieldVersion',
       if (assignment || (vocabulary && !collection)) 'tagMerged',
       if (assignment ||
