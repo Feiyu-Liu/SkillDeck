@@ -29,10 +29,16 @@ class CommandLineActivityOverlay extends ConsumerWidget {
     final received = ref.watch(
       cloudSyncStateProvider.select((state) => state.value?.received),
     );
+    final activations =
+        ref.watch(
+          cloudSyncStateProvider.select(
+            (state) => state.value?.receivedActivations,
+          ),
+        ) ??
+        const <({String skill, String agent}), bool>{};
     final child = switch (activity) {
-      null when received != null && received.isNotEmpty => _ReceivedSummary(
-        received,
-      ),
+      null when (received?.isNotEmpty ?? false) || activations.isNotEmpty =>
+        _ReceivedSummary(received ?? const {}, activations),
       null => const SizedBox.shrink(key: ValueKey('command-line-idle')),
       final value when !value.finished => _RunningIndicator(
         key: const Key('command-line-running'),
@@ -113,15 +119,20 @@ NeoButtonVisualStyle _withShadow(
 );
 
 class _ReceivedSummary extends ConsumerWidget {
-  const _ReceivedSummary(this.changes);
+  const _ReceivedSummary(this.changes, this.activations);
+  final Map<({String skill, String agent}), bool> activations;
   final Map<String, int> changes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final skills = ref.watch(workspaceSnapshotProvider).value?.skills;
+    final ids = {
+      ...changes.keys,
+      for (final key in activations.keys) key.skill,
+    };
     final changed =
-        skills?.where((s) => changes.containsKey(s.id.value)).toList() ?? [];
-    final count = changes.values.fold(0, (sum, n) => sum + n);
+        skills?.where((s) => ids.contains(s.id.value)).toList() ?? [];
+    final count = changes.values.fold(activations.length, (sum, n) => sum + n);
     return NeoSurface(
       style: _neoStyle(context, NeoButtonVariant.secondary),
       borderRadius: _panelRadius,
@@ -141,11 +152,23 @@ class _ReceivedSummary extends ConsumerWidget {
                 ),
                 if (changed.isNotEmpty)
                   Text(
-                    changed
-                        .map(
-                          (s) => context.l10n.cloudChangeUpdated(s.displayName),
-                        )
-                        .join(' · '),
+                    [
+                      for (final skill in changed) ...[
+                        if (changes.containsKey(skill.id.value))
+                          context.l10n.cloudChangeUpdated(skill.displayName),
+                        for (final entry in activations.entries)
+                          if (entry.key.skill == skill.id.value)
+                            entry.value
+                                ? context.l10n.cloudActivationOn(
+                                    skill.displayName,
+                                    entry.key.agent,
+                                  )
+                                : context.l10n.cloudActivationOff(
+                                    skill.displayName,
+                                    entry.key.agent,
+                                  ),
+                      ],
+                    ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.of(context).caption,
@@ -158,7 +181,7 @@ class _ReceivedSummary extends ConsumerWidget {
             size: NeoButtonSize.small,
             onPressed: () {
               ref.read(cloudSyncRuntimeProvider)?.dismissReceived();
-              if (changes.length == 1 && changed.length == 1) {
+              if (ids.length == 1 && changed.length == 1) {
                 context.goNamed(
                   AppRouteNames.skillDetail,
                   pathParameters: {'skillId': changed.single.id.value},

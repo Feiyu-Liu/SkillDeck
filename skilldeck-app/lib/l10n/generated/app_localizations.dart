@@ -682,6 +682,30 @@ abstract class AppLocalizations {
   /// **'Choose which Agents can use them on this device.'**
   String get cloudNewDeviceSubtitle;
 
+  /// No description provided for @cloudActivations.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent activation'**
+  String get cloudActivations;
+
+  /// No description provided for @cloudActivationsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Which Agents a Skill is enabled in. Applies only to Agents available on both Macs.'**
+  String get cloudActivationsHint;
+
+  /// No description provided for @cloudActivationOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{skill} was enabled in {agent}'**
+  String cloudActivationOn(String skill, String agent);
+
+  /// No description provided for @cloudActivationOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{skill} was disabled in {agent}'**
+  String cloudActivationOff(String skill, String agent);
+
   /// No description provided for @cloudActivationLoading.
   ///
   /// In en, this message translates to:

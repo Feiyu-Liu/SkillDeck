@@ -332,6 +332,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose which Agents can use them on this device.';
 
   @override
+  String get cloudActivations => 'Agent activation';
+
+  @override
+  String get cloudActivationsHint =>
+      'Which Agents a Skill is enabled in. Applies only to Agents available on both Macs.';
+
+  @override
+  String cloudActivationOn(String skill, String agent) {
+    return '$skill was enabled in $agent';
+  }
+
+  @override
+  String cloudActivationOff(String skill, String agent) {
+    return '$skill was disabled in $agent';
+  }
+
+  @override
   String get cloudActivationLoading => 'Loading Agents…';
 
   @override

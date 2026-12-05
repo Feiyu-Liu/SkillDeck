@@ -48,6 +48,24 @@ void main() {
   });
 
   test(
+    'two Workspace activation projections preserve divergent unmanaged bytes',
+    () async {
+      final service = FakeCloudService(
+        acceptRealPacks: true,
+        supportsMetadata: true,
+      );
+      addTearDown(service.client.close);
+      await verifyActivationSync(
+        temporary,
+        service.client,
+        CloudServiceOrigin.parse('https://cloud.example.invalid'),
+        service.session('owner', deviceName: 'A'),
+        service.session('owner', deviceName: 'B'),
+      );
+    },
+  );
+
+  test(
     'Store Release Packs install, update and sync with their provenance',
     () async {
       final a = await _open(temporary, 'store-a');
@@ -1442,6 +1460,180 @@ final class _RuntimeTimer implements Timer {
     tick++;
     _callback();
   }
+}
+
+Future<void> verifyActivationSync(
+  Directory temporary,
+  http.Client client,
+  CloudServiceOrigin origin,
+  String tokenA,
+  String tokenB, {
+  bool live = false,
+}) async {
+  for (final slug in ['first', 'second']) {
+    await Directory(p.join(temporary.path, 'home-$slug', '.codex'))
+        .create(recursive: true);
+  }
+  await Directory(p.join(temporary.path, 'home-first', '.claude'))
+      .create(recursive: true);
+  final custom = await Directory(
+    p.join(temporary.path, 'home-first', '.custom', 'skills'),
+  ).create(recursive: true);
+  final a = await _open(
+    temporary,
+    'first',
+    agents: [
+      backend.AgentDefinition(
+        id: 'private-agent',
+        displayName: 'Private Agent',
+        platforms: {
+          for (final platform in backend.DesktopPlatform.values)
+            platform: backend.AgentPlatformDefinition(
+              globalSkillsPath: custom.path,
+              detectionPaths: [
+                backend.AgentDetectionPath.absolute(custom.path),
+              ],
+            ),
+        },
+      ),
+    ],
+  );
+  final b = await _open(temporary, 'second');
+  final apiA = await _api(client, origin, tokenA),
+      apiB = await _api(client, origin, tokenB);
+  if (live) {
+    final state =
+        (await apiA.readSyncState()
+                as CloudApiSuccess<({bool enabled, int epoch})>)
+            .value;
+    final epoch = state.enabled
+        ? state.epoch
+        : (await apiA.setSyncState(
+            true,
+            state.epoch,
+          ) as CloudApiSuccess<({bool enabled, int epoch})>).value.epoch;
+    apiA.syncEpoch = epoch;
+    apiB.syncEpoch = epoch;
+  }
+  final first = _reconciler(a, apiA), second = _reconciler(b, apiB);
+  final id = await _install(
+    a,
+    await _source(temporary, 'activation', name: 'pdf'),
+  );
+  final local = WorkspaceSkillId(id);
+  expect((await first.bootstrap()).completed, isTrue);
+  expect(await first.startSyncing(id), isA<SkillSynced>());
+  final lineage = (await first.state.links()).single.lineageId!;
+  Future<Map<String, CloudActivation>> entries() async =>
+      (await apiA.readMetadata(
+        lineage,
+      ) as CloudApiSuccess<LineageMetadata>).value.activations!;
+  final before = await entries();
+  expect(before.keys, containsAll(['codex', 'claude-code']));
+  expect(before['codex']!.enabled, isFalse);
+  final project = await Directory(p.join(temporary.path, 'project')).create();
+  _appValue(
+    await a.app
+        .registerProjectRoot(id: 'test-project', path: project.path)
+        .completed,
+  );
+  _appValue(
+    await a.app
+        .activate(
+          skillIds: {local},
+          scope: WorkspaceScope.project,
+          projectRootId: 'test-project',
+          agentIds: {'codex'},
+        )
+        .completed,
+  );
+  final customActivation = await a.app
+      .activate(
+        skillIds: {local},
+        scope: WorkspaceScope.global,
+        agentIds: {'private-agent'},
+        activationMethod: WorkspaceActivationMethod.copy,
+      )
+      .completed;
+  if (customActivation case WorkspaceFailed(:final failure)) {
+    fail('custom activation: ${failure.code.name}');
+  }
+  _appValue(customActivation);
+  await first.checkLocalChanges();
+  final afterLocalOnly = await entries();
+  expect(afterLocalOnly.containsKey('private-agent'), isFalse);
+  expect(afterLocalOnly['codex']!.version, before['codex']!.version);
+  expect((await second.bootstrap()).completed, isTrue);
+  final peer = b.app.current!.skills.single.id;
+  final available = await b.adapter.activationGroups(peer.value);
+  expect(
+    available.expand((group) => group.agents.keys),
+    isNot(contains('claude-code')),
+  );
+  final target = available.singleWhere(
+    (group) => group.agents.containsKey('codex'),
+  );
+  expect(p.isWithin(temporary.path, target.location), isTrue);
+  final file = File(p.join(target.location, 'pdf', 'SKILL.md'));
+  await file.parent.create(recursive: true);
+  await file.writeAsString('unmanaged peer content');
+  _appValue(
+    await a.app
+        .activate(
+          skillIds: {local},
+          scope: WorkspaceScope.global,
+          agentIds: {'codex', 'claude-code'},
+        )
+        .completed,
+  );
+  expect((await first.checkLocalChanges()).succeeded, isTrue);
+  final enabled = await entries();
+  expect(enabled['codex']!.enabled, isTrue);
+  expect((await second.feedCheck()).succeeded, isTrue);
+  expect(
+    second.activationAttention[peer.value],
+    ActivationAttentionReason.occupied,
+  );
+  expect(await file.readAsString(), 'unmanaged peer content');
+  expect((await entries())['codex']!.version, enabled['codex']!.version);
+  // The user moves their unmanaged folder aside, then retries the same entry.
+  await file.parent.rename(p.join(temporary.path, 'preserved-unmanaged'));
+  // The same retry can take over identical unmanaged content through the ordinary API.
+  await file.parent.create(recursive: true);
+  await File(p.join(temporary.path, 'source-activation', 'SKILL.md'))
+      .copy(file.path);
+  await second.reconcileSkill(peer.value);
+  expect(second.activationAttention, isEmpty);
+  expect(await file.readAsString(), contains('name: pdf'));
+  expect(
+    (await b.adapter.activationGroups(peer.value))
+        .singleWhere((g) => g.agents.containsKey('codex'))
+        .enabled,
+    isTrue,
+  );
+  await second.checkLocalChanges();
+  final after = await entries();
+  for (final agent in ['codex', 'claude-code']) {
+    expect(after[agent]!.version, enabled[agent]!.version);
+  }
+  final sourceGroup = (await a.adapter.activationGroups(id))
+      .singleWhere((g) => g.agents.containsKey('codex'));
+  _appValue(
+    await a.app
+        .deactivate(skillIds: {local}, locations: {sourceGroup.location})
+        .completed,
+  );
+  await first.checkLocalChanges();
+  await second.feedCheck();
+  expect(await file.exists(), isFalse);
+  expect((await entries())['codex']!.enabled, isFalse);
+  expect(
+    a.app.current!
+        .findSkillById(local)!
+        .activations
+        .any((a) => a.scope == WorkspaceScope.project),
+    isTrue,
+  );
 }
 
 Future<void> verifyT96LiveSync(

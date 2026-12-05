@@ -310,6 +310,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudNewDeviceSubtitle => '选择这台设备上哪些 Agent 可以使用它们。';
 
   @override
+  String get cloudActivations => 'Agent 启用状态';
+
+  @override
+  String get cloudActivationsHint =>
+      'Skill 在哪些 Agent 中启用。只作用于两台 Mac 都有的 Agent。';
+
+  @override
+  String cloudActivationOn(String skill, String agent) {
+    return '$skill 已在 $agent 中启用';
+  }
+
+  @override
+  String cloudActivationOff(String skill, String agent) {
+    return '$skill 已在 $agent 中停用';
+  }
+
+  @override
   String get cloudActivationLoading => '正在加载 Agent…';
 
   @override

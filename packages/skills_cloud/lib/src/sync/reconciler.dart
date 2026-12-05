@@ -12,6 +12,7 @@ import '../api/store_values.dart';
 import '../sign_in/cloud_sign_in.dart';
 import 'portable_source.dart';
 import 'metadata_reconciler.dart';
+import 'activation_reconciler.dart';
 import 'sync_outcome.dart';
 import 'sync_state_store.dart';
 import 'sync_workspace.dart';
@@ -19,18 +20,23 @@ import 'sync_workspace.dart';
 final class SyncBootstrap {
   SyncBootstrap({
     required Iterable<String> installedSkillIds,
+    Iterable<String>? activationOfferSkillIds,
     required Map<String, SyncOutcome> outcomes,
     required this.completed,
     this.retryAfter,
-  }) : installedSkillIds = Set.unmodifiable(installedSkillIds),
+  }) : activationOfferSkillIds = Set.unmodifiable(
+         activationOfferSkillIds ?? installedSkillIds,
+       ),
+       installedSkillIds = Set.unmodifiable(installedSkillIds),
        outcomes = Map.unmodifiable(outcomes),
        _accountCondition = null;
 
   const SyncBootstrap._unavailable(this._accountCondition, {this.retryAfter})
-    : installedSkillIds = const {},
+    : activationOfferSkillIds = const {},
+      installedSkillIds = const {},
       outcomes = const {},
       completed = false;
-  final Set<String> installedSkillIds;
+  final Set<String> installedSkillIds, activationOfferSkillIds;
 
   /// Keyed by Lineage ID, including those that could not be installed.
   final Map<String, SyncOutcome> outcomes;
@@ -51,6 +57,8 @@ final class Reconciler {
     this.onEntitlementsChanged,
     this.isEligible,
     this.notesEnabled = true,
+    this.activationsEnabled = true,
+    this.onActivationReceived,
     this.onTransfer,
   });
   final Future<bool> Function(String id)? isEligible;
@@ -58,6 +66,48 @@ final class Reconciler {
 
   final void Function(String name, bool upload)? onTransfer;
   bool notesEnabled;
+  bool activationsEnabled;
+  final void Function(String skill, String agent, bool enabled)?
+  onActivationReceived;
+  late final ActivationReconciler? _activations =
+      workspace is ActivationSyncWorkspace
+      ? (ActivationReconciler(
+          api,
+          workspace as ActivationSyncWorkspace,
+          state,
+          _failure,
+        )..onReceived = onActivationReceived)
+      : null;
+  bool get _syncActivations => activationsEnabled && _activations != null;
+  Map<String, ActivationAttentionReason> get activationAttention =>
+      _syncActivations ? _activations!.attention : const {};
+
+  Future<void> setActivations(bool enabled) async {
+    if (enabled == activationsEnabled) return;
+    final saved = await state.metadataState();
+    await state.setMetadataState(
+      saved.copyWith(activations: {}, blockedActivations: {}),
+    );
+    _activations?.attention.clear();
+    activationsEnabled = enabled;
+  }
+
+  Future<bool> _syncActivationLinks(
+    Iterable<SyncLink> links, {
+    Map<String, LineageMetadata>? observed,
+  }) async {
+    if (!_syncActivations || _metadata.supported == false) return true;
+    for (final link in links) {
+      if (!await _activations!.sync(
+        link,
+        observed: observed?[link.lineageId],
+      )) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   final CloudApi api;
   final SyncWorkspace workspace;
   final SyncStateStore state;
@@ -134,9 +184,8 @@ final class Reconciler {
     _retryAfter = null;
     _accountCondition = null;
     _metadata.throttled = false;
-    final changes = await workspace.inspectCommittedChanges(
-      await state.workspaceCursor(),
-    );
+    final previousCursor = await state.workspaceCursor();
+    final changes = await workspace.inspectCommittedChanges(previousCursor);
     var success = true;
     for (final link in await state.links()) {
       if (!changes.skillIds.contains(link.managedSkillId) &&
@@ -199,6 +248,34 @@ final class Reconciler {
             vocabularyAttention.containsValue(MetadataLimit.vocabulary),
       );
       success = settled && success;
+    }
+    if (_syncActivations && _retryAfter == null) {
+      final saved = await state.metadataState();
+      for (final link in await state.links()) {
+        final records = saved.activations[link.lineageId];
+        if (link.lineageId == null ||
+            link.effective == null ||
+            link.attentionAttempt != null) {
+          continue;
+        }
+        if (records != null &&
+            !saved.blockedActivations.contains(link.lineageId)) {
+          if (changes.cursor == previousCursor) continue;
+          // The Workspace revision changes on activation commits, but the
+          // content/metadata changes feed can omit their Skill IDs.
+          final groups = await _activations!.workspace.activationGroups(
+            link.managedSkillId,
+          );
+          if (!groups.any(
+            (group) => group.agents.keys.any(
+              (agent) => records[agent]?.enabled != group.enabled,
+            ),
+          )) {
+            continue;
+          }
+        }
+        success = await _syncActivationLinks([link]) && success;
+      }
     }
     if (success && (!_syncMetadata || metadataReady)) {
       await state.setWorkspaceCursor(changes.cursor);
@@ -338,6 +415,18 @@ final class Reconciler {
           pageSettled = metadataSettled && pageSettled;
         }
       }
+      if (_syncActivations) {
+        final ids = {
+          ...newLinks,
+          for (final entry in page.entries)
+            if (entry.isMetadata) entry.id,
+        };
+        pageSettled =
+            await _syncActivationLinks(
+              (await state.links()).where((l) => ids.contains(l.lineageId)),
+            ) &&
+            pageSettled;
+      }
       success = pageSettled && success;
       if (!pageSettled) break;
       await state.setFeedCursor(page.cursor);
@@ -374,18 +463,37 @@ final class Reconciler {
   Future<void> _syncSingleSkillMetadata(String skillId) async {
     if (_metadata.supported == null) await _probeMetadata();
     final link = await _link(skillId);
+    if (link != null) await _syncActivationLinks([link]);
     if (_syncMetadata && link?.lineageId != null) {
       await _metadata.syncBatch([link!]);
     }
   }
 
-  Future<void> _unlink(String localId, String? lineageId) async {
-    await state.unlink(localId);
-    await _metadata.forget(localId, lineageId);
+  Future<void> _forgetMetadata(String skillId, String? lineageId) async {
+    await _metadata.forget(skillId, lineageId);
+    _activations?.attention.remove(skillId);
+    final saved = await state.metadataState();
+    if (!saved.activations.containsKey(lineageId)) return;
+    await state.setMetadataState(
+      saved.copyWith(
+        activations: {...saved.activations}..remove(lineageId),
+        blockedActivations: {...saved.blockedActivations}..remove(lineageId),
+      ),
+    );
   }
 
-  Future<CloudApiResult<TagVocabulary>?> _probeMetadata() async {
-    if (!notesEnabled || _metadata.supported == true) return null;
+  Future<void> _unlink(String localId, String? lineageId) async {
+    await state.unlink(localId);
+    await _forgetMetadata(localId, lineageId);
+  }
+
+  Future<CloudApiResult<TagVocabulary>?> _probeMetadata({
+    bool forActivationOffer = false,
+  }) async {
+    if ((!notesEnabled && !_syncActivations && !forActivationOffer) ||
+        _metadata.supported == true) {
+      return null;
+    }
     final result = await _metadata.probe();
     if (result is CloudApiSuccess<TagVocabulary>) {
       await _metadata.restoreAttention();
@@ -465,7 +573,7 @@ final class Reconciler {
         return const SkillDeviceOnly();
       }
       if (remote.state == LineageState.removed) {
-        await _metadata.forget(link.managedSkillId, link.lineageId);
+        await _forgetMetadata(link.managedSkillId, link.lineageId);
         if (local != null) {
           final applied = await workspace.remove(
             managedSkillId: local.id,
@@ -663,7 +771,7 @@ final class Reconciler {
   }
 
   Future<SyncLink> _clearPendingLineage(SyncLink link) async {
-    await _metadata.forget(link.managedSkillId, link.lineageId);
+    await _forgetMetadata(link.managedSkillId, link.lineageId);
     final pending = SyncLink(
       managedSkillId: link.managedSkillId,
       clientKey: link.clientKey,
@@ -944,14 +1052,17 @@ final class Reconciler {
     bool reset = false,
     bool metadataOnly = false,
   }) async {
-    final support = await _probeMetadata();
+    final support = await _probeMetadata(
+      forActivationOffer: _activations != null,
+    );
     if (support is ApiUnavailable && support.retryAfter != null) {
       return SyncBootstrap._unavailable(null, retryAfter: _retryAfter);
     }
     if (support is ApiSignInRequired) {
       return SyncBootstrap._unavailable(_accountCondition);
     }
-    final includeMetadata = _syncMetadata;
+    final includeMetadata =
+        _syncMetadata || (_activations != null && _metadata.supported == true);
     final library = <Lineage>[];
     final lineageMetadata = <String, LineageMetadata>{};
     TagVocabulary? vocabulary;
@@ -1006,7 +1117,21 @@ final class Reconciler {
       if (result.installed != null) installed.add(result.installed!);
       if (!_settled(result.outcome)) completed = false;
     }
+    final offers = {...installed};
     if (includeMetadata) {
+      final links = await state.links();
+      offers.removeWhere(
+        (skill) => links.any(
+          (link) =>
+              link.managedSkillId == skill &&
+              lineageMetadata[link.lineageId]?.activations?.isNotEmpty == true,
+        ),
+      );
+      completed =
+          await _syncActivationLinks(links, observed: lineageMetadata) &&
+          completed;
+    }
+    if (_syncMetadata) {
       final links = (await state.links())
           .where((link) => lineageMetadata.containsKey(link.lineageId))
           .toList();
@@ -1027,7 +1152,7 @@ final class Reconciler {
       final present = library.map((l) => l.id).toSet();
       for (final link in await state.links()) {
         if (link.lineageId != null && !present.contains(link.lineageId)) {
-          await _metadata.forget(link.managedSkillId, link.lineageId);
+          await _forgetMetadata(link.managedSkillId, link.lineageId);
           final outcome = link.clientKey != null
               ? await _reconcile(link)
               : await _rememberAttention(
@@ -1047,6 +1172,7 @@ final class Reconciler {
     if (completed && !metadataOnly) await state.setFeedCursor(feedCursor);
     return SyncBootstrap(
       installedSkillIds: installed,
+      activationOfferSkillIds: offers,
       outcomes: results,
       completed: completed,
       retryAfter: _retryAfter,

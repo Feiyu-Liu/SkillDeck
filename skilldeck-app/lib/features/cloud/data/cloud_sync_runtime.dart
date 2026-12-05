@@ -16,6 +16,8 @@ final class CloudSyncState {
     this.metadataWaitingSkillIds = const {},
     this.vocabularyAttention = const {},
     this.metadataUnavailable = false,
+    this.activationAttention = const {},
+    this.receivedActivations = const {},
     this.exclusions = const {},
     this.applying = const {},
     this.starting = const {},
@@ -33,6 +35,8 @@ final class CloudSyncState {
 
   final ({String name, bool upload, int current, int total})? transfer;
   final Map<String, int> received;
+  final Map<String, ActivationAttentionReason> activationAttention;
+  final Map<({String skill, String agent}), bool> receivedActivations;
   final String? accountId;
   final Map<String, SyncLink> links;
   final Map<String, SyncOutcome> outcomes;
@@ -120,6 +124,7 @@ final class CloudSyncRuntime {
     void Function()? onFeedCheck,
     this.saveEpoch,
     this.saveNotes,
+    this.saveActivations,
     this.purge,
     this.masterEnabled = true,
     bool remoteOff = false,
@@ -188,6 +193,13 @@ final class CloudSyncRuntime {
       );
     }
     _reconciler.notesEnabled = value;
+    syncNow();
+  });
+  final Future<void> Function(bool)? saveActivations;
+  bool get activationsEnabled => _reconciler.activationsEnabled;
+  Future<void> setActivations(bool enabled) => _enqueue(() async {
+    await _reconciler.setActivations(enabled);
+    await saveActivations?.call(enabled);
     syncNow();
   });
   bool get notesEnabled => _reconciler.notesEnabled;
@@ -346,9 +358,19 @@ final class CloudSyncRuntime {
     _publish(_snapshot.links, _snapshot.exclusions);
   }
 
+  final _receivedActivations = <({String skill, String agent}), bool>{};
+  void onActivationReceived(String skill, String agent, bool enabled) {
+    if (_stopped) return;
+    _receivedActivations[(skill: skill, agent: agent)] = enabled;
+    _receivedTimer?.cancel();
+    _receivedTimer = _createTimer(const Duration(seconds: 5), dismissReceived);
+    _publish(_snapshot.links, _snapshot.exclusions);
+  }
+
   void dismissReceived() {
     _receivedTimer?.cancel();
     _received.clear();
+    _receivedActivations.clear();
     _publish(_snapshot.links, _snapshot.exclusions);
   }
 
@@ -476,7 +498,7 @@ final class CloudSyncRuntime {
     if (!_bootstrapped) {
       if (await _reconciler.state.feedCursor() == null) {
         final result = await _reconciler.bootstrap();
-        _installed.addAll(result.installedSkillIds);
+        _installed.addAll(result.activationOfferSkillIds);
         _respectRetryAfter(result.retryAfter);
         _account(_reconciler.accountCondition);
         if (!result.completed || _stopped) {
@@ -571,6 +593,8 @@ final class CloudSyncRuntime {
       notice: _notice,
       transfer: _transfer,
       received: Map.unmodifiable(_received),
+      receivedActivations: Map.unmodifiable(_receivedActivations),
+      activationAttention: Map.unmodifiable(_reconciler.activationAttention),
       running: masterEnabled && _scheduler.running && !_stopped,
       checking: masterEnabled && _scheduler.checking,
       retryPending: _scheduler.retryPending || _elapsed() < _retryNotBefore,
@@ -584,6 +608,7 @@ final class CloudSyncRuntime {
     _stopped = true;
     _receivedTimer?.cancel();
     _received.clear();
+    _receivedActivations.clear();
     _scheduler.stop();
     _retryExpiry?.cancel();
     _debounce?.cancel();

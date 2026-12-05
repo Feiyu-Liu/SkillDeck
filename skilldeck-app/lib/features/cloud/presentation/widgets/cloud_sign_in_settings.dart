@@ -253,6 +253,14 @@ class CloudSignInSettings extends ConsumerWidget {
                   trailing: const Icon(LucideIcons.lockKeyhole),
                 ),
                 SettingsRow(
+                  title: l10n.cloudActivations,
+                  description: l10n.cloudActivationsHint,
+                  trailing: CupertinoSwitch(
+                    value: runtime.activationsEnabled,
+                    onChanged: runtime.setActivations,
+                  ),
+                ),
+                SettingsRow(
                   title: l10n.cloudNotes,
                   description: l10n.cloudNotesHint,
                   trailing: CupertinoSwitch(

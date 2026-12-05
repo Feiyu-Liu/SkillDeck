@@ -54,6 +54,11 @@ final class ApiNotFound extends CloudApiError {
   const ApiNotFound();
 }
 
+final class ApiActivationChanged extends CloudApiError {
+  const ApiActivationChanged(this.current);
+  final CloudActivation? current;
+}
+
 final class ApiStaleFieldVersion extends CloudApiError {
   const ApiStaleFieldVersion(this.current);
   final Object current;

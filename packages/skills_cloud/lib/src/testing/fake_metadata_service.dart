@@ -23,6 +23,27 @@ extension on FakeCloudService {
     final metadata = lineage.metadata,
         device = CloudNoteDevice(deviceName, 'macos');
     if (path.length == 4) return _json(metadata.value(lineage.id).toJson());
+    if (path[4] == 'activations' && path.length == 6 && method == 'PUT') {
+      final key = activationAgentKey(path.last);
+      final input = body();
+      final version = fieldVersion(input['version']);
+      final enabled = jsonBool(input['enabled']);
+      final current = metadata.activations[key];
+      if (version != (current?.version ?? 0)) {
+        return _json({
+          'error': 'activationChanged',
+          'current': current?.toJson(),
+        }, 409);
+      }
+      if (current == null && metadata.activations.length == 64) {
+        return _json({'error': 'invalidRequest'}, 400);
+      }
+      if (current?.enabled == enabled) return _json(current!.toJson());
+      final next = CloudActivation(key, enabled, version + 1, device);
+      metadata.activations[key] = next;
+      _metadataChanged(account, lineage);
+      return _json(next.toJson());
+    }
     if (path[4] == 'favorite') {
       var current = metadata.favorite;
       if (method == 'PUT') {
@@ -263,12 +284,14 @@ extension on FakeCloudService {
 }
 
 final class _FakeMetadata {
+  final activations = <String, CloudActivation>{};
   CloudFavorite favorite = const CloudFavorite(false, 0);
   CloudNote note = const CloudNote(null, 0);
   int version = 0, assignmentVersion = 0;
   final assignments = <String, CloudAssignment>{};
 
   LineageMetadata value(String lineageId) => LineageMetadata(
+    activations: activations,
     lineageId: lineageId,
     version: version,
     favorite: favorite,

@@ -41,13 +41,14 @@ final class CloudSkillSyncMark extends ConsumerWidget {
                 snapshot.value!.skill(skillId.value),
                 snapshot.value!.metadataAttention[skillId.value]?.reason,
                 snapshot.value!.metadataWaitingSkillIds.contains(skillId.value),
+                snapshot.value!.activationAttention.containsKey(skillId.value),
               )
             : null,
       ),
     );
     if (state == null) return const SizedBox.shrink();
     final palette = AppPalette.of(context);
-    final (content, metadata, metadataWaiting) = state;
+    final (content, metadata, metadataWaiting, activationBlocked) = state;
     final (icon, color) = switch (content.status) {
       CloudSkillSyncStatus.deviceOnly => (
         LucideIcons.cloudOff,
@@ -78,6 +79,12 @@ final class CloudSkillSyncMark extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         mark(icon, color, _label(l10n, content)),
+        if (activationBlocked)
+          mark(
+            LucideIcons.triangleAlert,
+            palette.warning,
+            l10n.errorActivation,
+          ),
         if (metadataWaiting)
           mark(LucideIcons.clock, palette.info, l10n.cloudMetadataWaiting),
         if (metadata != null)
@@ -145,6 +152,12 @@ final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
     return SettingsGroup(
       label: context.l10n.cloudSyncGroup,
       children: [
+        if (state.activationAttention[id] case final reason?)
+          SettingsRow(
+            title: reason == ActivationAttentionReason.occupied
+                ? context.l10n.errorExternalSkillConflict
+                : context.l10n.errorActivation,
+          ),
         SettingsRow(
           title: conflict ? context.l10n.cloudSyncMergeConflict : label,
           description: conflict

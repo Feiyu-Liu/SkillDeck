@@ -25,6 +25,7 @@ export 'src/api/metadata_values.dart'
         CloudNoteConflict,
         CloudNote,
         CloudAssignment,
+        CloudActivation,
         LineageMetadata,
         CloudTag,
         TagVocabulary,

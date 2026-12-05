@@ -227,3 +227,26 @@ final class WorkspaceApplyFailed extends WorkspaceApply {
   const WorkspaceApplyFailed(this.code);
   final WorkspaceFailureCode code;
 }
+
+/// Global locations projected onto the built-in Agents available on this device.
+abstract interface class ActivationSyncWorkspace {
+  Future<List<WorkspaceActivationGroup>> activationGroups(String skillId);
+  Future<ActivationApplyResult> applyActivation(
+    String skillId,
+    WorkspaceActivationGroup group,
+    bool enabled,
+  );
+}
+
+final class WorkspaceActivationGroup {
+  WorkspaceActivationGroup(
+    this.location,
+    Map<String, String> agents,
+    this.enabled,
+  ) : agents = Map.unmodifiable(agents);
+  final String location;
+  final Map<String, String> agents;
+  final bool enabled;
+}
+
+enum ActivationApplyResult { applied, occupied, retry }

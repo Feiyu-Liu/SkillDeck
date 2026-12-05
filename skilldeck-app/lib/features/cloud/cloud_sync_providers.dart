@@ -25,6 +25,7 @@ import 'package:skills_manager/features/cloud/data/workspace_sync_adapter.dart';
 import 'package:skills_manager/features/cloud/presentation/view_models/cloud_sign_in_view_model.dart';
 import 'package:skills_manager/features/settings/settings_providers.dart';
 import 'package:skills_manager/features/skills/skills_providers.dart';
+import 'package:skills_manager/features/skills/device_agents_providers.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 import 'package:skills_manager/features/store/store_providers.dart';
@@ -243,6 +244,8 @@ final class CloudSyncRuntimeController
             accountId: accountId,
             masterEnabled: api.syncEpoch != null,
             remoteOff: savedEpoch == -1,
+            saveActivations: (value) =>
+                prefs.setBool('agent_skills.cloud.activations.$scope', value),
             saveNotes: (value) =>
                 prefs.setBool('agent_skills.cloud.notes.$scope', value),
             saveEpoch: (value) async {
@@ -260,6 +263,13 @@ final class CloudSyncRuntimeController
               state: store,
               isEligible: store.eligible,
               onTransfer: (name, upload) => runtime.transfer(name, upload),
+              activationsEnabled:
+                  await prefs.getBool(
+                    'agent_skills.cloud.activations.$scope',
+                  ) ??
+                  true,
+              onActivationReceived: (id, agent, enabled) =>
+                  runtime.onActivationReceived(id, agent, enabled),
               notesEnabled:
                   await prefs.getBool('agent_skills.cloud.notes.$scope') ??
                   true,
@@ -267,6 +277,12 @@ final class CloudSyncRuntimeController
                 repository: repository,
                 deviceLabel: label,
                 deviceIdentity: identity,
+                agentMembers: (catalog) => deviceAgentMemberIds(
+                  catalog,
+                  ref.read(appSettingsViewModelProvider).settings,
+                ),
+                activationMethod: () =>
+                    ref.read(globalActivationMethodProvider),
                 onReceived: (id) => runtime.onReceived(id),
                 onApplying: (id, applying) => runtime.onApplying(id, applying),
               ),
