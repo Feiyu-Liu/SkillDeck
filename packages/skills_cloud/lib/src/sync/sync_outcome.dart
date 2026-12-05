@@ -69,4 +69,9 @@ final class SyncMetadataAttention {
   final bool hasUnsubmittedLocalNote;
 }
 
-enum ActivationAttentionReason { occupied, sharedChoices, agentLimit }
+enum ActivationAttentionReason {
+  occupied,
+  sharedChoices,
+  agentLimit,
+  applyFailed,
+}

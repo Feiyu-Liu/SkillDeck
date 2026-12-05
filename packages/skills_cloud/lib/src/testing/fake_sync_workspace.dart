@@ -681,6 +681,7 @@ final class FakeActivationWorkspace extends FakeSyncWorkspace
   FakeActivationWorkspace(this.locations);
   final Map<String, Map<String, String>> locations;
   final occupied = <String>{};
+  final retry = <String>{};
   void setGlobal(String skillId, String location, bool enabled) {
     final active = activations.putIfAbsent(skillId, () => {});
     if (enabled ? active.add(location) : active.remove(location)) {
@@ -705,6 +706,7 @@ final class FakeActivationWorkspace extends FakeSyncWorkspace
     WorkspaceActivationGroup group,
     bool enabled,
   ) async {
+    if (retry.contains(group.location)) return ActivationApplyResult.retry;
     if (enabled && occupied.contains(group.location)) {
       return ActivationApplyResult.occupied;
     }

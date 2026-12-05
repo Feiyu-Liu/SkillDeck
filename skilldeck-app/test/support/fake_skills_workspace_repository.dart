@@ -525,6 +525,7 @@ final class FakeSkillsWorkspaceRepository implements SkillsWorkspaceRepository {
 
   @override
   WorkspaceTask<List<WorkspaceAgentInfo>> inspectAgents() {
+    agentInspections++;
     final targets = [
       ...globalTargets,
       for (final items in projectTargets.values) ...items,
@@ -559,6 +560,8 @@ final class FakeSkillsWorkspaceRepository implements SkillsWorkspaceRepository {
       ],
     );
   }
+
+  int agentInspections = 0;
 
   @override
   WorkspaceTask<List<WorkspaceActivationTarget>> inspectActivationTargets({

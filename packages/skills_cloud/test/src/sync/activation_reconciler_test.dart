@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:skills_cloud/skills_cloud.dart'
+    show ActivationAttentionReason, SyncMetadataState;
 import 'package:skills_cloud/testing.dart';
 import 'package:test/test.dart';
 
@@ -158,4 +162,80 @@ void main() {
       expect(writes(), isEmpty);
     },
   );
+
+  test('persistent apply failure advances the feed after three passes and recovers', () async {
+    final source = FakeActivationWorkspace({
+      'solo': {'codex': 'Codex'},
+    });
+    final target = FakeActivationWorkspace({
+      'solo': {'codex': 'Codex'},
+    });
+    final a = await device(service, 'A', existingWorkspace: source);
+    final b = await device(service, 'B', existingWorkspace: target);
+    final skill = source.seed(source: git());
+    await a.sync.startSyncing(skill.id);
+    final lineage = (await a.state.links()).single.lineageId!;
+    expect((await b.sync.bootstrap()).completed, isTrue);
+    final peer = (await b.state.links()).single.managedSkillId;
+    final cursor = await b.state.feedCursor();
+    await a.sync.api.writeActivation(
+      lineage,
+      'codex',
+      enabled: true,
+      version: 1,
+    );
+    target.retry.add('solo');
+    expect((await b.sync.feedCheck()).succeeded, isFalse);
+    expect(await b.state.feedCursor(), cursor);
+    final saved = jsonDecode(
+      jsonEncode((await b.state.metadataState()).toJson()),
+    ) as Map<String, dynamic>;
+    await b.state.setMetadataState(SyncMetadataState.fromJson(saved));
+    final restarted = await device(
+      service,
+      'B',
+      existingWorkspace: target,
+      existingState: b.state,
+    );
+    expect((await restarted.sync.feedCheck()).succeeded, isFalse);
+    expect((await restarted.sync.feedCheck()).succeeded, isTrue);
+    expect(await b.state.feedCursor(), isNot(cursor));
+    expect(
+      restarted.sync.activationAttention[peer],
+      ActivationAttentionReason.applyFailed,
+    );
+    expect(target.activations[peer] ?? const <String>{}, isEmpty);
+
+    target.retry.clear();
+    expect((await restarted.sync.checkLocalChanges()).succeeded, isTrue);
+    expect(target.activations[peer], {'solo'});
+    expect(restarted.sync.activationAttention, isEmpty);
+    expect((await b.state.metadataState()).activationApplyFailures, isEmpty);
+
+    // A newer cloud version clears the attention from the earlier failure.
+    target.retry.add('solo');
+    await a.sync.api.writeActivation(
+      lineage,
+      'codex',
+      enabled: false,
+      version: 2,
+    );
+    expect((await restarted.sync.feedCheck()).succeeded, isFalse);
+    expect((await restarted.sync.feedCheck()).succeeded, isFalse);
+    expect((await restarted.sync.feedCheck()).succeeded, isTrue);
+    expect(
+      restarted.sync.activationAttention[peer],
+      ActivationAttentionReason.applyFailed,
+    );
+    await a.sync.api.writeActivation(
+      lineage,
+      'codex',
+      enabled: true,
+      version: 3,
+    );
+    expect((await restarted.sync.feedCheck()).succeeded, isTrue);
+    expect(target.activations[peer], {'solo'});
+    expect(restarted.sync.activationAttention, isEmpty);
+    expect((await b.state.metadataState()).activationApplyFailures, isEmpty);
+  });
 }

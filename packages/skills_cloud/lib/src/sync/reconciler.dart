@@ -86,7 +86,11 @@ final class Reconciler {
     if (enabled == activationsEnabled) return;
     final saved = await state.metadataState();
     await state.setMetadataState(
-      saved.copyWith(activations: {}, blockedActivations: {}),
+      saved.copyWith(
+        activations: {},
+        blockedActivations: {},
+        activationApplyFailures: {},
+      ),
     );
     _activations?.attention.clear();
     activationsEnabled = enabled;
@@ -473,11 +477,17 @@ final class Reconciler {
     await _metadata.forget(skillId, lineageId);
     _activations?.attention.remove(skillId);
     final saved = await state.metadataState();
-    if (!saved.activations.containsKey(lineageId)) return;
+    if (!saved.activations.containsKey(lineageId) &&
+        !saved.blockedActivations.contains(lineageId) &&
+        !saved.activationApplyFailures.containsKey(lineageId)) {
+      return;
+    }
     await state.setMetadataState(
       saved.copyWith(
         activations: {...saved.activations}..remove(lineageId),
         blockedActivations: {...saved.blockedActivations}..remove(lineageId),
+        activationApplyFailures: {...saved.activationApplyFailures}
+          ..remove(lineageId),
       ),
     );
   }

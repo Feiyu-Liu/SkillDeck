@@ -18,7 +18,7 @@ final class WorkspaceSyncReadFailure implements Exception {
 
 final class WorkspaceSyncAdapter
     implements cloud.SyncWorkspace, cloud.ActivationSyncWorkspace {
-  const WorkspaceSyncAdapter({
+  WorkspaceSyncAdapter({
     required SkillsWorkspaceRepository repository,
     required String deviceLabel,
     required CloudDeviceIdentity deviceIdentity,
@@ -38,6 +38,30 @@ final class WorkspaceSyncAdapter
   final String _deviceLabel;
   final CloudDeviceIdentity _deviceIdentity;
   final void Function(String skillId, bool applying)? _onApplying;
+  Future<List<WorkspaceAgentInfo>>? _agentsForPass;
+  Future<List<WorkspaceActivationTarget>>? _targetsForPass;
+  bool _inActivationPass = false;
+
+  Future<T> withActivationPass<T>(Future<T> Function() work) async {
+    if (_inActivationPass) throw StateError('activation_pass_reentered');
+    _inActivationPass = true;
+    try {
+      return await work();
+    } finally {
+      _agentsForPass = null;
+      _targetsForPass = null;
+      _inActivationPass = false;
+    }
+  }
+
+  Future<List<WorkspaceAgentInfo>> _inspectAgents() async =>
+      _read(await _repository.inspectAgents().completed);
+
+  Future<List<WorkspaceActivationTarget>> _inspectTargets() async => _read(
+    await _repository
+        .inspectActivationTargets(scope: WorkspaceScope.global)
+        .completed,
+  );
 
   @override
   String? slotKeyForName(String declaredName) =>
@@ -83,7 +107,9 @@ final class WorkspaceSyncAdapter
   Future<List<cloud.WorkspaceActivationGroup>> activationGroups(
     String skillId,
   ) async {
-    final catalog = _read(await _repository.inspectAgents().completed);
+    final catalog = await (_inActivationPass
+        ? (_agentsForPass ??= _inspectAgents())
+        : _inspectAgents());
     final members =
         agentMembers?.call(catalog) ??
         {
@@ -98,11 +124,9 @@ final class WorkspaceSyncAdapter
             members.contains(agent.id))
           agent.id: agent.displayName,
     };
-    final targets = _read(
-      await _repository
-          .inspectActivationTargets(scope: WorkspaceScope.global)
-          .completed,
-    );
+    final targets = await (_inActivationPass
+        ? (_targetsForPass ??= _inspectTargets())
+        : _inspectTargets());
     final snapshot = _repository.current ?? await _refresh();
     final skill = snapshot.findSkillById(WorkspaceSkillId(skillId));
     if (skill == null) return [];
