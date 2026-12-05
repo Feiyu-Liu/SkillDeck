@@ -32,7 +32,14 @@ final class ActivationReconciler {
     final entries = observed.activations;
     if (entries == null) return true;
     final groups = await workspace.activationGroups(link.managedSkillId);
-    final state = await store.metadataState();
+    var state = await store.metadataState();
+    final versionsSeen = {
+      for (final entry in entries.entries) entry.key: entry.value.version,
+    };
+    if (state.activationApplyFailures[id] case final failure?
+        when !_sameVersions(failure.versions, versionsSeen)) {
+      attention.remove(link.managedSkillId);
+    }
     final old =
         state.activations[id] ?? const <String, ActivationObservation>{};
     final records = {
@@ -68,7 +75,12 @@ final class ActivationReconciler {
           desired,
           changed.keys,
         );
-        if (result == ActivationApplyResult.retry) return false;
+        if (result == ActivationApplyResult.retry) {
+          if (!await _failedApply(link, state, versionsSeen)) return false;
+          state = await store.metadataState();
+          blocked = ActivationAttentionReason.applyFailed;
+          continue;
+        }
         if (result == ActivationApplyResult.occupied) {
           blocked = ActivationAttentionReason.occupied;
           continue;
@@ -129,7 +141,12 @@ final class ActivationReconciler {
           settled,
           adopted.keys,
         );
-        if (applied == ActivationApplyResult.retry) return false;
+        if (applied == ActivationApplyResult.retry) {
+          if (!await _failedApply(link, state, versionsSeen)) return false;
+          state = await store.metadataState();
+          blocked = ActivationAttentionReason.applyFailed;
+          continue;
+        }
         if (applied == ActivationApplyResult.occupied) {
           blocked = ActivationAttentionReason.occupied;
           continue;
@@ -151,6 +168,12 @@ final class ActivationReconciler {
     await store.setMetadataState(
       state.copyWith(
         activations: {...state.activations, id: records},
+        activationApplyFailures: {
+          for (final entry in state.activationApplyFailures.entries)
+            if (entry.key != id ||
+                blocked == ActivationAttentionReason.applyFailed)
+              entry.key: entry.value,
+        },
         blockedActivations: {
           ...state.blockedActivations.where((key) => key != id),
           if (blocked != null) id,
@@ -159,6 +182,40 @@ final class ActivationReconciler {
     );
     return true;
   }
+
+  Future<bool> _failedApply(
+    SyncLink link,
+    SyncMetadataState state,
+    Map<String, int> versions,
+  ) async {
+    final id = link.lineageId!;
+    final previous = state.activationApplyFailures[id];
+    final attempts = _sameVersions(previous?.versions, versions)
+        ? (previous!.attempts + 1).clamp(1, 3)
+        : 1;
+    await store.setMetadataState(
+      state.copyWith(
+        activationApplyFailures: {
+          ...state.activationApplyFailures,
+          id: ActivationApplyFailure(attempts, versions),
+        },
+        blockedActivations: {
+          ...state.blockedActivations.where((key) => key != id),
+          if (attempts == 3) id,
+        },
+      ),
+    );
+    if (attempts < 3) {
+      attention.remove(link.managedSkillId);
+      return false;
+    }
+    return true;
+  }
+
+  bool _sameVersions(Map<String, int>? a, Map<String, int> b) =>
+      a != null &&
+      a.length == b.length &&
+      a.entries.every((entry) => b[entry.key] == entry.value);
 
   Future<ActivationApplyResult> _apply(
     String skillId,

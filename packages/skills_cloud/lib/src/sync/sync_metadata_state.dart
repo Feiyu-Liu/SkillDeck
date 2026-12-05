@@ -7,6 +7,7 @@ final class SyncMetadataState {
   const SyncMetadataState({
     this.bootstrapped = false,
     this.activations = const {},
+    this.activationApplyFailures = const {},
     this.blockedActivations = const {},
     this.knownTagIds,
     this.eligibleTagIds = const {},
@@ -17,6 +18,7 @@ final class SyncMetadataState {
   final bool bootstrapped;
   final Set<String> blockedActivations;
   final Map<String, Map<String, ActivationObservation>> activations;
+  final Map<String, ActivationApplyFailure> activationApplyFailures;
   final Set<String>? knownTagIds;
   final Set<String> eligibleTagIds;
   final Map<String, SyncTagBaseline> tags;
@@ -26,6 +28,7 @@ final class SyncMetadataState {
     bool? bootstrapped,
     Set<String>? blockedActivations,
     Map<String, Map<String, ActivationObservation>>? activations,
+    Map<String, ActivationApplyFailure>? activationApplyFailures,
     Set<String>? knownTagIds,
     Set<String>? eligibleTagIds,
     Map<String, SyncTagBaseline>? tags,
@@ -33,6 +36,8 @@ final class SyncMetadataState {
   }) => SyncMetadataState(
     blockedActivations: blockedActivations ?? this.blockedActivations,
     activations: activations ?? this.activations,
+    activationApplyFailures:
+        activationApplyFailures ?? this.activationApplyFailures,
     bootstrapped: bootstrapped ?? this.bootstrapped,
     knownTagIds: knownTagIds == null
         ? this.knownTagIds
@@ -56,6 +61,12 @@ final class SyncMetadataState {
               agent.value,
             ),
         },
+    },
+    activationApplyFailures: {
+      for (final entry in jsonObject(
+        json['activationApplyFailures'] ?? {},
+      ).entries)
+        metadataId(entry.key): ActivationApplyFailure.fromJson(entry.value),
     },
     bootstrapped: jsonBool(json['bootstrapped']),
     knownTagIds: json['knownTagIds'] == null ? null : _ids(json['knownTagIds']),
@@ -83,6 +94,9 @@ final class SyncMetadataState {
       ),
     ),
     'blockedActivations': blockedActivations.toList(),
+    'activationApplyFailures': activationApplyFailures.map(
+      (id, failure) => MapEntry(id, failure.toJson()),
+    ),
     'bootstrapped': bootstrapped,
     'knownTagIds': knownTagIds?.toList(),
     'eligibleTagIds': eligibleTagIds.toList(),
@@ -213,4 +227,26 @@ final class ActivationObservation {
     );
   }
   Map<String, Object?> toJson() => {'enabled': enabled, 'version': version};
+}
+
+final class ActivationApplyFailure {
+  ActivationApplyFailure(this.attempts, Map<String, int> versions)
+    : versions = Map.unmodifiable(versions);
+
+  final int attempts;
+  final Map<String, int> versions;
+
+  factory ActivationApplyFailure.fromJson(Object? value) {
+    final json = jsonObject(value);
+    final attempts = fieldVersion(json['attempts']);
+    if (attempts < 1 || attempts > 3) {
+      throw const FormatException('cloud_protocol');
+    }
+    return ActivationApplyFailure(attempts, {
+      for (final entry in jsonObject(json['versions']).entries)
+        activationAgentKey(entry.key): fieldVersion(entry.value),
+    });
+  }
+
+  Map<String, Object?> toJson() => {'attempts': attempts, 'versions': versions};
 }

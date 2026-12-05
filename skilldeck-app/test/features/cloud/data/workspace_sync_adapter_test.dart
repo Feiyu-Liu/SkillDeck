@@ -33,6 +33,7 @@ import 'package:skills_manager/shared/failures/app_failure_reporter.dart';
 import 'package:skills_workspace/skills_workspace.dart' as backend;
 
 import '../../../support/fake_skills_workspace_repository.dart';
+import '../../../support/skill_drift_test_support.dart';
 import '../../../support/recording_app_diagnostic_sink.dart';
 
 void main() {
@@ -46,6 +47,61 @@ void main() {
       await temporary.delete(recursive: true);
     });
   });
+
+  test(
+    'Agent catalog and targets are read once for N Skills per pass',
+    () async {
+      final seed = driftWidgetSnapshot().skills.single;
+      final ids = ['first', 'second', 'third'];
+      final repository = FakeSkillsWorkspaceRepository(
+        snapshot: SkillsWorkspaceSnapshot(
+          revision: 1,
+          projectRoots: const [],
+          skills: [
+            for (final id in ids)
+              WorkspaceSkill(
+                id: WorkspaceSkillId(id),
+                slotKey: id,
+                declaredName: id,
+                displayName: id,
+                description: id,
+                source: seed.source,
+                currentRevision: seed.currentRevision,
+                activations: const [],
+              ),
+          ],
+        ),
+        globalTargets: const [
+          WorkspaceActivationTarget(
+            agentId: 'codex',
+            displayName: 'Codex',
+            scope: WorkspaceScope.global,
+            location: '/isolated/codex',
+            detected: true,
+          ),
+        ],
+      );
+      addTearDown(repository.dispose);
+      final adapter = WorkspaceSyncAdapter(
+        repository: repository,
+        deviceLabel: 'test',
+        deviceIdentity: await CloudDeviceIdentity.load(temporary.path),
+      );
+      Future<void> pass() => adapter.withActivationPass(() async {
+        for (final id in ids) {
+          expect((await adapter.activationGroups(id)).single.agents.keys, [
+            'codex',
+          ]);
+        }
+      });
+      await pass();
+      expect(repository.agentInspections, 1);
+      expect(repository.targetInspections, hasLength(1));
+      await pass();
+      expect(repository.agentInspections, 2);
+      expect(repository.targetInspections, hasLength(2));
+    },
+  );
 
   test(
     'two Workspace activation projections preserve divergent unmanaged bytes',

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:skills_cloud/skills_cloud.dart';
+import 'package:skills_manager/features/cloud/data/workspace_sync_adapter.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 
 enum CloudSyncNotice { storageLimit, stopped, remoteOff }
@@ -449,7 +450,12 @@ final class CloudSyncRuntime {
     final result = _tail.then((_) async {
       if (_stopped) throw StateError('cloud_sync_inactive');
       try {
-        final result = await AppDiagnostics.withoutDetails(work);
+        final result = await AppDiagnostics.withoutDetails(() {
+          final workspace = _reconciler.workspace;
+          return workspace is WorkspaceSyncAdapter
+              ? workspace.withActivationPass(work)
+              : work();
+        });
         _transfer = null;
         await _refresh();
         return result;
