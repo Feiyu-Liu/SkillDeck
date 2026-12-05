@@ -13,6 +13,9 @@ import 'package:skills_manager/features/settings/presentation/view_models/appear
 import 'package:skills_manager/app/skills_manager_app.dart';
 import 'package:skills_manager/app/app_router.dart';
 import 'package:skills_manager/app/skilldeck_launch_overrides.dart';
+import 'package:skills_manager/app/staging_build.dart';
+import 'package:skills_manager/features/cloud/cloud_providers.dart';
+import 'package:skills_manager/features/cloud/data/secure_cloud_session_store.dart';
 import 'package:skills_manager/features/command_host/presentation/command_host_providers.dart';
 import 'package:skills_manager/features/self_update/self_update_providers.dart';
 import 'package:skills_manager/features/skills/agent_root_ownership_providers.dart';
@@ -69,6 +72,14 @@ Future<void> runSkillDeck(
   diagnostics.info('app.launch', context: {'mode': launchMode.name});
   diagnostics.info('app.bootstrap.started', context: {'platform': _platform});
   WidgetsFlutterBinding.ensureInitialized();
+  final bundleIdentifier = Platform.isMacOS
+      ? (await PackageInfo.fromPlatform()).packageName
+      : null;
+  final stagingRoot = stagingHome(
+    staging: isStagingBuild,
+    bundleIdentifier: bundleIdentifier,
+    userHome: Platform.environment['HOME'],
+  );
   final validateAgentSettings = overrides?.validateAgentSettings;
   registerNativeLicenses();
   await MyTopProgressiveBlur.precache();
@@ -106,9 +117,6 @@ Future<void> runSkillDeck(
     );
     macOsWindowConfigured = configured.future;
   }
-  final bundleIdentifier = Platform.isMacOS
-      ? (await PackageInfo.fromPlatform()).packageName
-      : null;
   final supportPath = overrides?.supportDirectory;
   final supportDirectory = supportPath == null
       ? await getApplicationSupportDirectory()
@@ -156,12 +164,14 @@ Future<void> runSkillDeck(
   final analytics = await MatomoAppAnalytics.create(
     configuration: const MatomoAnalyticsConfiguration.fromEnvironment(),
     platform: _platform,
-    enabled: overrides?.analyticsEnabled ?? true,
+    enabled: !isStagingBuild && (overrides?.analyticsEnabled ?? true),
     diagnostics: diagnostics,
   );
   analytics.track(const AppAnalyticsEvent.appStarted());
   final failureReporter = AppFailureReporter(diagnostics);
-  final agentHomePath = overrides?.agentHomePath;
+  final agentHomePath = stagingRoot == null
+      ? overrides?.agentHomePath
+      : stagingAgentHome(stagingRoot);
   final userHomePath = agentHomePath == null
       ? _userHomePath()
       : (await Directory(agentHomePath).create(recursive: true)).path;
@@ -171,10 +181,18 @@ Future<void> runSkillDeck(
     ProviderScope(
       overrides: [
         ...?overrides?.providers,
+        if (isStagingBuild)
+          cloudSessionStoreProvider.overrideWithValue(
+            const SecureCloudSessionStore(storage: stagingSecureStorage),
+          ),
         commandHostConfigurationProvider.overrideWithValue(
           CommandHostConfiguration(
-            environment:
-                overrides?.commandHostEnvironment ?? Platform.environment,
+            environment: stagingRoot == null
+                ? overrides?.commandHostEnvironment ?? Platform.environment
+                : {'HOME': stagingRoot},
+            runDirectoryOverride: stagingRoot == null
+                ? null
+                : p.join(stagingRoot, 'run'),
             isWindows: Platform.isWindows,
             bundleIdentifier: bundleIdentifier,
           ),
@@ -282,7 +300,9 @@ Future<void> runSkillDeck(
           return AppTranslationRepository(
             settingsStore: SharedPreferencesTranslationSettingsStore(),
             credentialStore: SecureTranslationCredentialStore(
-              storage: overrides?.secureStorage,
+              storage: isStagingBuild
+                  ? stagingSecureStorage
+                  : overrides?.secureStorage,
             ),
             cache: FileTranslationCache(
               rootDirectory: Directory(

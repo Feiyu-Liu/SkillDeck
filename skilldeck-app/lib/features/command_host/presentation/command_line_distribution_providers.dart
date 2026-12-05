@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:skilldeck_cli/skilldeck_protocol.dart';
+import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/skills_providers.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
@@ -20,14 +20,9 @@ import 'command_host_providers.dart';
 final commandLineDistributionServiceProvider =
     Provider<CommandLineDistributionService?>((ref) {
       final configuration = ref.watch(commandHostConfigurationProvider);
-      if (configuration == null) return null;
+      if (configuration == null || isStagingBuild) return null;
       return CommandLineDistributionService(
-        rootDirectory: p.dirname(
-          commandHostRunDirectory(
-            environment: configuration.environment,
-            isWindows: configuration.isWindows,
-          ),
-        ),
+        rootDirectory: p.dirname(configuration.runDirectory),
         // The helper never sits beside the App's own executable: both macOS
         // and Windows treat "skilldeck" and "SkillDeck" as the same file.
         bundledExecutable: configuration.isWindows

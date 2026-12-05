@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_manager/features/self_update/presentation/widgets/self_update_settings.dart';
 import 'package:skills_manager/features/self_update/self_update_providers.dart';
 import 'package:skills_manager/features/settings/settings_providers.dart';
@@ -13,10 +14,10 @@ import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-final _skillDeckWebsiteUri = Uri.parse('https://skilldeck.cc/');
-final _skillDeckChangelogUri = Uri.parse('https://skilldeck.cc/changelog');
-final _skillDeckPrivacyUri = Uri.parse('https://skilldeck.cc/privacy');
-final _skillDeckTermsUri = Uri.parse('https://skilldeck.cc/terms');
+final _skillDeckWebsiteUri = Uri.parse('$skillDeckWebsiteOrigin/');
+final _skillDeckChangelogUri = Uri.parse('$skillDeckWebsiteOrigin/changelog');
+final _skillDeckPrivacyUri = Uri.parse('$skillDeckWebsiteOrigin/privacy');
+final _skillDeckTermsUri = Uri.parse('$skillDeckWebsiteOrigin/terms');
 
 /// SkillDeck's identity, its update status, and links to its documents.
 class AboutSettings extends ConsumerWidget {

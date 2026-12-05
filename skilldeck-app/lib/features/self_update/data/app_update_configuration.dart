@@ -1,3 +1,5 @@
+import 'package:skills_manager/app/staging_build.dart';
+
 const skillDeckPackageId = 'com.feiyuliu.skilldeck';
 const skillDeckDefaultUpdateInterval = Duration(hours: 6);
 
@@ -18,6 +20,7 @@ AppUpdateConfiguration? loadAppUpdateConfiguration({
     defaultValue: '360',
   ),
 }) {
+  if (isStagingBuild) return null;
   final normalizedUrl = feedUrl.trim();
   final normalizedInterval = intervalMinutes.trim();
   if (normalizedUrl.isEmpty) return null;

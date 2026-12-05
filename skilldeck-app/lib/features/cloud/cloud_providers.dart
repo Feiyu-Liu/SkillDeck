@@ -4,12 +4,15 @@ import 'package:cupertino_http/cupertino_http.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:skills_cloud/skills_cloud.dart';
+import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_manager/features/cloud/data/secure_cloud_session_store.dart';
 
 final cloudIsMacOSProvider = Provider<bool>((ref) => Platform.isMacOS);
 
 final cloudOriginDefineProvider = Provider<String>(
-  (ref) => const String.fromEnvironment('SKILLDECK_CLOUD_ORIGIN'),
+  (ref) => isStagingBuild
+      ? stagingCloudOrigin
+      : const String.fromEnvironment('SKILLDECK_CLOUD_ORIGIN'),
 );
 
 /// A valid origin on macOS is the single availability gate for Cloud.
