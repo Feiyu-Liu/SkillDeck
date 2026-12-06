@@ -4,6 +4,8 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:next_ui/next_ui.dart';
+import 'package:skills_cloud/skills_cloud.dart'
+    show StoreSkillCheck, StoreSkillStatus;
 import 'package:skills_manager/features/command_host/presentation/command_line_activity.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/l10n/workspace_operation_l10n.dart';
@@ -15,6 +17,7 @@ import 'package:skills_manager/shared/widgets/app_sidebar.dart';
 import 'package:skills_manager/shared/widgets/app_operation_feedback.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/updates/models/skill_update_state.dart';
 import 'package:skills_manager/features/updates/presentation/view_models/updates_view_model.dart';
 import 'package:skills_manager/features/updates/skill_update_status_coordinator.dart';
@@ -56,14 +59,19 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel> {
     final updates = ref.watch(skillUpdateStatusProvider);
     final viewModel = ref.read(updatesViewModelProvider.notifier);
     final workspace = ref.watch(workspaceSnapshotProvider).value;
+    final storeChecks = ref.watch(storeSkillStatusProvider);
+    final storeOrigin = ref.watch(storeOriginProvider);
+    SkillUpdateState? storeState(WorkspaceSkill skill) =>
+        _storeState(skill, storeOrigin, storeChecks);
+    SkillUpdateState stateOf(WorkspaceSkill skill) =>
+        storeState(skill) ?? updates.stateOf(skill.id);
     final skills = _orderedByUrgency(
       workspace?.skills ?? const <WorkspaceSkill>[],
-      updates,
+      stateOf,
     );
     final canUpdateAny = skills.any(
       (skill) =>
-          updates.stateOf(skill.id).updateAvailable &&
-          !skill.integrity.mutationBlocked,
+          stateOf(skill).updateAvailable && !skill.integrity.mutationBlocked,
     );
     final busy = state.busy || updates.sweeping;
     final copy = _operationCopy(
@@ -188,14 +196,20 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel> {
                   );
                 }
                 final skill = skills[index ~/ 2];
+                final fromStore = storeState(skill) != null;
                 return _UpdateRow(
-                  updateState: updates.stateOf(skill.id),
+                  updateState: stateOf(skill),
                   slotKey: skill.slotKey,
                   busy: busy,
                   hasCandidate: skill.updateCandidate != null,
                   mutationBlocked: skill.integrity.mutationBlocked,
-                  onCheck: () => unawaited(viewModel.checkOne(skill.id)),
-                  onUpdate: () => unawaited(viewModel.updateOne(skill.id)),
+                  onCheck: fromStore
+                      ? () =>
+                            ref.read(storeCheckRuntimeProvider)?.onForeground()
+                      : () => unawaited(viewModel.checkOne(skill.id)),
+                  onUpdate: fromStore
+                      ? () => unawaited(viewModel.updateFromStore(skill.id))
+                      : () => unawaited(viewModel.updateOne(skill.id)),
                   onAbandonCandidate: () =>
                       unawaited(viewModel.abandonCandidate(skill.id)),
                 );
@@ -268,16 +282,43 @@ _OperationCopy _operationCopy(
   );
 }
 
+/// The update state of a Skill installed from the SkillDeck Store, or `null`
+/// for any other Source.
+///
+/// The Workspace cannot check a Store Release itself. The Store Change Feed
+/// reports only Channels that changed, so a Store Skill without an observation
+/// is on its latest Release.
+SkillUpdateState? _storeState(
+  WorkspaceSkill skill,
+  String? storeOrigin,
+  Map<WorkspaceSkillId, StoreSkillCheck> checks,
+) {
+  final release = skill.source.cloudRelease;
+  if (release == null || release.origin != storeOrigin) return null;
+  final check = checks[skill.id];
+  final status = switch (check?.status) {
+    StoreSkillStatus.updateAvailable => WorkspaceUpdateStatus.updateAvailable,
+    StoreSkillStatus.installedReleaseWithdrawn ||
+    StoreSkillStatus.channelGone => WorkspaceUpdateStatus.sourceUnavailable,
+    StoreSkillStatus.needsNewerApp ||
+    StoreSkillStatus.upToDate ||
+    null => WorkspaceUpdateStatus.current,
+  };
+  return SkillUpdateChecked(
+    WorkspaceUpdateReport(skillId: skill.id, status: status),
+  );
+}
+
 List<WorkspaceSkill> _orderedByUrgency(
   List<WorkspaceSkill> skills,
-  SkillUpdateStatus updates,
+  SkillUpdateState Function(WorkspaceSkill) stateOf,
 ) {
   final ordered = [...skills];
   ordered.sort((a, b) {
     final byUrgency = _urgencyRank(
       a,
-      updates.stateOf(a.id),
-    ).compareTo(_urgencyRank(b, updates.stateOf(b.id)));
+      stateOf(a),
+    ).compareTo(_urgencyRank(b, stateOf(b)));
     return byUrgency != 0 ? byUrgency : a.slotKey.compareTo(b.slotKey);
   });
   return ordered;

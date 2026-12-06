@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
+import 'package:skills_cloud/skills_cloud.dart' show StoreSkillStatus;
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
@@ -100,6 +102,61 @@ void main() {
     // One request per shared fetch; these local Skills share none. Opening the
     // page did not restart a sweep that had already completed.
     expect(workspace.checkUpdatesCalls, 5);
+  });
+
+  testWidgets('Store Skills show their Store status instead of unsupported', (
+    tester,
+  ) async {
+    const origin = 'https://cloud.example.test';
+    final workspace = FakeSkillsWorkspaceRepository(
+      snapshot: _snapshot([
+        _skill('store-current', source: _release(origin, 'one')),
+        _skill('store-newer', source: _release(origin, 'two')),
+        _skill('store-gone', source: _release(origin, 'three')),
+        _skill('other-store', source: _release('https://other.test', 'x')),
+      ]),
+      updateReports: [
+        for (final id in [
+          'store-current',
+          'store-newer',
+          'store-gone',
+          'other-store',
+        ])
+          WorkspaceUpdateReport(
+            skillId: WorkspaceSkillId(id),
+            status: WorkspaceUpdateStatus.updateUnsupported,
+          ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      skillsManagerTestApp(
+        browserRepository: FakeSkillBrowserRepository(),
+        workspaceRepository: workspace,
+        startupUpdateSweep: true,
+        initialLocation: '/updates',
+        overrides: [
+          storeOriginProvider.overrideWithValue(origin),
+          storeSkillStatusProvider.overrideWithValue({
+            WorkspaceSkillId('store-newer'): (
+              status: StoreSkillStatus.updateAvailable,
+              update: null,
+            ),
+            WorkspaceSkillId('store-gone'): (
+              status: StoreSkillStatus.channelGone,
+              update: null,
+            ),
+          }),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Current'), findsOneWidget);
+    expect(find.text('Update available'), findsOneWidget);
+    expect(find.byKey(const Key('updates-update-store-newer')), findsOneWidget);
+    // A Release from another Store origin cannot be checked from here.
+    expect(find.text('Updates unsupported for this source'), findsOneWidget);
   });
 
   testWidgets('opening the page does not restart a completed sweep', (
@@ -576,9 +633,23 @@ SkillsWorkspaceSnapshot _snapshot(List<WorkspaceSkill> skills) =>
       skills: skills,
     );
 
+SkillSourceProvenance _release(String origin, String channelId) =>
+    SkillSourceProvenance(
+      kind: WorkspaceSourceKind.cloudRelease,
+      locator: '',
+      cloudRelease: (
+        origin: origin,
+        channelId: channelId,
+        releaseId: 'release-$channelId',
+        slug: channelId,
+        displayLabel: channelId,
+      ),
+    );
+
 WorkspaceSkill _skill(
   String slotKey, {
   WorkspaceSkillId? id,
+  SkillSourceProvenance? source,
   WorkspaceUpdateCandidateSummary? updateCandidate,
   WorkspaceSkillIntegrityStatus integrity =
       WorkspaceSkillIntegrityStatus.healthy,
@@ -588,10 +659,12 @@ WorkspaceSkill _skill(
   declaredName: slotKey,
   displayName: slotKey,
   description: 'Test skill',
-  source: SkillSourceProvenance(
-    kind: WorkspaceSourceKind.local,
-    locator: '/skills/$slotKey',
-  ),
+  source:
+      source ??
+      SkillSourceProvenance(
+        kind: WorkspaceSourceKind.local,
+        locator: '/skills/$slotKey',
+      ),
   currentRevision: SkillRevision(
     contentHash: 'hash-$slotKey',
     fileCount: 1,

@@ -126,6 +126,11 @@ final class StoreEntitlements extends Notifier<Set<String>> {
   }
 }
 
+/// The origin that Store Releases installed through this App carry.
+final storeOriginProvider = Provider<String?>(
+  (ref) => ref.watch(cloudOriginProvider)?.toString(),
+);
+
 final storeRepositoryProvider = Provider<StoreRepository?>((ref) {
   final api = ref.watch(storePublicApiProvider);
   final origin = ref.watch(cloudOriginProvider);

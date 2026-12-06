@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:skills_cloud/skills_cloud.dart' show StoreSkillStatus;
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/skills_providers.dart';
 import 'package:skills_manager/features/skills/workspace_finalization_coordinator.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
+import 'package:skills_manager/features/store/data/store_repository.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/updates/skill_update_status_coordinator.dart';
 import 'package:skills_manager/shared/failures/app_failure.dart';
 import 'package:skills_manager/shared/failures/app_failure_reporter.dart';
@@ -80,12 +83,76 @@ final class UpdatesViewModel extends Notifier<UpdatesState> {
   Future<void> updateOne(WorkspaceSkillId skillId) =>
       _update({skillId}, successMessage: AppNotificationMessage.skillUpdated);
 
-  Future<void> updateAll() => _update(
-    _allowedUpdateSkillIds(
+  Future<void> updateAll() async {
+    final store = storeUpdateSkillIds();
+    final workspace = _allowedUpdateSkillIds(
       ref.read(skillUpdateStatusProvider).availableSkillIds,
-    ),
-    successMessage: AppNotificationMessage.updatesApplied,
+    ).difference(store);
+    if (workspace.isNotEmpty) {
+      await _update(
+        workspace,
+        successMessage: AppNotificationMessage.updatesApplied,
+      );
+    }
+    for (final skillId in store) {
+      if (!ref.mounted) return;
+      await _updateFromStore(
+        skillId,
+        successMessage: AppNotificationMessage.updatesApplied,
+      );
+    }
+  }
+
+  /// Store Skills whose installed Release has a newer one in its Channel.
+  Set<WorkspaceSkillId> storeUpdateSkillIds() => _allowedUpdateSkillIds({
+    for (final entry in ref.read(storeSkillStatusProvider).entries)
+      if (entry.value.status == StoreSkillStatus.updateAvailable) entry.key,
+  });
+
+  /// Updates a Skill installed from the SkillDeck Store to its latest Release.
+  Future<void> updateFromStore(WorkspaceSkillId skillId) => _updateFromStore(
+    skillId,
+    successMessage: AppNotificationMessage.skillUpdated,
   );
+
+  Future<void> _updateFromStore(
+    WorkspaceSkillId skillId, {
+    required AppNotificationMessage successMessage,
+  }) async {
+    final store = ref.read(storeRepositoryProvider);
+    if (state.busy || store == null || _mutationBlocked(skillId)) return;
+    state = UpdatesState(
+      status: UpdatesStatus.updating,
+      operation: _operationTracker.state,
+      updatingSkillIds: {skillId},
+    );
+    try {
+      final outcome = await store.updateFromStore(skillId);
+      if (!ref.mounted) return;
+      switch (outcome) {
+        case StoreUpToDate():
+          state = UpdatesState(
+            status: UpdatesStatus.idle,
+            operation: _operationTracker.state,
+          );
+          _notifications.info(AppNotificationMessage.updateCheckCurrent);
+        case StoreRefused<WorkspaceMutationReceipt>():
+          state = UpdatesState(
+            status: UpdatesStatus.idle,
+            operation: _operationTracker.state,
+          );
+          _notifications.error(AppNotificationMessage.updateCheckUnavailable);
+        case StoreWorkspaceResult<WorkspaceMutationReceipt>(:final completion):
+          _finishUpdate(completion, {skillId}, successMessage);
+      }
+    } on Object catch (error, stackTrace) {
+      _publishFailure(
+        error,
+        stackTrace: stackTrace,
+        operation: WorkspaceOperationKind.update,
+      );
+    }
+  }
 
   Future<void> abandonCandidate(WorkspaceSkillId skillId) async {
     if (state.busy || _mutationBlocked(skillId)) return;
@@ -152,31 +219,7 @@ final class UpdatesViewModel extends Notifier<UpdatesState> {
           .update(skillIds: allowedSkillIds);
       final completion = await task.trackedCompletionBy(_operationTracker);
       if (!ref.mounted) return;
-      switch (completion) {
-        case WorkspaceCompleted():
-          state = UpdatesState(
-            status: UpdatesStatus.idle,
-            operation: _operationTracker.state,
-          );
-          _publishCompletion(successMessage);
-          // A conflicting merge is also a *successful* mutation, so the new
-          // state is derived from the committed Snapshot instead of being
-          // assumed to be `current`.
-          for (final skillId in allowedSkillIds) {
-            _updates.deriveAfterUpdate(skillId);
-          }
-        case WorkspaceCommittedPending(
-          :final operationId,
-          :final committedRevision,
-        ):
-          _publishFinalizationPending(operationId, committedRevision);
-          state = UpdatesState(
-            status: UpdatesStatus.idle,
-            operation: _operationTracker.state,
-          );
-        case WorkspaceFailed(:final failure):
-          _publishFailure(failure, operation: WorkspaceOperationKind.update);
-      }
+      _finishUpdate(completion, allowedSkillIds, successMessage);
     } on Object catch (error, stackTrace) {
       _publishFailure(
         error,
@@ -187,6 +230,38 @@ final class UpdatesViewModel extends Notifier<UpdatesState> {
   }
 
   Future<void> cancelOperation() => _operationTracker.cancel();
+
+  void _finishUpdate<T>(
+    WorkspaceCompletion<T> completion,
+    Set<WorkspaceSkillId> allowedSkillIds,
+    AppNotificationMessage successMessage,
+  ) {
+    switch (completion) {
+      case WorkspaceCompleted():
+        state = UpdatesState(
+          status: UpdatesStatus.idle,
+          operation: _operationTracker.state,
+        );
+        _publishCompletion(successMessage);
+        // A conflicting merge is also a *successful* mutation, so the new
+        // state is derived from the committed Snapshot instead of being
+        // assumed to be `current`.
+        for (final skillId in allowedSkillIds) {
+          _updates.deriveAfterUpdate(skillId);
+        }
+      case WorkspaceCommittedPending(
+        :final operationId,
+        :final committedRevision,
+      ):
+        _publishFinalizationPending(operationId, committedRevision);
+        state = UpdatesState(
+          status: UpdatesStatus.idle,
+          operation: _operationTracker.state,
+        );
+      case WorkspaceFailed(:final failure):
+        _publishFailure(failure, operation: WorkspaceOperationKind.update);
+    }
+  }
 
   SkillUpdateStatusCoordinator get _updates =>
       ref.read(skillUpdateStatusProvider.notifier);
