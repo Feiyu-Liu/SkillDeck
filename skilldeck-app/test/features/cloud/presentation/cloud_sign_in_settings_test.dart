@@ -17,7 +17,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoSwitch, CupertinoTextField;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:skills_cloud/skills_cloud.dart';
@@ -41,6 +42,10 @@ final _signInButton = find.text('Sign in');
 final _signOutButton = find.text('Sign out');
 
 void main() {
+  // The sign-in fields stay editable while busy, so a blinking cursor would
+  // otherwise keep pumpAndSettle advancing the resend countdown.
+  setUp(() => EditableText.debugDeterministicCursor = true);
+  tearDown(() => EditableText.debugDeterministicCursor = false);
   const mb = 1024 * 1024;
   for (final (name, used, limit, pro, refused, expected, warn) in [
     ('older service', 12000000, null, false, false, '12 MB used', false),
@@ -397,6 +402,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(await store.read(_originValue), isNull);
   });
+
+  testWidgets(
+    'sign-in fields refuse edits while busy without turning read-only',
+    (tester) async {
+      final store = InMemoryCloudSessionStore();
+      final verify = Completer<void>();
+      late String state;
+      await _pumpSettings(
+        tester,
+        store,
+        _cloudClient((r) async {
+          switch (r.url.path) {
+            case '/app/sign-in/start':
+              state = (jsonDecode(r.body) as Map)['state'] as String;
+              return _json({'attempt_id': 'attempt', 'expires_in': 600});
+            case '/app/sign-in/send':
+              return _json({'sent': true});
+            case '/app/sign-in/verify':
+              await verify.future;
+              return _json({'error': 'wrong_code'}, 400);
+            default:
+              fail('Unexpected request');
+          }
+        }),
+      );
+      await tester.tap(_signInButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('cloud-email')), _email);
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      final code = find.byKey(const ValueKey('cloud-code'));
+      // The sixth digit submits the code; verification is still pending.
+      await tester.enterText(code, '123456');
+      await tester.pump();
+      final field = tester.widget<CupertinoTextField>(code);
+      // macOS accessibility aborts when a field turns read-only as its value
+      // changes, so busy fields stay editable and refuse the edit instead.
+      expect(field.readOnly, isFalse);
+      await tester.enterText(code, '999999');
+      await tester.pump();
+      expect(field.controller!.text, '123456');
+      verify.complete();
+      await tester.pumpAndSettle();
+      expect(state, isNotEmpty);
+      await tester.enterText(code, '65432');
+      await tester.pump();
+      expect(field.controller!.text, '65432');
+    },
+  );
 
   for (final (error, status, delay, message, verify) in [
     ('invalid_email', 400, null, 'Enter a valid email address.', false),

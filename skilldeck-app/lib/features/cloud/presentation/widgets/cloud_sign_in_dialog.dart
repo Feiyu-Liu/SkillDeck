@@ -46,6 +46,13 @@ class _DialogState extends ConsumerState<_SignInDialog> {
   bool get _throttled =>
       _error?.reason == EmailSignInError.throttled && _seconds > 0;
 
+  // The fields refuse edits while busy instead of turning read-only. On macOS,
+  // a text field that turns read-only in the same semantics update that
+  // changes its value (the sixth digit submits the code) makes Flutter's
+  // accessibility bridge send `startEditing` to a node that is no longer a
+  // text field, which aborts the App.
+  late final _locked = _LockedFormatter(() => _busy || _throttled);
+
   String get email => _email.text.trim();
   bool get plausible => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
 
@@ -183,7 +190,7 @@ class _DialogState extends ConsumerState<_SignInDialog> {
                   key: const ValueKey('cloud-email'),
                   controller: _email,
                   autofocus: true,
-                  readOnly: _busy || _throttled,
+                  inputFormatters: [_locked],
                   keyboardType: TextInputType.emailAddress,
                   autocorrect: false,
                   enableSuggestions: false,
@@ -226,11 +233,11 @@ class _DialogState extends ConsumerState<_SignInDialog> {
                           key: const ValueKey('cloud-code'),
                           controller: _code,
                           autofocus: true,
-                          readOnly: _busy || _throttled,
                           keyboardType: TextInputType.number,
                           autocorrect: false,
                           enableSuggestions: false,
                           inputFormatters: [
+                            _locked,
                             FilteringTextInputFormatter.digitsOnly,
                             LengthLimitingTextInputFormatter(6),
                           ],
@@ -317,4 +324,17 @@ class _DialogState extends ConsumerState<_SignInDialog> {
       ),
     );
   }
+}
+
+/// Keeps a field's text unchanged while [locked] returns true.
+final class _LockedFormatter extends TextInputFormatter {
+  _LockedFormatter(this.locked);
+
+  final bool Function() locked;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) => locked() && newValue.text != oldValue.text ? oldValue : newValue;
 }
