@@ -103,7 +103,11 @@ void main() {
       repositoryIdentity(source('file://localhost/work/repo')).bucket,
       SkillRepositoryBucket.repository,
     );
-    for (final kind in WorkspaceSourceKind.values) {
+    for (final kind in WorkspaceSourceKind.values.where(
+      (kind) =>
+          kind != WorkspaceSourceKind.cloudRelease &&
+          kind != WorkspaceSourceKind.syncedOrigin,
+    )) {
       expect(
         repositoryIdentity(SkillSourceProvenance(kind: kind, locator: ''))
             .bucket,
@@ -118,7 +122,8 @@ void main() {
         WorkspaceSourceKind.local: 'fallback:local',
         WorkspaceSourceKind.wellKnown: 'fallback:web',
         WorkspaceSourceKind.adoptedSnapshot: 'fallback:local',
-        WorkspaceSourceKind.syncedOrigin: 'fallback:unknown',
+        WorkspaceSourceKind.syncedOrigin: 'fallback:synced',
+        WorkspaceSourceKind.cloudRelease: 'fallback:store',
       };
       for (final MapEntry(key: kind, value: expectedKey)
           in fallbackKeys.entries) {
@@ -208,7 +213,7 @@ void main() {
       isTrue,
     );
   });
-  test('fallback buckets follow repositories in local web unknown order', () {
+  test('fallback buckets follow repositories in store local web synced unknown order', () {
     InstalledSkill fallback(String id, WorkspaceSourceKind? kind) =>
         InstalledSkill(
           id: WorkspaceSkillId(id),
@@ -228,8 +233,22 @@ void main() {
         fallback('local', WorkspaceSourceKind.local),
         skill('git', 'https://github.com/a/z'),
         fallback('adopted', WorkspaceSourceKind.adoptedSnapshot),
+        fallback('synced', WorkspaceSourceKind.syncedOrigin),
+        fallback('store', WorkspaceSourceKind.cloudRelease),
       ]).map((e) => e.identity.bucket),
       SkillRepositoryBucket.values,
     );
+  });
+  test('Store and synced Skills group by kind even without a locator', () {
+    for (final (kind, bucket) in [
+      (WorkspaceSourceKind.cloudRelease, SkillRepositoryBucket.store),
+      (WorkspaceSourceKind.syncedOrigin, SkillRepositoryBucket.synced),
+    ]) {
+      final identity = repositoryIdentity(
+        SkillSourceProvenance(kind: kind, locator: ''),
+      );
+      expect(identity.bucket, bucket);
+      expect(identity.title, isEmpty);
+    }
   });
 }

@@ -516,8 +516,10 @@ class _RepositoryGroupHeader extends StatelessWidget {
     final l10n = context.l10n;
     final title = switch (identity.bucket) {
       SkillRepositoryBucket.repository => identity.title,
+      SkillRepositoryBucket.store => l10n.browserStoreSources,
       SkillRepositoryBucket.local => l10n.browserLocalSources,
       SkillRepositoryBucket.web => l10n.browserWebSources,
+      SkillRepositoryBucket.synced => l10n.workspaceSourceSynced,
       SkillRepositoryBucket.unknown => l10n.browserUnknownSources,
     };
     final palette = AppPalette.of(context);
@@ -572,7 +574,9 @@ class _RepositoryGroupHeader extends StatelessWidget {
                           identity.key.startsWith('git:local:')
                               ? LucideIcons.folderGit2
                               : LucideIcons.gitBranch,
+                        SkillRepositoryBucket.store => LucideIcons.store,
                         SkillRepositoryBucket.local => LucideIcons.folder,
+                        SkillRepositoryBucket.synced => LucideIcons.cloud,
                         SkillRepositoryBucket.web => LucideIcons.link,
                         SkillRepositoryBucket.unknown => LucideIcons.circleHelp,
                       },

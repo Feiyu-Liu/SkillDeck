@@ -3271,6 +3271,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browserWebSources => 'Web sources';
 
   @override
+  String get browserStoreSources => 'SkillDeck Store';
+
+  @override
   String get browserUnknownSources => 'Unknown source';
 
   @override

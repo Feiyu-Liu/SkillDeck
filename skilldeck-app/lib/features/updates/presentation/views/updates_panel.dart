@@ -4,8 +4,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:next_ui/next_ui.dart';
-import 'package:skills_cloud/skills_cloud.dart'
-    show StoreSkillCheck, StoreSkillStatus;
 import 'package:skills_manager/features/command_host/presentation/command_line_activity.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/l10n/workspace_operation_l10n.dart';
@@ -16,11 +14,13 @@ import 'package:skills_manager/shared/widgets/app_page_template.dart';
 import 'package:skills_manager/shared/widgets/app_sidebar.dart';
 import 'package:skills_manager/shared/widgets/app_operation_feedback.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
+import 'package:skills_manager/features/skills/presentation/view_models/skill_operations_view_model.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
 import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/updates/models/skill_update_state.dart';
 import 'package:skills_manager/features/updates/presentation/view_models/updates_view_model.dart';
 import 'package:skills_manager/features/updates/skill_update_status_coordinator.dart';
+import 'package:skills_manager/features/updates/store_update_state.dart';
 
 class UpdatesPanel extends ConsumerStatefulWidget {
   const UpdatesPanel({super.key});
@@ -62,7 +62,7 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel> {
     final storeChecks = ref.watch(storeSkillStatusProvider);
     final storeOrigin = ref.watch(storeOriginProvider);
     SkillUpdateState? storeState(WorkspaceSkill skill) =>
-        _storeState(skill, storeOrigin, storeChecks);
+        storeUpdateState(skill, storeOrigin, storeChecks);
     SkillUpdateState stateOf(WorkspaceSkill skill) =>
         storeState(skill) ?? updates.stateOf(skill.id);
     final skills = _orderedByUrgency(
@@ -203,10 +203,16 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel> {
                   busy: busy,
                   hasCandidate: skill.updateCandidate != null,
                   mutationBlocked: skill.integrity.mutationBlocked,
-                  onCheck: fromStore
-                      ? () =>
-                            ref.read(storeCheckRuntimeProvider)?.onForeground()
-                      : () => unawaited(viewModel.checkOne(skill.id)),
+                  // An explicit Store check reports its outcome in a toast,
+                  // as the detail page does.
+                  onCheck: switch (installedStoreRelease(skill, storeOrigin)) {
+                    final release? => () => unawaited(
+                      ref
+                          .read(skillOperationsViewModelProvider.notifier)
+                          .checkStoreUpdate(release),
+                    ),
+                    null => () => unawaited(viewModel.checkOne(skill.id)),
+                  },
                   onUpdate: fromStore
                       ? () => unawaited(viewModel.updateFromStore(skill.id))
                       : () => unawaited(viewModel.updateOne(skill.id)),
@@ -279,33 +285,6 @@ _OperationCopy _operationCopy(
     detail: current == null
         ? phase
         : l10n.updatesUpdatingDetail(current, phase),
-  );
-}
-
-/// The update state of a Skill installed from the SkillDeck Store, or `null`
-/// for any other Source.
-///
-/// The Workspace cannot check a Store Release itself. The Store Change Feed
-/// reports only Channels that changed, so a Store Skill without an observation
-/// is on its latest Release.
-SkillUpdateState? _storeState(
-  WorkspaceSkill skill,
-  String? storeOrigin,
-  Map<WorkspaceSkillId, StoreSkillCheck> checks,
-) {
-  final release = skill.source.cloudRelease;
-  if (release == null || release.origin != storeOrigin) return null;
-  final check = checks[skill.id];
-  final status = switch (check?.status) {
-    StoreSkillStatus.updateAvailable => WorkspaceUpdateStatus.updateAvailable,
-    StoreSkillStatus.installedReleaseWithdrawn ||
-    StoreSkillStatus.channelGone => WorkspaceUpdateStatus.sourceUnavailable,
-    StoreSkillStatus.needsNewerApp ||
-    StoreSkillStatus.upToDate ||
-    null => WorkspaceUpdateStatus.current,
-  };
-  return SkillUpdateChecked(
-    WorkspaceUpdateReport(skillId: skill.id, status: status),
   );
 }
 

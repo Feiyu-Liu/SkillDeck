@@ -5505,6 +5505,12 @@ abstract class AppLocalizations {
   /// **'Web sources'**
   String get browserWebSources;
 
+  /// No description provided for @browserStoreSources.
+  ///
+  /// In en, this message translates to:
+  /// **'SkillDeck Store'**
+  String get browserStoreSources;
+
   /// No description provided for @browserUnknownSources.
   ///
   /// In en, this message translates to:

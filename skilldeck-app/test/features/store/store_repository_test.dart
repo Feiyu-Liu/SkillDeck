@@ -174,6 +174,25 @@ void main() {
     },
   );
 
+  test('an explicit Store check returns the latest observations', () async {
+    _seed(cloud, second: true);
+    const installed = (channelId: 'ch_test', releaseId: 'rel_first');
+    final runtime = StoreCheckRuntime(
+      api: api,
+      origin: 'https://store.example.test',
+      appVersion: () async => '1.1.7',
+      stateFile: () async => File(p.join(cache.path, 'explicit_state.json')),
+    );
+    addTearDown(runtime.close);
+    runtime.setInstalled({installed});
+
+    final results = await runtime.checkNow();
+
+    expect(results?[installed]?.status, StoreSkillStatus.updateAvailable);
+    await runtime.close();
+    expect(await runtime.checkNow(), isNull);
+  });
+
   test('Store Check starts with an installed Skill and restores its result on restart', () async {
     _seed(cloud, second: true);
     final file = File(p.join(cache.path, 'store_state.json'));

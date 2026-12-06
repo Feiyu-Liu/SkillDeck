@@ -35,6 +35,7 @@ enum AppNotificationMessage {
   updateCheckAvailable,
   updateCheckUnavailable,
   updateCheckUnsupported,
+  updateCheckFailed,
   updateCheckResolutionRequired,
   updateCandidateAbandoned,
   operationCancelled,
