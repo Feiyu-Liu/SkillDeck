@@ -7,7 +7,6 @@ class MainFlutterWindow: NSWindow {
   private var wakeObserver: NSObjectProtocol?
   private weak var activeStoreView: WKWebView?
   private var storeKeys: Any?
-  private var resizeObservers: [NSObjectProtocol] = []
 
   override func awakeFromNib() {
     // Flutter does not forward macOS launch arguments to Dart by default.
@@ -75,21 +74,6 @@ class MainFlutterWindow: NSWindow {
       result(nil)
     }
 
-    let storeResize = FlutterMethodChannel(
-      name: "skilldeck/store_live_resize",
-      binaryMessenger: flutterViewController.engine.binaryMessenger
-    )
-    for (name, resizing) in [
-      (NSWindow.willStartLiveResizeNotification, true),
-      (NSWindow.didEndLiveResizeNotification, false),
-    ] {
-      resizeObservers.append(NotificationCenter.default.addObserver(
-        forName: name, object: self, queue: .main
-      ) { _ in
-        storeResize.invokeMethod("resizing", arguments: resizing)
-      })
-    }
-
     storeKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
       guard let self, event.window === self,
             let view = self.activeStoreView,
@@ -134,9 +118,6 @@ class MainFlutterWindow: NSWindow {
   }
 
   deinit {
-    for observer in resizeObservers {
-      NotificationCenter.default.removeObserver(observer)
-    }
     if let storeKeys { NSEvent.removeMonitor(storeKeys) }
     if let observer = wakeObserver {
       NSWorkspace.shared.notificationCenter.removeObserver(observer)
