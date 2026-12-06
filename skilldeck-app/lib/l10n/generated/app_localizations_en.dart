@@ -100,7 +100,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudChangeEmail => 'Change email';
+  String get cloudAlwaysOn => 'Always synced';
+
+  @override
+  String get sourceKindStore => 'Store';
+
+  @override
+  String workspaceSourceStore(String name) {
+    return 'SkillDeck Store · $name';
+  }
+
+  @override
+  String get workspaceSourceSynced => 'Synced from another device';
+
+  @override
+  String get cloudResendPrompt => 'Didn\'t get it?';
 
   @override
   String get cloudResend => 'Resend';
@@ -3482,9 +3496,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudConflictPaused =>
       'Sync for this Skill is paused until you resolve the conflict.';
-
-  @override
-  String get cloudSyncGroup => 'Sync';
 
   @override
   String cloudMinutesAgo(num count) {

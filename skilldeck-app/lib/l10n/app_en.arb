@@ -27,7 +27,18 @@
   "cloudEmailLabel": "Email",
   "cloudCodeTitle": "Enter verification code",
   "cloudCodeSubtitle": "We sent a code to {email}. It expires in 5 minutes.",
-  "cloudChangeEmail": "Change email",
+  "cloudAlwaysOn": "Always synced",
+  "sourceKindStore": "Store",
+  "workspaceSourceStore": "SkillDeck Store · {name}",
+  "@workspaceSourceStore": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSourceSynced": "Synced from another device",
+  "cloudResendPrompt": "Didn't get it?",
   "cloudResend": "Resend",
   "cloudResendCountdown": "Resend ({seconds}s)",
   "@cloudCodeSubtitle": {
@@ -1134,7 +1145,6 @@
   "cloudChangeUpdated": "{name} updated",
   "cloudOtherDevice": "Other device",
   "cloudConflictPaused": "Sync for this Skill is paused until you resolve the conflict.",
-  "cloudSyncGroup": "Sync",
   "cloudMinutesAgo": "{count, plural, =1{1 minute ago} other{{count} minutes ago}}",
   "cloudUploadProgress": "{current} / {total} · Uploading {name}",
   "cloudDownloadProgress": "{current} / {total} · Downloading {name}",

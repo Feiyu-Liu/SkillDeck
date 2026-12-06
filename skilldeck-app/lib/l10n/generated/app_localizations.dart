@@ -268,11 +268,35 @@ abstract class AppLocalizations {
   /// **'We sent a code to {email}. It expires in 5 minutes.'**
   String cloudCodeSubtitle(String email);
 
-  /// No description provided for @cloudChangeEmail.
+  /// No description provided for @cloudAlwaysOn.
   ///
   /// In en, this message translates to:
-  /// **'Change email'**
-  String get cloudChangeEmail;
+  /// **'Always synced'**
+  String get cloudAlwaysOn;
+
+  /// No description provided for @sourceKindStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get sourceKindStore;
+
+  /// No description provided for @workspaceSourceStore.
+  ///
+  /// In en, this message translates to:
+  /// **'SkillDeck Store · {name}'**
+  String workspaceSourceStore(String name);
+
+  /// No description provided for @workspaceSourceSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced from another device'**
+  String get workspaceSourceSynced;
+
+  /// No description provided for @cloudResendPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t get it?'**
+  String get cloudResendPrompt;
 
   /// No description provided for @cloudResend.
   ///
@@ -5822,12 +5846,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sync for this Skill is paused until you resolve the conflict.'**
   String get cloudConflictPaused;
-
-  /// No description provided for @cloudSyncGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync'**
-  String get cloudSyncGroup;
 
   /// No description provided for @cloudMinutesAgo.
   ///

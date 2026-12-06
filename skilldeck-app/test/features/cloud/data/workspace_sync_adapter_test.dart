@@ -1752,6 +1752,7 @@ Future<void> verifyT96LiveSync(
     await first.enable(initial.epoch, initial.enabled, initial.uploads),
     isTrue,
   );
+  await first.initialUploads;
   final download = await second.preview(cancel.future);
   expect(download.downloads, 1);
   expect(download.conflicts, 1);
@@ -1759,6 +1760,7 @@ Future<void> verifyT96LiveSync(
     await second.enable(download.epoch, download.enabled, download.uploads),
     isTrue,
   );
+  await second.initialUploads;
   await second
       .watch()
       .firstWhere((state) => state.bootstrapCompleted)

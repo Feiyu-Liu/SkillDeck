@@ -23,6 +23,7 @@ import 'package:skills_manager/features/cloud/presentation/widgets/cloud_device_
 import 'package:skills_manager/features/settings/presentation/widgets/settings_layout.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
+import 'package:skills_manager/shared/widgets/app_progress_bar.dart';
 
 class CloudSignInSettings extends ConsumerWidget {
   const CloudSignInSettings({required this.showSectionHeader, super.key});
@@ -260,7 +261,10 @@ class CloudSignInSettings extends ConsumerWidget {
                 SettingsRow(
                   title: l10n.cloudContent,
                   description: l10n.cloudFiles,
-                  trailing: const Icon(LucideIcons.lockKeyhole),
+                  trailing: Text(
+                    l10n.cloudAlwaysOn,
+                    style: AppTypography.of(context).caption,
+                  ),
                 ),
                 SettingsRow(
                   title: l10n.cloudActivations,
@@ -312,22 +316,36 @@ class _AccountPlan extends ConsumerWidget {
         style: caption,
       );
     }
-    return Text.rich(
-      TextSpan(
-        text: '$plan · ',
-        children: [
+    final warning = size * 5 >= limit * 4;
+    final warningColor = AppPalette.of(context).warningStrong;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
           TextSpan(
-            text: context.l10n.cloudQuotaUsage(
-              _quotaSize(limit),
-              _quotaSize(size),
-            ),
-            style: size * 5 >= limit * 4
-                ? TextStyle(color: AppPalette.of(context).warningStrong)
-                : null,
+            text: '$plan · ',
+            children: [
+              TextSpan(
+                text: context.l10n.cloudQuotaUsage(
+                  _quotaSize(limit),
+                  _quotaSize(size),
+                ),
+                style: warning ? TextStyle(color: warningColor) : null,
+              ),
+            ],
           ),
-        ],
-      ),
-      style: caption,
+          style: caption,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: AppProgressBar(
+            key: const Key('cloud-quota-bar'),
+            progress: limit <= 0 ? 1 : size / limit,
+            color: warning ? warningColor : null,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -525,44 +543,80 @@ class _MasterDialogState extends ConsumerState<_MasterDialog> {
           message: widget.enable ? l.cloudCompare : l.cloudDeleteWarning,
           onEscape: saving ? null : close,
           sections: [
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+            AppDialogSection(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpacing.sm,
                 children: [
                   if (error)
-                    Text(l.cloudSignInNetworkFailed)
+                    _PlanLine(
+                      icon: LucideIcons.wifiOff,
+                      text: l.cloudSignInNetworkFailed,
+                      warning: true,
+                    )
                   else if (plan == null)
-                    const CupertinoActivityIndicator()
+                    const SizedBox(
+                      height: 60,
+                      child: Center(child: CupertinoActivityIndicator()),
+                    )
                   else if (widget.enable) ...[
                     if (plan.uploads.isNotEmpty)
-                      Text(l.cloudUploads(plan.uploads.length)),
+                      _PlanLine(
+                        icon: LucideIcons.cloudUpload,
+                        text: l.cloudUploads(plan.uploads.length),
+                      ),
                     if (plan.downloads > 0)
-                      Text(l.cloudDownloads(plan.downloads)),
+                      _PlanLine(
+                        icon: LucideIcons.cloudDownload,
+                        text: l.cloudDownloads(plan.downloads),
+                      ),
                     if (plan.conflicts > 0)
-                      Text(l.cloudConflicts(plan.conflicts)),
+                      _PlanLine(
+                        icon: LucideIcons.triangleAlert,
+                        text: l.cloudConflicts(plan.conflicts),
+                        warning: true,
+                      ),
                     if (size != null && limit != null && size >= limit)
-                      Text(l.cloudSyncStorageLimit),
-                    Row(
-                      children: [
-                        CupertinoCheckbox(
-                          value: auto,
-                          onChanged: saving
-                              ? null
-                              : (v) => setState(() => auto = v == true),
-                        ),
-                        Expanded(child: Text(l.cloudAutoCheck)),
-                      ],
+                      _PlanLine(
+                        icon: LucideIcons.hardDrive,
+                        text: l.cloudSyncStorageLimit,
+                        warning: true,
+                      ),
+                    const SizedBox(height: AppSpacing.xs),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: saving ? null : () => setState(() => auto = !auto),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CupertinoCheckbox(
+                              value: auto,
+                              onChanged: saving
+                                  ? null
+                                  : (v) => setState(() => auto = v == true),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(child: Text(l.cloudAutoCheck)),
+                        ],
+                      ),
                     ),
                   ] else ...[
-                    Text(
-                      l.cloudDeleteCount(
+                    _PlanLine(
+                      icon: LucideIcons.trash2,
+                      text: l.cloudDeleteCount(
                         plan.remoteCount,
                         size == null ? '—' : _size(size),
                       ),
+                      warning: true,
                     ),
-                    Text(l.cloudKeepHere),
-                    Text(l.cloudKeepOthers),
+                    _PlanLine(icon: LucideIcons.laptop, text: l.cloudKeepHere),
+                    _PlanLine(
+                      icon: LucideIcons.monitorSmartphone,
+                      text: l.cloudKeepOthers,
+                    ),
                   ],
                 ],
               ),
@@ -628,6 +682,43 @@ class _MasterDialogState extends ConsumerState<_MasterDialog> {
           ],
         );
       },
+    );
+  }
+}
+
+class _PlanLine extends StatelessWidget {
+  const _PlanLine({
+    required this.icon,
+    required this.text,
+    this.warning = false,
+  });
+
+  final IconData icon;
+  final String text;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(
+            icon,
+            size: 16,
+            color: warning ? palette.warningStrong : palette.textSecondary,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            text,
+            style: AppTypography.of(context).body.copyWith(height: 1.45),
+          ),
+        ),
+      ],
     );
   }
 }

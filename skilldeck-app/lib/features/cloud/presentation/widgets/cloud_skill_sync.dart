@@ -149,65 +149,72 @@ final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
       ].join(' · '),
       context.l10n.cloudConflictPaused,
     ].join('  ');
-    return SettingsGroup(
-      label: context.l10n.cloudSyncGroup,
-      children: [
-        if (state.activationAttention[id] case final reason?)
+    // Matches the property card above it on the Skill's detail page.
+    const padding = EdgeInsets.symmetric(horizontal: 28, vertical: 16);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: SettingsGroup(
+        filled: true,
+        children: [
+          if (state.activationAttention[id] case final reason?)
+            SettingsRow(
+              padding: padding,
+              title: reason == ActivationAttentionReason.occupied
+                  ? context.l10n.errorExternalSkillConflict
+                  : context.l10n.errorActivation,
+            ),
           SettingsRow(
-            title: reason == ActivationAttentionReason.occupied
-                ? context.l10n.errorExternalSkillConflict
-                : context.l10n.errorActivation,
+            padding: padding,
+            title: conflict ? context.l10n.cloudSyncMergeConflict : label,
+            description: conflict
+                ? conflictDetail
+                : [
+                    _label(context.l10n, status),
+                    if (status.status == CloudSkillSyncStatus.synced &&
+                        minutes > 0)
+                      context.l10n.cloudMinutesAgo(minutes),
+                  ].join(' · '),
+            below:
+                runtime.notesEnabled &&
+                    (metadata != null ||
+                        state.metadataWaitingSkillIds.contains(id))
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (state.metadataWaitingSkillIds.contains(id))
+                        Text(context.l10n.cloudMetadataWaiting),
+                      if (metadata != null)
+                        CloudNoteReviewAction(
+                          skillId: id,
+                          runtime: runtime,
+                          attention: metadata,
+                          onEditNote: widget.onEditNote,
+                          enabled:
+                              widget.enabled &&
+                              state.notice != CloudSyncNotice.stopped,
+                        ),
+                    ],
+                  )
+                : null,
+            trailing: conflict
+                ? null
+                : AgentActivationSwitch(
+                    key: const Key('cloud-sync-toggle'),
+                    label: label,
+                    on: state.links.containsKey(id),
+                    onChanged:
+                        widget.enabled &&
+                            state.bootstrapCompleted &&
+                            !_changing &&
+                            !state.starting.contains(id) &&
+                            status.status != CloudSkillSyncStatus.applying &&
+                            state.notice != CloudSyncNotice.stopped
+                        ? (enabled) => unawaited(_toggle(runtime, id, enabled))
+                        : null,
+                  ),
           ),
-        SettingsRow(
-          title: conflict ? context.l10n.cloudSyncMergeConflict : label,
-          description: conflict
-              ? conflictDetail
-              : [
-                  _label(context.l10n, status),
-                  if (status.status == CloudSkillSyncStatus.synced &&
-                      minutes > 0)
-                    context.l10n.cloudMinutesAgo(minutes),
-                ].join(' · '),
-          below:
-              runtime.notesEnabled &&
-                  (metadata != null ||
-                      state.metadataWaitingSkillIds.contains(id))
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (state.metadataWaitingSkillIds.contains(id))
-                      Text(context.l10n.cloudMetadataWaiting),
-                    if (metadata != null)
-                      CloudNoteReviewAction(
-                        skillId: id,
-                        runtime: runtime,
-                        attention: metadata,
-                        onEditNote: widget.onEditNote,
-                        enabled:
-                            widget.enabled &&
-                            state.notice != CloudSyncNotice.stopped,
-                      ),
-                  ],
-                )
-              : null,
-          trailing: conflict
-              ? null
-              : AgentActivationSwitch(
-                  key: const Key('cloud-sync-toggle'),
-                  label: label,
-                  on: state.links.containsKey(id),
-                  onChanged:
-                      widget.enabled &&
-                          state.bootstrapCompleted &&
-                          !_changing &&
-                          !state.starting.contains(id) &&
-                          status.status != CloudSkillSyncStatus.applying &&
-                          state.notice != CloudSyncNotice.stopped
-                      ? (enabled) => unawaited(_toggle(runtime, id, enabled))
-                      : null,
-                ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

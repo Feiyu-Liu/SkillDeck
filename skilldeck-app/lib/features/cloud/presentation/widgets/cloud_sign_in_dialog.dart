@@ -259,11 +259,17 @@ class _DialogState extends ConsumerState<_SignInDialog> {
                   EmailSignInError.server => l.cloudSignInBusy,
                   _ => l.cloudSignInOtherFailed,
                 }, style: TextStyle(color: colors.danger)),
-              if (_sent)
+              if (_sent) ...[
+                const SizedBox(height: AppSpacing.md),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Text(
+                      l.cloudResendPrompt,
+                      style: AppTypography.of(context).caption,
+                    ),
                     CupertinoButton(
+                      key: const ValueKey('cloud-resend'),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
                       onPressed: _busy || _seconds > 0
                           ? null
                           : () => unawaited(_submit(resend: true)),
@@ -271,14 +277,17 @@ class _DialogState extends ConsumerState<_SignInDialog> {
                         _seconds > 0
                             ? l.cloudResendCountdown(_seconds)
                             : l.cloudResend,
+                        style: AppTypography.of(context).caption.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: _busy || _seconds > 0
+                              ? colors.textMuted
+                              : colors.textPrimary,
+                        ),
                       ),
-                    ),
-                    CupertinoButton(
-                      onPressed: _busy ? null : _changeEmail,
-                      child: Text(l.cloudChangeEmail),
                     ),
                   ],
                 ),
+              ],
             ],
           ),
         ),

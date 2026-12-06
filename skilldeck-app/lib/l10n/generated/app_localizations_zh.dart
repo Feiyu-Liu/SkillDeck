@@ -98,7 +98,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get cloudChangeEmail => '更换邮箱';
+  String get cloudAlwaysOn => '始终同步';
+
+  @override
+  String get sourceKindStore => '商店';
+
+  @override
+  String workspaceSourceStore(String name) {
+    return 'SkillDeck 商店 · $name';
+  }
+
+  @override
+  String get workspaceSourceSynced => '来自其他设备的同步';
+
+  @override
+  String get cloudResendPrompt => '没收到？';
 
   @override
   String get cloudResend => '重新发送';
@@ -3180,9 +3194,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudConflictPaused => '处理前不会上传或接收此 Skill 的更改。';
-
-  @override
-  String get cloudSyncGroup => '同步';
 
   @override
   String cloudMinutesAgo(num count) {
