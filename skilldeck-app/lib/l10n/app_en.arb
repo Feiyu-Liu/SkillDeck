@@ -1049,6 +1049,7 @@
   "browserGroupingRepository": "By source repository",
   "browserLocalSources": "Local",
   "browserWebSources": "Web sources",
+  "browserStoreSources": "SkillDeck Store",
   "browserUnknownSources": "Unknown source",
   "browserSortGroupingTags": "Sort, grouping and tags",
 "browserGroupSkillCount": "{count, plural, =1{1 Skill} other{{count} Skills}}",

@@ -424,6 +424,31 @@ void main() {
     expect(event.sequence, 2);
   });
 
+  test(
+    'a Store check without a Store connection reports it could not finish',
+    () async {
+      final workspace = FakeSkillsWorkspaceRepository(
+        snapshot: _snapshotWithAlpha(revision: 1),
+      );
+      final container = _container(workspace);
+      addTearDown(container.dispose);
+
+      await container
+          .read(skillOperationsViewModelProvider.notifier)
+          .checkStoreUpdate((channelId: 'notes', releaseId: 'release-1'));
+
+      final event = container.read(appNotificationControllerProvider)!;
+      expect(event.kind, AppNotificationEventKind.taskFinished);
+      expect(event.notification.severity, AppNotificationSeverity.warning);
+      expect(
+        event.notification.message,
+        AppNotificationMessage.updateCheckFailed,
+      );
+      // The Workspace cannot check a Release Source, so it is never asked.
+      expect(workspace.checkUpdatesCalls, 0);
+    },
+  );
+
   test('a settled check resolves its toast into the outcome', () async {
     for (final (status, severity, message) in [
       (

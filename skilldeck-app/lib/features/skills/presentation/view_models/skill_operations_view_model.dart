@@ -10,6 +10,10 @@ import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart
 import 'package:skills_manager/features/translation/translation_providers.dart';
 import 'package:skills_manager/features/updates/models/skill_update_state.dart';
 import 'package:skills_manager/features/updates/skill_update_status_coordinator.dart';
+import 'package:skills_manager/features/updates/store_update_state.dart';
+import 'package:skills_manager/features/store/data/store_repository.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
+import 'package:skills_cloud/skills_cloud.dart' show InstalledStoreSkill;
 import 'package:skills_manager/shared/failures/app_failure.dart';
 import 'package:skills_manager/shared/failures/app_failure_reporter.dart';
 import 'package:skills_manager/shared/notifications/app_notification.dart';
@@ -77,6 +81,7 @@ final class SkillOperationsViewModel extends Notifier<SkillOperationsState> {
   late WorkspaceOperationTracker _operationTracker;
   bool _reloadTargetsPending = false;
   Future<void>? _targetLoad;
+  bool _storeUpdating = false;
 
   @override
   SkillOperationsState build() {
@@ -405,6 +410,76 @@ final class SkillOperationsViewModel extends Notifier<SkillOperationsState> {
       message: AppNotificationMessage.updateCheckResolutionRequired,
     ),
   };
+
+  /// Checks a Skill installed from the SkillDeck Store against its Channel.
+  ///
+  /// The Workspace cannot check a Store Release, so an explicit press asks
+  /// the Store check directly and reports the outcome in the same toast as a
+  /// Workspace check.
+  Future<void> checkStoreUpdate(InstalledStoreSkill release) async {
+    final task = _notifications.startTask(
+      const AppNotification.message(
+        severity: AppNotificationSeverity.info,
+        message: AppNotificationMessage.updateCheckStarted,
+      ),
+    );
+    final results = await ref.read(storeCheckRuntimeProvider)?.checkNow();
+    if (!ref.mounted) {
+      task.dismiss();
+      return;
+    }
+    task.finish(
+      results == null
+          ? const AppNotification.message(
+              severity: AppNotificationSeverity.warning,
+              message: AppNotificationMessage.updateCheckFailed,
+            )
+          : _checkOutcome(storeUpdateStatus(results[release]?.status)),
+    );
+  }
+
+  /// Updates a Skill installed from the SkillDeck Store to its latest Release.
+  Future<void> updateFromStore(WorkspaceSkillId skillId) async {
+    final store = ref.read(storeRepositoryProvider);
+    if (_storeUpdating || state.operation.running || store == null) return;
+    _storeUpdating = true;
+    state = state.copyWith(clearError: true);
+    try {
+      final outcome = await store.updateFromStore(skillId);
+      if (!ref.mounted) return;
+      switch (outcome) {
+        case StoreUpToDate():
+          _notifications.info(AppNotificationMessage.updateCheckCurrent);
+        case StoreRefused<WorkspaceMutationReceipt>():
+          _notifications.error(AppNotificationMessage.updateCheckUnavailable);
+        case StoreWorkspaceResult<WorkspaceMutationReceipt>(:final completion):
+          switch (completion) {
+            case WorkspaceCompleted():
+              _publishCompletion(AppNotificationMessage.skillUpdated);
+            case WorkspaceCommittedPending(
+              :final operationId,
+              :final committedRevision,
+            ):
+              _publishFinalizationPending(operationId, committedRevision);
+            case WorkspaceFailed(:final failure):
+              _publishOperationFailure(
+                failure,
+                StackTrace.current,
+                operation: WorkspaceOperationKind.update,
+              );
+          }
+      }
+    } on Object catch (error, stackTrace) {
+      if (!ref.mounted) return;
+      _publishOperationFailure(
+        error,
+        stackTrace,
+        operation: WorkspaceOperationKind.update,
+      );
+    } finally {
+      _storeUpdating = false;
+    }
+  }
 
   Future<void> update(WorkspaceSkillId skillId) async {
     if (state.operation.running) return;

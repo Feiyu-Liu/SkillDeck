@@ -2,7 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:skills_manager/features/skills/models/installed_skill.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 
-enum SkillRepositoryBucket { repository, local, web, unknown }
+enum SkillRepositoryBucket { repository, store, local, web, synced, unknown }
 
 /// Safe display identity only. Never used as a Source or Workspace identity.
 final class SkillRepositoryIdentity {
@@ -65,27 +65,35 @@ const _unknown = SkillRepositoryIdentity(
 );
 
 SkillRepositoryIdentity repositoryIdentity(SkillSourceProvenance? source) {
-  if (source == null || source.locator.trim().isEmpty) return _unknown;
-  switch (source.kind) {
-    case WorkspaceSourceKind.local:
-    case WorkspaceSourceKind.adoptedSnapshot:
-      return const SkillRepositoryIdentity(
-        key: 'fallback:local',
-        title: '',
-        bucket: SkillRepositoryBucket.local,
-      );
-    case WorkspaceSourceKind.wellKnown:
-      return const SkillRepositoryIdentity(
-        key: 'fallback:web',
-        title: '',
-        bucket: SkillRepositoryBucket.web,
-      );
-    case WorkspaceSourceKind.git:
-      return _gitIdentity(source.locator) ?? _unknown;
-    case WorkspaceSourceKind.syncedOrigin:
-    case WorkspaceSourceKind.cloudRelease:
-      return _unknown;
-  }
+  if (source == null) return _unknown;
+  final hasLocator = source.locator.trim().isNotEmpty;
+  return switch (source.kind) {
+    // Store Releases and synced copies carry no locator; their kind alone
+    // names where they came from.
+    WorkspaceSourceKind.cloudRelease => const SkillRepositoryIdentity(
+      key: 'fallback:store',
+      title: '',
+      bucket: SkillRepositoryBucket.store,
+    ),
+    WorkspaceSourceKind.syncedOrigin => const SkillRepositoryIdentity(
+      key: 'fallback:synced',
+      title: '',
+      bucket: SkillRepositoryBucket.synced,
+    ),
+    _ when !hasLocator => _unknown,
+    WorkspaceSourceKind.local ||
+    WorkspaceSourceKind.adoptedSnapshot => const SkillRepositoryIdentity(
+      key: 'fallback:local',
+      title: '',
+      bucket: SkillRepositoryBucket.local,
+    ),
+    WorkspaceSourceKind.wellKnown => const SkillRepositoryIdentity(
+      key: 'fallback:web',
+      title: '',
+      bucket: SkillRepositoryBucket.web,
+    ),
+    WorkspaceSourceKind.git => _gitIdentity(source.locator) ?? _unknown,
+  };
 }
 
 SkillRepositoryIdentity? _gitIdentity(String locator) {

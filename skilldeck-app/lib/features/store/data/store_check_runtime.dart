@@ -73,6 +73,14 @@ final class StoreCheckRuntime {
 
   void onForeground() => _scheduler.onForeground();
 
+  /// Checks the Store now, for an explicit press, and returns the latest
+  /// observations, or `null` when the check could not complete.
+  Future<Map<InstalledStoreSkill, StoreSkillCheck>?> checkNow() async {
+    if (_closed) return null;
+    final outcome = await _serialize(_check);
+    return outcome.succeeded ? _results : null;
+  }
+
   Future<T> _serialize<T>(Future<T> Function() work) {
     final result = _tail.then((_) => work());
     _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});

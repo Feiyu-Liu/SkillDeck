@@ -1018,6 +1018,7 @@
   "browserGroupingRepository": "按来源仓库",
   "browserLocalSources": "本地",
   "browserWebSources": "网页来源",
+  "browserStoreSources": "SkillDeck 商店",
   "browserUnknownSources": "来源未知",
   "browserSortGroupingTags": "排序、分组与标签",
 "browserGroupSkillCount": "{count} Skills",

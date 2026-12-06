@@ -47,6 +47,8 @@ import 'package:skills_manager/features/skills/presentation/view_models/skill_op
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
 import 'package:skills_manager/features/updates/models/skill_update_state.dart';
 import 'package:skills_manager/features/updates/skill_update_status_coordinator.dart';
+import 'package:skills_manager/features/updates/store_update_state.dart';
+import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/skills/skills_providers.dart';
 import 'package:skills_manager/features/skills/presentation/widgets/activation_takeover_dialog.dart';
 import 'package:skills_manager/features/skills/presentation/widgets/skill_document_browser_popover.dart';
@@ -200,11 +202,18 @@ class _SkillWorkspacePanelState extends ConsumerState<SkillWorkspacePanel> {
     final activeScrollController = workspaceUi.tab == WorkspaceTab.preview
         ? _previewScrollController
         : _settingsScrollController;
+    // A Skill installed from the Store is checked and updated through the
+    // Store; the Workspace reports its Release Source as unsupported.
+    final storeOrigin = ref.watch(storeOriginProvider);
+    final storeChecks = ref.watch(storeSkillStatusProvider);
+    final storeRelease = installedStoreRelease(workspaceSkill, storeOrigin);
     final detailActions = _DetailActions(
       operations: operations,
       // The shared store is the sole source of update state. Entering a detail
       // page renders the last known result and never starts a check.
-      updateState: ref.watch(skillUpdateStatusProvider).stateOf(skill.id),
+      updateState:
+          storeUpdateState(workspaceSkill, storeOrigin, storeChecks) ??
+          ref.watch(skillUpdateStatusProvider).stateOf(skill.id),
       mutationsBlocked: mutationsBlocked,
       driftPending:
           workspaceSkill?.integrity ==
@@ -215,8 +224,12 @@ class _SkillWorkspacePanelState extends ConsumerState<SkillWorkspacePanel> {
           pathParameters: {'skillId': skill.id.value},
         ),
       ),
-      onCheckUpdate: () => unawaited(operationsViewModel.checkUpdate(skill.id)),
-      onUpdate: () => unawaited(operationsViewModel.update(skill.id)),
+      onCheckUpdate: storeRelease != null
+          ? () => unawaited(operationsViewModel.checkStoreUpdate(storeRelease))
+          : () => unawaited(operationsViewModel.checkUpdate(skill.id)),
+      onUpdate: storeRelease != null
+          ? () => unawaited(operationsViewModel.updateFromStore(skill.id))
+          : () => unawaited(operationsViewModel.update(skill.id)),
       onRemove: () => context.pushNamed(
         AppRouteNames.removeSkill,
         pathParameters: {'skillId': skill.id.value},

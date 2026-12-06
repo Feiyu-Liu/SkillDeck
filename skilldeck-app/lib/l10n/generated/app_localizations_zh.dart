@@ -3000,6 +3000,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserWebSources => '网页来源';
 
   @override
+  String get browserStoreSources => 'SkillDeck 商店';
+
+  @override
   String get browserUnknownSources => '来源未知';
 
   @override
