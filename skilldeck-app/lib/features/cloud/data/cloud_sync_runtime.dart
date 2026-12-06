@@ -250,9 +250,15 @@ final class CloudSyncRuntime {
     if (!enabled) return false;
     // Each upload already runs in the same queue. Bootstrap gets the first
     // opportunity to link matching Skills before the upload eligibility check.
-    await startDeviceOnlySkills(uploads);
+    // The caller does not wait for the uploads: they report progress through
+    // the published transfer state, and [initialUploads] completes after them.
+    _initialUploads = startDeviceOnlySkills(uploads).then<void>((_) {});
     return true;
   }
+
+  /// The uploads the latest [enable] started; complete once they finish.
+  Future<void> get initialUploads => _initialUploads;
+  Future<void> _initialUploads = Future.value();
 
   Future<bool> disable() async {
     final disabled = await _enqueue(() async {

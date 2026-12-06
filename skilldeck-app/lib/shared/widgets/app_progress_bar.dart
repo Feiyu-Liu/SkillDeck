@@ -2,9 +2,12 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 
 class AppProgressBar extends StatelessWidget {
-  const AppProgressBar({required this.progress, super.key});
+  const AppProgressBar({required this.progress, this.color, super.key});
 
   final double progress;
+
+  /// The fill colour; defaults to the palette's info colour.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +34,7 @@ class AppProgressBar extends StatelessWidget {
               child: DecoratedBox(
                 key: const Key('app-progress-bar-fill'),
                 decoration: AppCorners.smooth(
-                  color: AppPalette.of(context).info,
+                  color: color ?? AppPalette.of(context).info,
                   radius: AppRadii.pill,
                 ),
               ),

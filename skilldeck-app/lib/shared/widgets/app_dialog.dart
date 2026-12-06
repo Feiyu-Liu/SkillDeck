@@ -485,7 +485,10 @@ class AppDialogFooter extends StatelessWidget {
             child: Row(
               spacing: _DialogMetrics.actionGap,
               children: equalWidth
-                  ? [for (final action in actions) Expanded(child: action)]
+                  ? [
+                      for (final action in actions)
+                        Expanded(child: AppButtonStretch(child: action)),
+                    ]
                   : [
                       // A Flexible leading would split the free space with a
                       // Spacer and leave a gap after the actions, so the leading

@@ -258,6 +258,40 @@ void main() {
     expect(copied, 'https://example.com/repo');
   });
 
+  testWidgets('Store and synced sources name where they came from', (
+    tester,
+  ) async {
+    for (final (source, label) in [
+      (
+        const SkillSourceProvenance(
+          kind: WorkspaceSourceKind.cloudRelease,
+          locator: '',
+          cloudRelease: (
+            origin: 'https://cloud.example.test',
+            channelId: 'channel',
+            releaseId: 'release',
+            slug: 'pitch-deck',
+            displayLabel: 'Pitch Deck',
+          ),
+        ),
+        'SkillDeck Store · Pitch Deck',
+      ),
+      (
+        const SkillSourceProvenance(
+          kind: WorkspaceSourceKind.syncedOrigin,
+          locator: '',
+        ),
+        'Synced from another device',
+      ),
+    ]) {
+      await tester.pumpWidget(_fixture(_RecordingPresenter(), source));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('Source address unavailable'), findsNothing);
+      expect(find.byKey(const Key('skill-source-link')), findsNothing);
+    }
+  });
+
   testWidgets('missing and empty sources have no copy button', (tester) async {
     for (final source in [
       null,

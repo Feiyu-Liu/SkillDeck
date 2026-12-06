@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:skills_manager/shared/widgets/app_progress_bar.dart';
 import 'package:skills_manager/features/resources/resource_providers.dart';
 
 import 'dart:convert';
@@ -116,6 +117,16 @@ void main() {
           span.children!.single.style?.color,
           warn ? AppPalette.of(tester.element(row)).warningStrong : null,
         );
+        final bar = tester.widget<AppProgressBar>(
+          find.byKey(const Key('cloud-quota-bar')),
+        );
+        expect(bar.progress, used / limit);
+        expect(
+          bar.color,
+          warn ? AppPalette.of(tester.element(row)).warningStrong : null,
+        );
+      } else {
+        expect(find.byKey(const Key('cloud-quota-bar')), findsNothing);
       }
       final upgrade = find.text('Upgrade');
       if (refused && !pro) {
@@ -368,7 +379,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sends, 2);
     expect(starts, 1);
-    await tester.tap(find.text('Change email'));
+    await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();

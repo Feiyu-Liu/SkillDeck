@@ -62,6 +62,23 @@ class _SkillSourceLinkValueState extends ConsumerState<SkillSourceLinkValue> {
       fontWeight: FontWeight.w700,
       color: AppPalette.of(context).textPrimary,
     );
+    final source = widget.source;
+    final managedLabel = switch (source?.kind) {
+      WorkspaceSourceKind.cloudRelease => context.l10n.workspaceSourceStore(
+        _releaseName(source!.cloudRelease),
+      ),
+      WorkspaceSourceKind.syncedOrigin when link.copyText == null =>
+        context.l10n.workspaceSourceSynced,
+      _ => null,
+    };
+    if (managedLabel != null) {
+      return Text(
+        managedLabel,
+        key: const Key('skill-source-managed'),
+        style: style,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
     if (link.copyText == null) {
       return Text(
         context.l10n.workspaceSourceUnavailable,
@@ -94,4 +111,9 @@ class _SkillSourceLinkValueState extends ConsumerState<SkillSourceLinkValue> {
       ),
     );
   }
+}
+
+String _releaseName(WorkspaceCloudReleaseSource? release) {
+  final label = release?.displayLabel.trim() ?? '';
+  return label.isNotEmpty ? label : release?.slug ?? '';
 }

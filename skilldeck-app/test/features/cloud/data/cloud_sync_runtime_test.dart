@@ -163,6 +163,39 @@ void main() {
     },
   );
 
+  test('enable returns before the initial uploads finish', () async {
+    final service = FakeCloudService();
+    addTearDown(service.client.close);
+    final local = FakeSyncWorkspace();
+    final skill = local.seed(
+      source: PortableSource.git(locator: 'https://example.invalid/skill'),
+      name: 'skill',
+    );
+    final release = Completer<void>();
+    service.beforeRequest = (request) async {
+      if (request.url.path.endsWith('/head')) await release.future;
+    };
+    final runtime = await _runtime(
+      service,
+      session: service.session('owner'),
+      workspace: local,
+      masterEnabled: false,
+    );
+    expect(
+      await runtime
+          .enable(1, true, [skill.id])
+          .timeout(const Duration(seconds: 5)),
+      isTrue,
+    );
+    var uploaded = false;
+    unawaited(runtime.initialUploads.whenComplete(() => uploaded = true));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(uploaded, isFalse);
+    release.complete();
+    await runtime.initialUploads.timeout(const Duration(seconds: 10));
+    expect(service.requests.any((r) => r.path.endsWith('/head')), isTrue);
+  });
+
   test(
     'disabled notes and tags skip metadata traffic while content synchronizes',
     () async {
@@ -698,6 +731,7 @@ Future<CloudSyncRuntime> _runtime(
   SyncStateStore? state,
   Duration Function()? elapsed,
   bool rebaselineTagsOnStart = false,
+  bool masterEnabled = true,
 }) async {
   final directory = await Directory.systemTemp.createTemp('sync-runtime-');
   addTearDown(() => directory.delete(recursive: true));
@@ -720,6 +754,7 @@ Future<CloudSyncRuntime> _runtime(
     diagnostics: diagnostics ?? AppDiagnostics.disabled(),
     elapsed: elapsed,
     rebaselineTagsOnStart: rebaselineTagsOnStart,
+    masterEnabled: masterEnabled,
     onSignInRequired:
         onSignInRequired ?? () => fail('Sign-in required unexpectedly'),
   );

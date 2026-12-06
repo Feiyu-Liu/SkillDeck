@@ -27,7 +27,18 @@
   "cloudEmailLabel": "邮箱",
   "cloudCodeTitle": "输入验证码",
   "cloudCodeSubtitle": "验证码已发送到 {email}，5 分钟内有效。",
-  "cloudChangeEmail": "更换邮箱",
+  "cloudAlwaysOn": "始终同步",
+  "sourceKindStore": "商店",
+  "workspaceSourceStore": "SkillDeck 商店 · {name}",
+  "@workspaceSourceStore": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceSourceSynced": "来自其他设备的同步",
+  "cloudResendPrompt": "没收到？",
   "cloudResend": "重新发送",
   "cloudResendCountdown": "重新发送（{seconds} 秒）",
   "@cloudCodeSubtitle": {
@@ -1079,7 +1090,6 @@
   "cloudChangeUpdated": "{name} 已更新",
   "cloudOtherDevice": "其他设备",
   "cloudConflictPaused": "处理前不会上传或接收此 Skill 的更改。",
-  "cloudSyncGroup": "同步",
   "cloudMinutesAgo": "{count} 分钟前",
   "cloudUploadProgress": "{current} / {total} · 正在上传 {name}",
   "cloudDownloadProgress": "{current} / {total} · 正在下载 {name}",

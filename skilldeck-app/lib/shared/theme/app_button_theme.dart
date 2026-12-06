@@ -282,6 +282,10 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Equal-width dialog footers stretch every action, whatever its caller set.
+    final stretched = AppButtonStretch.of(context);
+    final fullWidth = this.fullWidth || stretched;
+    final size = stretched ? NeoButtonSize.large : this.size;
     if ((style == NeoButtonVariant.primary ||
             style == NeoButtonVariant.secondary) &&
         AppPalette.of(context).brightness == Brightness.dark) {
@@ -359,6 +363,18 @@ class AppButton extends StatelessWidget {
       child: button,
     );
   }
+}
+
+/// Makes every [AppButton] below it full width and large, as the equal-width
+/// actions of a confirmation footer require.
+class AppButtonStretch extends InheritedWidget {
+  const AppButtonStretch({required super.child, super.key});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppButtonStretch>() != null;
+
+  @override
+  bool updateShouldNotify(AppButtonStretch oldWidget) => false;
 }
 
 /// A themed ghost button for content richer than a single label.

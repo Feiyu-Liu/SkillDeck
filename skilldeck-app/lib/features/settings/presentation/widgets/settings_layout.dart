@@ -34,12 +34,17 @@ class SettingsGroup extends StatelessWidget {
     required this.children,
     this.label,
     this.trailing,
+    this.filled = false,
     super.key,
   });
 
   final String? label;
   final Widget? trailing;
   final List<Widget> children;
+
+  /// Draws the card as a borderless property card, to sit among the property
+  /// cards of a Skill's detail page rather than in Settings.
+  final bool filled;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -62,13 +67,20 @@ class SettingsGroup extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
       ],
       DecoratedBox(
-        decoration: AppCorners.smooth(
-          color: AppPalette.of(context).surfaceSubtle,
-          radius: AppRadii.lg,
-          side: BorderSide(color: AppPalette.of(context).border),
-        ),
+        decoration: filled
+            ? AppCorners.smooth(
+                color: AppPalette.of(context).propertyCardBackground,
+                radius: AppRadii.dialog,
+              )
+            : AppCorners.smooth(
+                color: AppPalette.of(context).surfaceSubtle,
+                radius: AppRadii.lg,
+                side: BorderSide(color: AppPalette.of(context).border),
+              ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
+          borderRadius: BorderRadius.circular(
+            filled ? AppRadii.dialog : AppRadii.lg,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -108,8 +120,14 @@ class SettingsRow extends StatelessWidget {
     this.leading,
     this.trailing,
     this.below,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: 14,
+    ),
     super.key,
   }) : assert(description == null || descriptionWidget == null);
+
+  final EdgeInsetsGeometry padding;
 
   final String title;
   final String? description;
@@ -147,10 +165,7 @@ class SettingsRow extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: 14,
-      ),
+      padding: padding,
       child: Row(
         children: [
           if (leading case final leading?) ...[
