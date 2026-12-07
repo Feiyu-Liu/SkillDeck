@@ -274,7 +274,7 @@ void main() {
             displayLabel: 'Pitch Deck',
           ),
         ),
-        'SkillDeck Store · Pitch Deck',
+        'Pitch Deck',
       ),
       (
         const SkillSourceProvenance(
@@ -287,8 +287,65 @@ void main() {
       await tester.pumpWidget(_fixture(_RecordingPresenter(), source));
       await tester.pumpAndSettle();
       expect(find.text(label), findsOneWidget);
+      expect(
+        find.byKey(const Key('skill-source-detail')),
+        source.kind == WorkspaceSourceKind.cloudRelease
+            ? findsOneWidget
+            : findsNothing,
+      );
       expect(find.text('Source address unavailable'), findsNothing);
       expect(find.byKey(const Key('skill-source-link')), findsNothing);
+    }
+  });
+
+  testWidgets('sources show a short name and where they live', (tester) async {
+    for (final (source, name, detail) in [
+      (
+        const SkillSourceProvenance(
+          kind: WorkspaceSourceKind.git,
+          locator: 'https://github.com/owner/repo.git',
+        ),
+        'owner/repo',
+        'Git · github.com',
+      ),
+      (
+        const SkillSourceProvenance(
+          kind: WorkspaceSourceKind.git,
+          locator: 'git@example.com:team/my%20skills.git',
+        ),
+        'team/my skills',
+        'Git · example.com',
+      ),
+      (
+        const SkillSourceProvenance(
+          kind: WorkspaceSourceKind.wellKnown,
+          locator: 'https://example.com',
+        ),
+        'example.com',
+        'URL',
+      ),
+      (
+        const SkillSourceProvenance(
+          kind: WorkspaceSourceKind.local,
+          locator: '/tmp/skills/alpha/',
+        ),
+        'alpha',
+        'Local · /tmp/skills/alpha/',
+      ),
+    ]) {
+      await tester.pumpWidget(_fixture(_RecordingPresenter(), source));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('skill-source-link')),
+          matching: find.text(name),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('skill-source-detail'))).data,
+        detail,
+      );
     }
   });
 

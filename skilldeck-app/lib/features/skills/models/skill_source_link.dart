@@ -9,6 +9,43 @@ final class SkillSourceLink {
   /// Trimmed only at its edges. Never include this value in UI or diagnostics.
   final String? copyText;
 
+  /// A short name for the source and the host or path it lives at, both
+  /// derived from the already-safe [label]. The name is empty when [label] is.
+  ({String name, String? place}) summary({required bool local}) {
+    if (label.isEmpty) return (name: '', place: null);
+    if (local && !label.contains('://')) {
+      final segments = label.split('/').where((part) => part.isNotEmpty);
+      return (name: segments.isEmpty ? label : segments.last, place: label);
+    }
+    final uri = Uri.tryParse(label);
+    final String host;
+    final String path;
+    if (uri != null && uri.host.isNotEmpty) {
+      host = uri.host;
+      path = uri.path;
+    } else {
+      final colon = label.indexOf(':');
+      if (colon <= 0) return (name: label, place: null);
+      host = label.substring(0, colon);
+      path = label.substring(colon + 1);
+    }
+    var name = path
+        .split('/')
+        .where((part) => part.isNotEmpty)
+        .map(_decode)
+        .join('/');
+    if (name.endsWith('.git')) name = name.substring(0, name.length - 4);
+    return name.isEmpty ? (name: host, place: null) : (name: name, place: host);
+  }
+
+  static String _decode(String part) {
+    try {
+      return Uri.decodeComponent(part);
+    } on FormatException {
+      return part;
+    }
+  }
+
   static SkillSourceLink fromSource(SkillSourceProvenance? source) {
     final locator = source?.locator.trim() ?? '';
     if (locator.isEmpty) return const SkillSourceLink._(label: '');
