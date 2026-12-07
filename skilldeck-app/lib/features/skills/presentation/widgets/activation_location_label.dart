@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -67,17 +69,44 @@ class AgentActivationGroupLabel extends StatelessWidget {
   const AgentActivationGroupLabel({
     required this.group,
     this.showPath = true,
+    this.compact = false,
     super.key,
   });
   final bool showPath;
+
+  /// The detail page's form: a shared location shows one icon and its Agent
+  /// count instead of a row of logos, and paths start from `~`.
+  final bool compact;
   final ActivationLocationGroup group;
 
   @override
   Widget build(BuildContext context) {
     final agents = group.visibleAgents;
+    final location = compact
+        ? homeRelativePath(group.location)
+        : group.location;
+    final members = AppTooltip(
+      message: agents.map((t) => t.displayName).join(', '),
+      maxWidth: 420,
+      maxLines: null,
+      child: Container(
+        key: const Key('shared-agent-count'),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: AppCorners.smooth(
+          color: AppPalette.of(context).surfaceMuted,
+          radius: 6,
+        ),
+        child: Text(
+          context.l10n.workspaceSharedAgentCount(agents.length),
+          style: AppTypography.of(context).caption,
+        ),
+      ),
+    );
     return Row(
       children: [
-        if (group.shared && agents.isNotEmpty)
+        if (compact && group.shared)
+          Icon(LucideIcons.boxes, size: 22, color: AppPalette.of(context).ink)
+        else if (group.shared && agents.isNotEmpty)
           AppTooltip(
             message: agents.map((t) => t.displayName).join(', '),
             maxWidth: 420,
@@ -95,9 +124,19 @@ class AgentActivationGroupLabel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                activationAgentGroupTitle(context, group),
-                style: AppTypography.of(context).subtitle,
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      activationAgentGroupTitle(context, group),
+                      style: AppTypography.of(context).subtitle,
+                    ),
+                  ),
+                  if (compact && group.shared && agents.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    members,
+                  ],
+                ],
               ),
               if (showPath) ...[
                 const SizedBox(height: 3),
@@ -106,7 +145,7 @@ class AgentActivationGroupLabel extends StatelessWidget {
                   maxWidth: 420,
                   maxLines: null,
                   child: Text(
-                    group.location,
+                    location,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.of(context).mono
@@ -170,4 +209,12 @@ class _SharedAgentLogos extends StatelessWidget {
       ],
     );
   }
+}
+
+/// [path] with the home folder written as `~`, for display only.
+String homeRelativePath(String path, {String? home}) {
+  final root = home ?? Platform.environment['HOME'];
+  if (root == null || root.isEmpty || root == '/') return path;
+  if (path == root) return '~';
+  return path.startsWith('$root/') ? '~${path.substring(root.length)}' : path;
 }

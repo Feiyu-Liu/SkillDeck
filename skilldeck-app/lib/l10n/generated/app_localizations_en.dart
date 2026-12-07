@@ -153,6 +153,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncToggle => 'Sync to other devices';
 
   @override
+  String get cloudSyncStop => 'Stop syncing to other devices';
+
+  @override
   String get cloudSyncDeviceOnly => 'Device Only';
 
   @override
@@ -627,6 +630,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workspaceSource => 'SOURCE';
+
+  @override
+  String workspaceSharedAgentCount(int count) {
+    return '$count Agents';
+  }
+
+  @override
+  String workspaceAgentsEnabled(int enabled, int total) {
+    return '$enabled of $total on';
+  }
+
+  @override
+  String workspaceInstalledOn(String date) {
+    return 'Installed $date';
+  }
+
+  @override
+  String get workspaceSync => 'Sync';
 
   @override
   String get workspaceReplaceSource => 'Replace source';

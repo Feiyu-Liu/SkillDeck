@@ -364,6 +364,12 @@ abstract class AppLocalizations {
   /// **'Sync to other devices'**
   String get cloudSyncToggle;
 
+  /// No description provided for @cloudSyncStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing to other devices'**
+  String get cloudSyncStop;
+
   /// No description provided for @cloudSyncDeviceOnly.
   ///
   /// In en, this message translates to:
@@ -1215,6 +1221,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'SOURCE'**
   String get workspaceSource;
+
+  /// No description provided for @workspaceSharedAgentCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Agents'**
+  String workspaceSharedAgentCount(int count);
+
+  /// No description provided for @workspaceAgentsEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'{enabled} of {total} on'**
+  String workspaceAgentsEnabled(int enabled, int total);
+
+  /// No description provided for @workspaceInstalledOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed {date}'**
+  String workspaceInstalledOn(String date);
+
+  /// No description provided for @workspaceSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get workspaceSync;
 
   /// No description provided for @workspaceReplaceSource.
   ///

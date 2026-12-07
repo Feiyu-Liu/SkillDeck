@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:skills_manager/features/skills/models/installed_skill.dart';
 import 'package:skills_manager/features/skills/models/skill_acquisition.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
@@ -44,6 +45,15 @@ void main() {
           initialLocation: '/installed/alpha',
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('skill-section-tabs')),
+          matching: find.byIcon(LucideIcons.settings),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('replace-skill-source')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('replace-skill-source')));
       await tester.pumpAndSettle();
@@ -114,6 +124,15 @@ void main() {
         initialLocation: '/installed/alpha',
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('skill-section-tabs')),
+        matching: find.byIcon(LucideIcons.settings),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();
@@ -198,6 +217,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('skill-section-tabs')),
+          matching: find.byIcon(LucideIcons.settings),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('replace-skill-source')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('replace-skill-source')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(
@@ -250,11 +278,24 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('skill-section-tabs')),
+        matching: find.byIcon(LucideIcons.settings),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('replace-skill-source')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();
 
-    expect(find.text('来源'), findsOneWidget);
-    expect(find.text('选择'), findsOneWidget);
-    expect(find.text('替换'), findsOneWidget);
+    final dialog = find.byKey(const Key('source-replacement-dialog'));
+    for (final step in ['来源', '选择', '替换']) {
+      expect(
+        find.descendant(of: dialog, matching: find.text(step)),
+        findsOneWidget,
+      );
+    }
   });
 }
