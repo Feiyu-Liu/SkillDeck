@@ -126,6 +126,11 @@ void main() {
           find.byKey(const Key('cloud-quota-bar')),
         );
         expect(bar.progress, used / limit);
+        // The track spans the full bar, not only the filled part.
+        expect(
+          tester.getSize(find.byKey(const Key('cloud-quota-bar'))).width,
+          280,
+        );
         expect(
           bar.color,
           warn ? AppPalette.of(tester.element(row)).warningStrong : null,
