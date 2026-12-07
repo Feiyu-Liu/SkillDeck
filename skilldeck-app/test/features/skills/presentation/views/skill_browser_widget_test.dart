@@ -1511,7 +1511,7 @@ description: 缓存描述 ${skill.slotKey}
       lessThan(tester.getTopLeft(versionMeta).dy),
     );
     expect(sourceTag, findsOneWidget);
-    expect(find.text('Git'), findsOneWidget);
+    expect(find.text('Git · github.com'), findsOneWidget);
     expect(
       find.descendant(
         of: sourceTag,
@@ -1519,7 +1519,7 @@ description: 缓存描述 ${skill.slotKey}
       ),
       findsOneWidget,
     );
-    expect(find.text('https://github.com/example/alpha'), findsOneWidget);
+    expect(find.text('example/alpha'), findsOneWidget);
   });
 
   testWidgets('scrolls wide Markdown tables inside the detail preview', (
@@ -2419,8 +2419,7 @@ title: Guide
 
     expect(find.byKey(const Key('skill-file-picker')), findsNothing);
     expect(find.byKey(const Key('skill-description-card')), findsNothing);
-    expect(find.text('VERSION'), findsOneWidget);
-    expect(find.text('SOURCE'), findsOneWidget);
+    expect(find.text('Version'), findsOneWidget);
     expect(replaceSource, findsOneWidget);
     expect(
       tester.getCenter(replaceSource).dy,

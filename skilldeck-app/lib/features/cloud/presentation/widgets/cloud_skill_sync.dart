@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:intl/intl.dart';
 
 import 'package:skills_manager/shared/widgets/app_dialog.dart';
-import 'package:skills_manager/features/skills/presentation/widgets/skill_property_row.dart';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -251,9 +250,9 @@ final class _CloudSkillSyncButtonState
   }
 }
 
-/// The sync row of a Skill's property card: its status, when it last synced,
-/// and anything that needs the person's attention. Hidden while Cloud sync is
-/// off on this Mac.
+/// The meta line of a Skill's source card: [leading], then the Skill's sync
+/// status, with anything that needs the person's attention underneath. Only
+/// [leading] shows while Cloud sync is off on this Mac.
 final class CloudSkillSyncTile extends ConsumerWidget {
   const CloudSkillSyncTile({
     required this.skillId,
@@ -261,6 +260,7 @@ final class CloudSkillSyncTile extends ConsumerWidget {
     this.onEditNote,
     this.publishedAt,
     this.actions,
+    this.leading = const SizedBox.shrink(),
     super.key,
   });
 
@@ -269,17 +269,18 @@ final class CloudSkillSyncTile extends ConsumerWidget {
   final VoidCallback? onEditNote;
   final DateTime? publishedAt;
 
+  /// Shown first on the line, also while sync is off.
+  final Widget leading;
+
   /// Actions that resolve the Skill's sync problem, shown under its status.
   final Widget? actions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final runtime = ref.watch(cloudSyncRuntimeProvider);
-    if (runtime == null || !runtime.masterEnabled) {
-      return const SizedBox.shrink();
-    }
+    if (runtime == null || !runtime.masterEnabled) return leading;
     final state = ref.watch(cloudSyncStateProvider).value;
-    if (state?.accountId != runtime.accountId) return const SizedBox.shrink();
+    if (state?.accountId != runtime.accountId) return leading;
     final id = skillId.value;
     final status = _withPending(
       state!.skill(id),
@@ -291,10 +292,6 @@ final class CloudSkillSyncTile extends ConsumerWidget {
     final metadata = state.metadataAttention[id];
     final conflict =
         status.attention?.reason == AttentionReason.syncMergeConflict;
-    final last = state.lastFeedCheck;
-    final minutes = last == null
-        ? 0
-        : DateTime.now().difference(last).inMinutes;
     final format = DateFormat.Md(Localizations.localeOf(context).languageCode)
         .add_Hm();
     final detail = conflict
@@ -308,16 +305,19 @@ final class CloudSkillSyncTile extends ConsumerWidget {
             ].join(' · '),
             l10n.cloudConflictPaused,
           ].join('  ')
-        : status.status == CloudSkillSyncStatus.synced && minutes > 0
-        ? l10n.cloudMinutesAgo(minutes)
         : null;
     final (icon, color) = _statusIcon(status.status, palette);
     final activation = state.activationAttention[id];
     final notes =
         runtime.notesEnabled &&
         (metadata != null || state.metadataWaitingSkillIds.contains(id));
+    final label = _label(l10n, status);
+    final short = _shortLabel(l10n, status);
     final below = [
-      if (conflict && detail != null) Text(detail, style: typography.caption),
+      // A problem's short name sits on the line; its explanation sits here,
+      // above the actions that resolve it.
+      if (label != short) Text(label, style: typography.caption),
+      ?detail == null ? null : Text(detail, style: typography.caption),
       if (activation != null)
         Text(
           activation == ActivationAttentionReason.occupied
@@ -337,35 +337,67 @@ final class CloudSkillSyncTile extends ConsumerWidget {
         ),
       ?actions,
     ];
-    return SkillPropertyRow(
+    final line = Row(
       key: const Key('cloud-sync-row'),
-      label: l10n.workspaceSync,
-      below: below.isEmpty
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpacing.xs,
-              children: below,
-            ),
-      child: Row(
-        children: [
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              _label(l10n, status),
-              style: typography.body.copyWith(fontWeight: FontWeight.w500),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            short,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: typography.caption.copyWith(
+              color: palette.textPrimary,
+              fontWeight: FontWeight.w500,
             ),
           ),
-          if (!conflict && detail != null) ...[
-            const SizedBox(width: 8),
-            Text('· $detail', style: typography.caption),
+        ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            leading,
+            const SizedBox(width: 20),
+            Flexible(child: line),
           ],
+        ),
+        if (below.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpacing.xs,
+            children: below,
+          ),
         ],
-      ),
+      ],
     );
   }
 }
+
+/// The few words the source card shows for a Skill's sync status.
+String _shortLabel(AppLocalizations l10n, _SkillStatus state) =>
+    switch (state.status) {
+      CloudSkillSyncStatus.deviceOnly => l10n.cloudSyncDeviceOnly,
+      CloudSkillSyncStatus.synced => l10n.cloudSyncSynced,
+      CloudSkillSyncStatus.waiting => l10n.cloudSyncWaiting,
+      CloudSkillSyncStatus.applying => l10n.cloudSyncShortApplying,
+      CloudSkillSyncStatus.attention => switch (state.attention!.reason) {
+        AttentionReason.incomingDraft => l10n.cloudSyncShortIncomingDraft,
+        AttentionReason.syncMergeConflict => l10n.cloudSyncShortConflict,
+        AttentionReason.removedWithDraft => l10n.cloudSyncShortRemoved,
+        AttentionReason.tooLarge => l10n.cloudSyncShortTooLarge,
+        AttentionReason.slotOccupied => l10n.cloudSyncShortNameTaken,
+        AttentionReason.missingAfterReset => l10n.cloudSyncShortMissing,
+        AttentionReason.sourceReplacedWithLocalChanges =>
+          l10n.cloudSyncShortSourceReplaced,
+      },
+    };
 
 String _label(AppLocalizations l10n, _SkillStatus state) =>
     switch (state.status) {

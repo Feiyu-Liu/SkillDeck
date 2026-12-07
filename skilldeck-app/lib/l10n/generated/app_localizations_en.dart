@@ -172,6 +172,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncSynced => 'Synced';
 
   @override
+  String get workspaceVersionInline => 'Version';
+
+  @override
+  String get cloudSyncShortApplying => 'Syncing';
+
+  @override
+  String get cloudSyncShortIncomingDraft => 'Update Waiting';
+
+  @override
+  String get cloudSyncShortConflict => 'Sync Conflict';
+
+  @override
+  String get cloudSyncShortRemoved => 'Removed Elsewhere';
+
+  @override
+  String get cloudSyncShortTooLarge => 'Too Large to Sync';
+
+  @override
+  String get cloudSyncShortNameTaken => 'Name Conflict';
+
+  @override
+  String get cloudSyncShortMissing => 'Not in Cloud';
+
+  @override
+  String get cloudSyncShortSourceReplaced => 'Source Replaced';
+
+  @override
   String get cloudSyncWaiting => 'Waiting to Upload';
 
   @override
@@ -3545,17 +3572,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudConflictPaused =>
       'Sync for this Skill is paused until you resolve the conflict.';
-
-  @override
-  String cloudMinutesAgo(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count minutes ago',
-      one: '1 minute ago',
-    );
-    return '$_temp0';
-  }
 
   @override
   String cloudUploadProgress(Object current, Object name, Object total) {

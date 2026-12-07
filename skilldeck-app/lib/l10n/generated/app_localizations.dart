@@ -400,6 +400,60 @@ abstract class AppLocalizations {
   /// **'Synced'**
   String get cloudSyncSynced;
 
+  /// No description provided for @workspaceVersionInline.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get workspaceVersionInline;
+
+  /// No description provided for @cloudSyncShortApplying.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get cloudSyncShortApplying;
+
+  /// No description provided for @cloudSyncShortIncomingDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Waiting'**
+  String get cloudSyncShortIncomingDraft;
+
+  /// No description provided for @cloudSyncShortConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Conflict'**
+  String get cloudSyncShortConflict;
+
+  /// No description provided for @cloudSyncShortRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed Elsewhere'**
+  String get cloudSyncShortRemoved;
+
+  /// No description provided for @cloudSyncShortTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Too Large to Sync'**
+  String get cloudSyncShortTooLarge;
+
+  /// No description provided for @cloudSyncShortNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Name Conflict'**
+  String get cloudSyncShortNameTaken;
+
+  /// No description provided for @cloudSyncShortMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in Cloud'**
+  String get cloudSyncShortMissing;
+
+  /// No description provided for @cloudSyncShortSourceReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Source Replaced'**
+  String get cloudSyncShortSourceReplaced;
+
   /// No description provided for @cloudSyncWaiting.
   ///
   /// In en, this message translates to:
@@ -5894,12 +5948,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sync for this Skill is paused until you resolve the conflict.'**
   String get cloudConflictPaused;
-
-  /// No description provided for @cloudMinutesAgo.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 minute ago} other{{count} minutes ago}}'**
-  String cloudMinutesAgo(num count);
 
   /// No description provided for @cloudUploadProgress.
   ///

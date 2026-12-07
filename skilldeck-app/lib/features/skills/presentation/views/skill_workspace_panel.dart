@@ -6,8 +6,6 @@ import 'package:skills_manager/features/skills/presentation/widgets/skill_source
 
 import 'package:skills_manager/features/command_host/presentation/command_line_activity.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_skill_sync.dart';
-import 'package:skills_manager/features/skills/presentation/widgets/skill_property_row.dart';
-import 'package:intl/intl.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_attention_actions.dart';
 import 'package:skills_manager/features/library/presentation/widgets/skill_tag_editor.dart';
 import 'package:skills_manager/features/skills/presentation/widgets/skill_scope_menu.dart';
@@ -513,7 +511,6 @@ class _DetailHeader extends StatelessWidget {
     final version = skill.contentHash.length >= 8
         ? skill.contentHash.substring(0, 8)
         : skill.contentHash;
-    final installed = skill.currentRevision?.acquiredAt;
     final source = skill.source;
     return Container(
       key: const Key('skill-property-card'),
@@ -524,13 +521,13 @@ class _DetailHeader extends StatelessWidget {
         radius: AppRadii.lg,
         side: BorderSide(color: palette.border),
       ),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SkillPropertyRow(
+          SkillSourceLinkValue(
             key: const Key('skill-source-meta'),
-            label: l10n.workspaceSource,
-            divider: false,
+            source: source,
             trailing: AppButton(
               key: const Key('replace-skill-source'),
               label: l10n.workspaceReplaceSource,
@@ -543,50 +540,38 @@ class _DetailHeader extends StatelessWidget {
                       pathParameters: {'skillId': skill.id.value},
                     ),
             ),
-            child: Row(
-              children: [
-                if (source != null) ...[
-                  _SourceKindTag(kind: source.kind),
-                  const SizedBox(width: 4),
-                ],
-                Expanded(child: SkillSourceLinkValue(source: source)),
-              ],
-            ),
           ),
-          SkillPropertyRow(
-            key: const Key('skill-version-meta'),
-            label: l10n.workspaceVersion,
-            child: Row(
-              children: [
-                Text(
-                  version,
-                  style: typography.mono.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                if (installed != null) ...[
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      '· ${l10n.workspaceInstalledOn(DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(installed.toLocal()))}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: typography.caption,
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.only(top: 12),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: palette.border)),
+            ),
+            child: CloudSkillSyncTile(
+              skillId: skill.id,
+              enabled: !mutationsBlocked,
+              publishedAt: skill.currentRevision?.acquiredAt,
+              onEditNote: onEditNote,
+              actions: mutationsBlocked
+                  ? null
+                  : CloudAttentionActions(skillId: skill.id),
+              leading: Row(
+                key: const Key('skill-version-meta'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(l10n.workspaceVersionInline, style: typography.caption),
+                  const SizedBox(width: 6),
+                  Text(
+                    version,
+                    style: typography.mono.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textPrimary,
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-          CloudSkillSyncTile(
-            publishedAt: installed,
-            skillId: skill.id,
-            enabled: !mutationsBlocked,
-            onEditNote: onEditNote,
-            actions: mutationsBlocked
-                ? null
-                : CloudAttentionActions(skillId: skill.id),
           ),
         ],
       ),
@@ -809,51 +794,6 @@ class _DescriptionCard extends StatelessWidget {
         ),
       ),
       child: text,
-    );
-  }
-}
-
-class _SourceKindTag extends StatelessWidget {
-  const _SourceKindTag({required this.kind});
-
-  final WorkspaceSourceKind kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final tag = switch (kind) {
-      WorkspaceSourceKind.git => (
-        context.l10n.sourceKindGit,
-        LucideIcons.gitBranch,
-      ),
-      WorkspaceSourceKind.wellKnown => (
-        context.l10n.sourceKindUrl,
-        LucideIcons.link,
-      ),
-      WorkspaceSourceKind.local || WorkspaceSourceKind.adoptedSnapshot => (
-        context.l10n.sourceKindLocal,
-        LucideIcons.folderOpen,
-      ),
-      WorkspaceSourceKind.cloudRelease => (
-        context.l10n.sourceKindStore,
-        LucideIcons.store,
-      ),
-      WorkspaceSourceKind.syncedOrigin => null,
-    };
-    if (tag == null) return const SizedBox.shrink();
-    final (label, icon) = tag;
-    return Align(
-      widthFactor: 0.85,
-      heightFactor: 0.85,
-      alignment: Alignment.centerLeft,
-      child: Transform.scale(
-        scale: 0.85,
-        alignment: Alignment.centerLeft,
-        child: CapsuleTag(
-          label,
-          key: const Key('skill-source-kind-tag'),
-          icon: icon,
-        ),
-      ),
     );
   }
 }

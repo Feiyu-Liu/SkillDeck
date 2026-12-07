@@ -168,6 +168,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncSynced => '已同步';
 
   @override
+  String get workspaceVersionInline => '版本';
+
+  @override
+  String get cloudSyncShortApplying => '正在同步';
+
+  @override
+  String get cloudSyncShortIncomingDraft => '有更新待应用';
+
+  @override
+  String get cloudSyncShortConflict => '同步冲突';
+
+  @override
+  String get cloudSyncShortRemoved => '已在其他设备删除';
+
+  @override
+  String get cloudSyncShortTooLarge => '体积过大';
+
+  @override
+  String get cloudSyncShortNameTaken => '名称冲突';
+
+  @override
+  String get cloudSyncShortMissing => '已不在云端';
+
+  @override
+  String get cloudSyncShortSourceReplaced => '来源已更换';
+
+  @override
   String get cloudSyncWaiting => '等待上传';
 
   @override
@@ -3231,11 +3258,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudConflictPaused => '处理前不会上传或接收此 Skill 的更改。';
-
-  @override
-  String cloudMinutesAgo(num count) {
-    return '$count 分钟前';
-  }
 
   @override
   String cloudUploadProgress(Object current, Object name, Object total) {
