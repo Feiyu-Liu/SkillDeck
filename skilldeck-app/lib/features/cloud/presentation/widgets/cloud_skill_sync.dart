@@ -176,7 +176,13 @@ final class _CloudSkillSyncButtonState
     final conflict =
         status.attention?.reason == AttentionReason.syncMergeConflict;
     final l10n = context.l10n;
-    final (icon, color) = _statusIcon(status.status, AppPalette.of(context));
+    final palette = AppPalette.of(context);
+    final (icon, _) = _statusIcon(status.status, palette);
+    // Grey only while the Skill stays on this device; every other state
+    // shares the upload blue.
+    final color = status.status == CloudSkillSyncStatus.deviceOnly
+        ? palette.textSecondary
+        : palette.info;
     final canToggle =
         widget.enabled &&
         state.bootstrapCompleted &&
