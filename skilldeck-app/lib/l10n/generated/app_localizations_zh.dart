@@ -150,6 +150,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncToggle => '同步到其他设备';
 
   @override
+  String get notificationCloudSkillSyncOn => '已开启同步，上传后其他设备就会收到这个 Skill。';
+
+  @override
+  String get notificationCloudSkillSyncOff => '已关闭同步，这个 Skill 只保留在这台 Mac 上。';
+
+  @override
+  String get notificationCloudSkillSyncFailed => '未能更改这个 Skill 的同步设置，请稍后再试。';
+
+  @override
   String get cloudSyncStop => '停止同步到其他设备';
 
   @override
@@ -596,11 +605,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get workspaceSource => '来源';
-
-  @override
-  String workspaceSharedAgentCount(int count) {
-    return '$count 个 Agent';
-  }
 
   @override
   String workspaceAgentsEnabled(int enabled, int total) {

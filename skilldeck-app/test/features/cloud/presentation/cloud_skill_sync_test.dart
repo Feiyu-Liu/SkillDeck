@@ -12,6 +12,8 @@ import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/presentation/widgets/activation_location_label.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
+import 'package:skills_manager/shared/notifications/app_notification.dart';
+import 'package:skills_manager/shared/notifications/app_notification_controller.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:next_ui/next_ui.dart';
@@ -361,7 +363,22 @@ void main() {
     expect(button().icon, LucideIcons.cloudUpload);
     expect(button().tooltip, 'Stop syncing to other devices');
     expect(find.text('Waiting to Upload'), findsOneWidget);
-    expect(button().onPressed, isNull);
+    final container = ProviderScope.containerOf(tester.element(toggle));
+    expect(
+      container.read(appNotificationControllerProvider)?.notification.message,
+      AppNotificationMessage.cloudSkillSyncOn,
+    );
+    // A queued action can wait behind a running upload, so the button stays
+    // pressable and a second press changes the person's mind at once.
+    expect(button().onPressed, isNotNull);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(button().icon, LucideIcons.cloudOff);
+    expect(find.text('Device Only'), findsOneWidget);
+    expect(
+      container.read(appNotificationControllerProvider)?.notification.message,
+      AppNotificationMessage.cloudSkillSyncOff,
+    );
 
     // Once the action settles, the published state is the source of truth.
     await tester.runAsync(() async {

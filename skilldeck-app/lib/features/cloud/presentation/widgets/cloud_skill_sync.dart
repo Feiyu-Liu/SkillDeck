@@ -15,6 +15,8 @@ import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_note_review.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/l10n/l10n.dart';
+import 'package:skills_manager/shared/notifications/app_notification.dart';
+import 'package:skills_manager/shared/notifications/app_notification_controller.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 import 'package:skills_manager/shared/widgets/app_tooltip.dart';
 
@@ -154,7 +156,10 @@ final class CloudSkillSyncButton extends ConsumerStatefulWidget {
 
 final class _CloudSkillSyncButtonState
     extends ConsumerState<CloudSkillSyncButton> {
-  bool _changing = false;
+  /// Presses whose actions are still queued. The runtime runs them in order,
+  /// so the last press decides, and the button stays pressable meanwhile: an
+  /// action can wait behind an upload that is already running.
+  int _inFlight = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +180,6 @@ final class _CloudSkillSyncButtonState
     final canToggle =
         widget.enabled &&
         state.bootstrapCompleted &&
-        !_changing &&
         !conflict &&
         !state.starting.contains(id) &&
         status.status != CloudSkillSyncStatus.applying &&
@@ -200,7 +204,8 @@ final class _CloudSkillSyncButtonState
     bool enabled,
   ) async {
     final pending = ref.read(_pendingSyncProvider.notifier);
-    setState(() => _changing = true);
+    final notifications = ref.read(appNotificationControllerProvider.notifier);
+    setState(() => _inFlight++);
     pending.set(id, enabled);
     try {
       if (enabled && !await runtime.eligible(id)) {
@@ -215,14 +220,27 @@ final class _CloudSkillSyncButtonState
         }
       }
       if (!mounted || ref.read(cloudSyncRuntimeProvider) != runtime) return;
-      await runtime.runAction(
+      notifications.success(
+        enabled
+            ? AppNotificationMessage.cloudSkillSyncOn
+            : AppNotificationMessage.cloudSkillSyncOff,
+      );
+      final outcome = await runtime.runAction(
         (sync) => enabled ? sync.startSyncing(id) : sync.stopSyncing(id),
       );
+      if (!enabled && outcome is! SkillDeviceOnly && outcome is! SkillRemoved) {
+        notifications.warning(AppNotificationMessage.cloudSkillSyncFailed);
+      }
     } on Object {
-      // Account switches and stable stop notices are surfaced by the runtime.
+      // Account switches and stable stop notices are surfaced by the runtime;
+      // anything else leaves the Skill as it was.
+      if (ref.read(cloudSyncRuntimeProvider) == runtime &&
+          runtime.masterEnabled) {
+        notifications.warning(AppNotificationMessage.cloudSkillSyncFailed);
+      }
     } finally {
-      pending.set(id, null);
-      if (mounted) setState(() => _changing = false);
+      if (mounted) setState(() => _inFlight--);
+      if (!mounted || _inFlight == 0) pending.set(id, null);
     }
   }
 }

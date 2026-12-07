@@ -74,8 +74,7 @@ class AgentActivationGroupLabel extends StatelessWidget {
   });
   final bool showPath;
 
-  /// The detail page's form: a shared location shows one icon and its Agent
-  /// count instead of a row of logos, and paths start from `~`.
+  /// The detail page's form, whose paths start from `~`.
   final bool compact;
   final ActivationLocationGroup group;
 
@@ -85,28 +84,9 @@ class AgentActivationGroupLabel extends StatelessWidget {
     final location = compact
         ? homeRelativePath(group.location)
         : group.location;
-    final members = AppTooltip(
-      message: agents.map((t) => t.displayName).join(', '),
-      maxWidth: 420,
-      maxLines: null,
-      child: Container(
-        key: const Key('shared-agent-count'),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: AppCorners.smooth(
-          color: AppPalette.of(context).surfaceMuted,
-          radius: 6,
-        ),
-        child: Text(
-          context.l10n.workspaceSharedAgentCount(agents.length),
-          style: AppTypography.of(context).caption,
-        ),
-      ),
-    );
     return Row(
       children: [
-        if (compact && group.shared)
-          Icon(LucideIcons.boxes, size: 22, color: AppPalette.of(context).ink)
-        else if (group.shared && agents.isNotEmpty)
+        if (group.shared && agents.isNotEmpty)
           AppTooltip(
             message: agents.map((t) => t.displayName).join(', '),
             maxWidth: 420,
@@ -124,19 +104,9 @@ class AgentActivationGroupLabel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      activationAgentGroupTitle(context, group),
-                      style: AppTypography.of(context).subtitle,
-                    ),
-                  ),
-                  if (compact && group.shared && agents.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    members,
-                  ],
-                ],
+              Text(
+                activationAgentGroupTitle(context, group),
+                style: AppTypography.of(context).subtitle,
               ),
               if (showPath) ...[
                 const SizedBox(height: 3),
