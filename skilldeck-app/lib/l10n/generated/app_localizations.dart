@@ -694,18 +694,6 @@ abstract class AppLocalizations {
   /// **'Show again'**
   String get cloudShowAgain;
 
-  /// No description provided for @cloudNewDeviceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your synced Skills are ready'**
-  String get cloudNewDeviceTitle;
-
-  /// No description provided for @cloudNewDeviceSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose which Agents can use them on this device.'**
-  String get cloudNewDeviceSubtitle;
-
   /// No description provided for @cloudActivations.
   ///
   /// In en, this message translates to:
@@ -729,24 +717,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{skill} was disabled in {agent}'**
   String cloudActivationOff(String skill, String agent);
-
-  /// No description provided for @cloudActivationLoading.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading Agents…'**
-  String get cloudActivationLoading;
-
-  /// No description provided for @cloudActivateLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Later'**
-  String get cloudActivateLater;
-
-  /// No description provided for @cloudActivateSelected.
-  ///
-  /// In en, this message translates to:
-  /// **'Activate selected Skills'**
-  String get cloudActivateSelected;
 
   /// No description provided for @commonClose.
   ///
@@ -3590,6 +3560,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recovery is complete.'**
   String get notificationFinalizationRecovered;
+
+  /// No description provided for @notificationSyncedSkillsNotActivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Your synced Skills are on this Mac. To use one in an Agent, turn it on from its Skill page.'**
+  String get notificationSyncedSkillsNotActivated;
 
   /// No description provided for @workspaceFinalizationRetryTitle.
   ///

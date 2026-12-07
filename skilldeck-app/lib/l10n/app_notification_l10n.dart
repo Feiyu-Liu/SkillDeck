@@ -123,6 +123,8 @@ String _localizeMessage(
   AppNotificationMessage.updateCheckUnsupported =>
     l10n.notificationUpdateCheckUnsupported,
   AppNotificationMessage.updateCheckFailed => l10n.updatesCheckFailed,
+  AppNotificationMessage.syncedSkillsNotActivated =>
+    l10n.notificationSyncedSkillsNotActivated,
   AppNotificationMessage.updateCheckResolutionRequired =>
     l10n.notificationUpdateCheckResolutionRequired,
   AppNotificationMessage.updateCandidateAbandoned =>
