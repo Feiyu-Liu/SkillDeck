@@ -127,6 +127,8 @@ final class CloudSyncRuntime {
     this.saveNotes,
     this.saveActivations,
     this.purge,
+    this.savePendingUploads,
+    Set<String> pendingUploads = const {},
     this.masterEnabled = true,
     bool remoteOff = false,
     bool rebaselineTagsOnStart = false,
@@ -138,7 +140,8 @@ final class CloudSyncRuntime {
        _onSignInRequired = onSignInRequired,
        _rebaselineTags = rebaselineTagsOnStart,
        _elapsed = elapsed ?? _monotonicClock(),
-       _createTimer = createTimer {
+       _createTimer = createTimer,
+       _pendingUploads = {...pendingUploads} {
     _notice = remoteOff ? CloudSyncNotice.remoteOff : null;
     _snapshot = CloudSyncState(accountId: accountId, notice: _notice);
     _scheduler = FeedCheckScheduler(
@@ -182,6 +185,26 @@ final class CloudSyncRuntime {
   Timer? _retryExpiry;
 
   bool masterEnabled;
+
+  /// Skills this Device asked to upload whose upload has not started yet.
+  ///
+  /// Persisted so that an App restart or runtime replacement resumes the
+  /// remaining uploads after the next bootstrap instead of dropping them.
+  final Set<String> _pendingUploads;
+  final Future<void> Function(Set<String>)? savePendingUploads;
+  Future<void> _pendingSave = Future.value();
+  bool _resumeScheduled = false;
+
+  void _savePending() {
+    final save = savePendingUploads;
+    // Disabling purges the saved list; never write it back afterwards.
+    if (save == null || !masterEnabled) return;
+    final value = Set<String>.unmodifiable(_pendingUploads);
+    _pendingSave = _pendingSave.then(
+      (_) => save(value).catchError((Object _) {}),
+    );
+  }
+
   final Future<void> Function(int)? saveEpoch;
   final Future<void> Function(bool remote)? purge;
   final Future<void> Function(bool)? saveNotes;
@@ -248,6 +271,7 @@ final class CloudSyncRuntime {
       return true;
     });
     if (!enabled) return false;
+    _resumeScheduled = true;
     // Each upload already runs in the same queue. Bootstrap gets the first
     // opportunity to link matching Skills before the upload eligibility check.
     // The caller does not wait for the uploads: they report progress through
@@ -287,6 +311,7 @@ final class CloudSyncRuntime {
   void remoteEpochChanged() {
     if (_stopped || !masterEnabled) return;
     masterEnabled = false;
+    _pendingUploads.clear();
     _stop();
     final drained = _tail;
     _tail = _remoteCleanup = drained.then((_) async {
@@ -298,6 +323,7 @@ final class CloudSyncRuntime {
 
   Future<void> _disableLocally(bool remote) async {
     masterEnabled = false;
+    _pendingUploads.clear();
     _stop();
     await purge?.call(remote);
   }
@@ -392,11 +418,18 @@ final class CloudSyncRuntime {
 
   Future<Set<String>> startDeviceOnlySkills(Iterable<String> ids) async {
     if (_stopped || !masterEnabled) return ids.toSet();
-    final pending = ids.where((id) {
+    final requested = ids.toSet();
+    final pending = requested.where((id) {
       return !_snapshot.links.containsKey(id) &&
           _snapshot.skill(id).status == CloudSkillSyncStatus.deviceOnly &&
           _starting.add(id);
     }).toList();
+    final before = _pendingUploads.length;
+    final linked = requested.where(_snapshot.links.containsKey).toSet();
+    _pendingUploads
+      ..removeAll(linked)
+      ..addAll(pending);
+    if (linked.isNotEmpty || _pendingUploads.length != before) _savePending();
     if (pending.isEmpty) return {};
     final unstarted = <String>{};
     _publish(_snapshot.links, _snapshot.exclusions);
@@ -412,6 +445,8 @@ final class CloudSyncRuntime {
             }
             return reconciler.startSyncing(id);
           });
+          // Linked or deliberately skipped: either way nothing is left to do.
+          if (_pendingUploads.remove(id)) _savePending();
         } on Object {
           unstarted.add(id);
         }
@@ -520,10 +555,12 @@ final class CloudSyncRuntime {
         }
         if (result.retryAfter case final delay?) {
           _bootstrapped = true;
+          _resumePendingUploads();
           return FeedCheckResult.success(retryAfter: delay);
         }
       }
       _bootstrapped = true;
+      _resumePendingUploads();
     }
     // Workspace cursors also retry on reconnect or the next scheduled check.
     final local = await _reconciler.checkLocalChanges();
@@ -548,6 +585,29 @@ final class CloudSyncRuntime {
     _account(_reconciler.accountCondition ?? account);
     return local.followedBy(result);
   });
+
+  /// Restarts uploads an earlier runtime saved but did not get to.
+  ///
+  /// Runs outside the current queue item, so the caller must not await it.
+  void _resumePendingUploads() {
+    if (_resumeScheduled || _pendingUploads.isEmpty) return;
+    _resumeScheduled = true;
+    final saved = Set.of(_pendingUploads);
+    _initialUploads = Future(() async {
+      final local = await _enqueue(
+        () async => {
+          for (final skill in await _reconciler.workspace.listSkills())
+            skill.id,
+        },
+      );
+      final gone = saved.difference(local);
+      if (gone.isNotEmpty) {
+        _pendingUploads.removeAll(gone);
+        _savePending();
+      }
+      await startDeviceOnlySkills(saved.intersection(local));
+    }).catchError((Object _) {});
+  }
 
   void _respectRetryAfter(Duration? delay) {
     if (delay == null) return;

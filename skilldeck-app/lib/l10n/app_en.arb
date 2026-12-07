@@ -1184,6 +1184,7 @@
   "cloudThisDevice": "Skills only on this device",
   "cloudDeviceCount": "{count} Skills stay on this Mac.",
   "cloudView": "View",
+  "cloudSyncAll": "Sync All",
   "cloudQuotaUsage": "{used} of {limit} used",
   "cloudQuotaUpgrade": "Upgrade",
   "cloudUsage": "{size} used"

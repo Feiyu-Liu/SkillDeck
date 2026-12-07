@@ -196,6 +196,98 @@ void main() {
     expect(service.requests.any((r) => r.path.endsWith('/head')), isTrue);
   });
 
+  test('enable saves the initial uploads until each one starts', () async {
+    final service = FakeCloudService();
+    addTearDown(service.client.close);
+    final local = FakeSyncWorkspace();
+    final first = local.seed(
+      source: PortableSource.git(locator: 'https://example.invalid/first'),
+      name: 'first',
+    );
+    final second = local.seed(
+      source: PortableSource.git(locator: 'https://example.invalid/second'),
+      name: 'second',
+    );
+    final release = Completer<void>();
+    service.beforeRequest = (request) async {
+      if (request.url.path.endsWith('/head')) await release.future;
+    };
+    final saved = <Set<String>>[];
+    final runtime = await _runtime(
+      service,
+      session: service.session('owner'),
+      workspace: local,
+      masterEnabled: false,
+      savePendingUploads: (ids) async => saved.add(ids),
+    );
+    expect(await runtime.enable(1, true, [first.id, second.id]), isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(saved.first, {first.id, second.id});
+    release.complete();
+    await runtime.initialUploads.timeout(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    expect(saved.last, isEmpty);
+  });
+
+  test('a restarted runtime resumes saved uploads after bootstrap', () async {
+    final service = FakeCloudService();
+    addTearDown(service.client.close);
+    final local = FakeSyncWorkspace();
+    final skill = local.seed(
+      source: PortableSource.git(locator: 'https://example.invalid/skill'),
+      name: 'skill',
+    );
+    final saved = <Set<String>>[];
+    final runtime = await _runtime(
+      service,
+      session: service.session('owner'),
+      workspace: local,
+      pendingUploads: {skill.id, 'deleted-skill'},
+      savePendingUploads: (ids) async => saved.add(ids),
+    );
+    final linked = runtime.watch().firstWhere(
+      (state) => state.links[skill.id]?.lineageId != null,
+    );
+    runtime.start();
+    await linked.timeout(const Duration(seconds: 10));
+    await runtime.initialUploads.timeout(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    expect(saved.last, isEmpty);
+  });
+
+  test('turning sync off elsewhere drops the saved uploads', () async {
+    final service = FakeCloudService();
+    addTearDown(service.client.close);
+    final local = FakeSyncWorkspace();
+    final skill = local.seed(
+      source: PortableSource.git(locator: 'https://example.invalid/skill'),
+      name: 'skill',
+    );
+    final release = Completer<void>();
+    service.beforeRequest = (request) async {
+      if (request.url.path.endsWith('/head')) await release.future;
+    };
+    final saved = <Set<String>>[];
+    var purged = false;
+    final runtime = await _runtime(
+      service,
+      session: service.session('owner'),
+      workspace: local,
+      masterEnabled: false,
+      purge: (_) async => purged = true,
+      savePendingUploads: (ids) async => saved.add(ids),
+    );
+    expect(await runtime.enable(1, true, [skill.id]), isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final writes = saved.length;
+    runtime.remoteEpochChanged();
+    release.complete();
+    await runtime.initialUploads.timeout(const Duration(seconds: 10));
+    await runtime.close();
+    expect(purged, isTrue);
+    expect(saved.length, writes);
+  });
+
   test(
     'disabled notes and tags skip metadata traffic while content synchronizes',
     () async {
@@ -732,6 +824,8 @@ Future<CloudSyncRuntime> _runtime(
   Duration Function()? elapsed,
   bool rebaselineTagsOnStart = false,
   bool masterEnabled = true,
+  Set<String> pendingUploads = const {},
+  Future<void> Function(Set<String>)? savePendingUploads,
 }) async {
   final directory = await Directory.systemTemp.createTemp('sync-runtime-');
   addTearDown(() => directory.delete(recursive: true));
@@ -755,6 +849,8 @@ Future<CloudSyncRuntime> _runtime(
     elapsed: elapsed,
     rebaselineTagsOnStart: rebaselineTagsOnStart,
     masterEnabled: masterEnabled,
+    pendingUploads: pendingUploads,
+    savePendingUploads: savePendingUploads,
     onSignInRequired:
         onSignInRequired ?? () => fail('Sign-in required unexpectedly'),
   );

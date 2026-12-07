@@ -1125,6 +1125,7 @@
   "cloudThisDevice": "仅此设备的 Skill",
   "cloudDeviceCount": "{count} 个 Skill 不同步到其他设备。",
   "cloudView": "查看",
+  "cloudSyncAll": "全部同步",
   "cloudQuotaUsage": "已用 {used}，共 {limit}",
   "cloudQuotaUpgrade": "升级",
   "cloudUsage": "已用 {size}"

@@ -3667,6 +3667,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudView => 'View';
 
   @override
+  String get cloudSyncAll => 'Sync All';
+
+  @override
   String cloudQuotaUsage(Object limit, Object used) {
     return '$used of $limit used';
   }

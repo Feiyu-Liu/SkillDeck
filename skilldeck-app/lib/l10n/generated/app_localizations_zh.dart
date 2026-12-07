@@ -3328,6 +3328,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudView => '查看';
 
   @override
+  String get cloudSyncAll => '全部同步';
+
+  @override
   String cloudQuotaUsage(Object limit, Object used) {
     return '已用 $used，共 $limit';
   }
