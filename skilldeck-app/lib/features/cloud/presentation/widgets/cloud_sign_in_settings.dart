@@ -339,10 +339,15 @@ class _AccountPlan extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 280),
-          child: AppProgressBar(
-            key: const Key('cloud-quota-bar'),
-            progress: limit <= 0 ? 1 : size / limit,
-            color: warning ? warningColor : null,
+          // The column aligns its children to the start, so without a full
+          // width the track would shrink to the filled part.
+          child: SizedBox(
+            width: double.infinity,
+            child: AppProgressBar(
+              key: const Key('cloud-quota-bar'),
+              progress: limit <= 0 ? 1 : size / limit,
+              color: warning ? warningColor : null,
+            ),
           ),
         ),
       ],
