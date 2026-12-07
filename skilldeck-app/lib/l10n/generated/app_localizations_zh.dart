@@ -150,13 +150,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncToggle => '同步到其他设备';
 
   @override
-  String get notificationCloudSkillSyncOn => '已开启同步，上传后其他设备就会收到这个 Skill。';
+  String get notificationCloudSkillSyncOn => '已开启此 Skill 的同步';
 
   @override
-  String get notificationCloudSkillSyncOff => '已关闭同步，这个 Skill 只保留在这台 Mac 上。';
+  String get notificationCloudSkillSyncOff => '已关闭此 Skill 的同步';
 
   @override
-  String get notificationCloudSkillSyncFailed => '未能更改这个 Skill 的同步设置，请稍后再试。';
+  String get notificationCloudSkillSyncFailed => '无法更改此 Skill 的同步设置';
 
   @override
   String get cloudSyncStop => '停止同步到其他设备';

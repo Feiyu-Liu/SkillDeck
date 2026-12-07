@@ -255,9 +255,11 @@ void main() {
       masterEnabled: false,
     );
     final seen = <({String name, bool upload, int current, int total})?>[];
-    final subscription = runtime.watch().listen(
-      (state) => seen.add(state.transfer),
-    );
+    final startingAtSecond = <Set<String>>[];
+    final subscription = runtime.watch().listen((state) {
+      seen.add(state.transfer);
+      if (state.transfer?.current == 2) startingAtSecond.add(state.starting);
+    });
     addTearDown(subscription.cancel);
     expect(await runtime.enable(1, true, [first.id, second.id]), isTrue);
     await runtime.initialUploads.timeout(const Duration(seconds: 10));
@@ -270,6 +272,9 @@ void main() {
       {(1, 2), (2, 2)},
     );
     expect(seen.last, isNull);
+    // The first Skill is released once its own upload settles.
+    expect(startingAtSecond, isNotEmpty);
+    expect(startingAtSecond, everyElement(isNot(contains(first.id))));
   });
 
   test('a restarted runtime resumes saved uploads after bootstrap', () async {
