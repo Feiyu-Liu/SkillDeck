@@ -153,6 +153,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncToggle => 'Sync to other devices';
 
   @override
+  String get notificationCloudSkillSyncOn =>
+      'Sync turned on. Other devices get this Skill once it uploads.';
+
+  @override
+  String get notificationCloudSkillSyncOff =>
+      'Sync turned off. This Skill stays on this Mac only.';
+
+  @override
+  String get notificationCloudSkillSyncFailed =>
+      'Couldn\'t change this Skill\'s sync. Try again later.';
+
+  @override
   String get cloudSyncStop => 'Stop syncing to other devices';
 
   @override
@@ -630,11 +642,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workspaceSource => 'SOURCE';
-
-  @override
-  String workspaceSharedAgentCount(int count) {
-    return '$count Agents';
-  }
 
   @override
   String workspaceAgentsEnabled(int enabled, int total) {

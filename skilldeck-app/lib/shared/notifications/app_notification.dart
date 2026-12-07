@@ -41,6 +41,9 @@ enum AppNotificationMessage {
   operationCancelled,
   completedWithWarnings,
   syncedSkillsNotActivated,
+  cloudSkillSyncOn,
+  cloudSkillSyncOff,
+  cloudSkillSyncFailed,
 }
 
 final class AppNotification {

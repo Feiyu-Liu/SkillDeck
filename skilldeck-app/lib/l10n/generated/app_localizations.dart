@@ -364,6 +364,24 @@ abstract class AppLocalizations {
   /// **'Sync to other devices'**
   String get cloudSyncToggle;
 
+  /// No description provided for @notificationCloudSkillSyncOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync turned on. Other devices get this Skill once it uploads.'**
+  String get notificationCloudSkillSyncOn;
+
+  /// No description provided for @notificationCloudSkillSyncOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync turned off. This Skill stays on this Mac only.'**
+  String get notificationCloudSkillSyncOff;
+
+  /// No description provided for @notificationCloudSkillSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change this Skill\'s sync. Try again later.'**
+  String get notificationCloudSkillSyncFailed;
+
   /// No description provided for @cloudSyncStop.
   ///
   /// In en, this message translates to:
@@ -1221,12 +1239,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'SOURCE'**
   String get workspaceSource;
-
-  /// No description provided for @workspaceSharedAgentCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} Agents'**
-  String workspaceSharedAgentCount(int count);
 
   /// No description provided for @workspaceAgentsEnabled.
   ///

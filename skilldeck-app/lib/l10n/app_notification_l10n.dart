@@ -125,6 +125,11 @@ String _localizeMessage(
   AppNotificationMessage.updateCheckFailed => l10n.updatesCheckFailed,
   AppNotificationMessage.syncedSkillsNotActivated =>
     l10n.notificationSyncedSkillsNotActivated,
+  AppNotificationMessage.cloudSkillSyncOn => l10n.notificationCloudSkillSyncOn,
+  AppNotificationMessage.cloudSkillSyncOff =>
+    l10n.notificationCloudSkillSyncOff,
+  AppNotificationMessage.cloudSkillSyncFailed =>
+    l10n.notificationCloudSkillSyncFailed,
   AppNotificationMessage.updateCheckResolutionRequired =>
     l10n.notificationUpdateCheckResolutionRequired,
   AppNotificationMessage.updateCandidateAbandoned =>

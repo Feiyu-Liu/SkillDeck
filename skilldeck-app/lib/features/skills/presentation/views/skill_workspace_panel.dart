@@ -519,7 +519,8 @@ class _DetailHeader extends StatelessWidget {
       key: const Key('skill-property-card'),
       clipBehavior: Clip.antiAlias,
       decoration: AppCorners.smooth(
-        color: palette.propertyCardBackground,
+        // Matches the description card on the preview tab.
+        color: palette.surfaceMuted,
         radius: AppRadii.dialog,
       ),
       child: Column(
@@ -1905,7 +1906,7 @@ class _ActivationsBodyState extends ConsumerState<_ActivationsBody> {
             key: const Key('activation-card'),
             clipBehavior: Clip.antiAlias,
             decoration: AppCorners.smooth(
-              color: AppPalette.of(context).propertyCardBackground,
+              color: AppPalette.of(context).surfaceMuted,
               radius: AppRadii.dialog,
             ),
             child: Column(
@@ -2179,7 +2180,8 @@ class _Pill extends StatelessWidget {
     final palette = AppPalette.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: AppCorners.smooth(color: palette.surfaceMuted, radius: 6),
+      // Sits on the muted Agents card.
+      decoration: AppCorners.smooth(color: palette.surface, radius: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
