@@ -367,19 +367,19 @@ abstract class AppLocalizations {
   /// No description provided for @notificationCloudSkillSyncOn.
   ///
   /// In en, this message translates to:
-  /// **'Sync turned on. Other devices get this Skill once it uploads.'**
+  /// **'Sync turned on for this Skill.'**
   String get notificationCloudSkillSyncOn;
 
   /// No description provided for @notificationCloudSkillSyncOff.
   ///
   /// In en, this message translates to:
-  /// **'Sync turned off. This Skill stays on this Mac only.'**
+  /// **'Sync turned off for this Skill.'**
   String get notificationCloudSkillSyncOff;
 
   /// No description provided for @notificationCloudSkillSyncFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t change this Skill\'s sync. Try again later.'**
+  /// **'Couldn\'t change sync for this Skill.'**
   String get notificationCloudSkillSyncFailed;
 
   /// No description provided for @cloudSyncStop.

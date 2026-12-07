@@ -153,16 +153,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncToggle => 'Sync to other devices';
 
   @override
-  String get notificationCloudSkillSyncOn =>
-      'Sync turned on. Other devices get this Skill once it uploads.';
+  String get notificationCloudSkillSyncOn => 'Sync turned on for this Skill.';
 
   @override
-  String get notificationCloudSkillSyncOff =>
-      'Sync turned off. This Skill stays on this Mac only.';
+  String get notificationCloudSkillSyncOff => 'Sync turned off for this Skill.';
 
   @override
   String get notificationCloudSkillSyncFailed =>
-      'Couldn\'t change this Skill\'s sync. Try again later.';
+      'Couldn\'t change sync for this Skill.';
 
   @override
   String get cloudSyncStop => 'Stop syncing to other devices';

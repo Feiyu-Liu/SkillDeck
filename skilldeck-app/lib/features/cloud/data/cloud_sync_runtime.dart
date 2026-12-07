@@ -473,6 +473,10 @@ final class CloudSyncRuntime {
           unstarted.add(id);
         }
         _batchDone++;
+        // Release each Skill as soon as its own upload settles, so its sync
+        // control works again without waiting for the rest of the batch.
+        _starting.remove(id);
+        _publish(_snapshot.links, _snapshot.exclusions);
       }
     } finally {
       _starting.removeAll(pending);
