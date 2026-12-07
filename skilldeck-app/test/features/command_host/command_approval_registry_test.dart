@@ -578,6 +578,9 @@ void main() {
       expect(tag.data, {
         'dryRun': true,
         'tag': 'Testing',
+        'tags': [
+          {'name': 'Testing', 'assignedSkillCount': 1},
+        ],
         'assignedSkillCount': 1,
       });
       expect(h.presenter.requests, isEmpty);
@@ -615,6 +618,126 @@ void main() {
       });
     },
   );
+
+  test('tag batch dry run counts a Skill carrying both tags once', () {
+    scenario((h) {
+      h.repo.current = testSnapshot(
+        skills: [
+          testSkill(tags: ['tag-1', 'tag-2']),
+          testSkill(id: 'skill-2', slot: 'beta', tags: ['tag-2']),
+        ],
+      );
+      final result = h.finish(
+        h.run('tag delete', {
+          'tags': ['daRT', 'testing', 'Dart'],
+          'dryRun': true,
+        }),
+      );
+      expect(result.ok, isTrue);
+      expect(result.data, {
+        'dryRun': true,
+        'tags': [
+          {'name': 'Dart', 'assignedSkillCount': 2},
+          {'name': 'Testing', 'assignedSkillCount': 1},
+        ],
+        'assignedSkillCount': 2,
+      });
+      expect(h.presenter.requests, isEmpty);
+      expect(h.repo.calls, isEmpty);
+    });
+  });
+
+  test('unmatched tag deletion selectors never request approval', () {
+    scenario((h) {
+      final names = h.finish(
+        h.run('tag delete', {
+          'tags': ['Testing', 'Missing', 'mISSING', 'Gone'],
+        }),
+      );
+      expect(names.error?.code, 'tagNotFound');
+      expect(names.error?.details, {
+        'missing': ['Missing', 'Gone'],
+      });
+      final prefix = h.finish(h.run('tag delete', {'prefix': 'absent-'}));
+      expect(prefix.error?.code, 'tagNotFound');
+      expect(h.presenter.requests, isEmpty);
+      expect(h.repo.calls, isEmpty);
+    });
+  });
+
+  test('tag deletion requires exactly one valid selector', () {
+    scenario((h) {
+      for (final args in <Map<String, Object?>>[
+        {},
+        {'tags': []},
+        {
+          'tags': ['Testing', ' '],
+        },
+        {
+          'tags': ['Testing', 1],
+        },
+        {'tag': ' '},
+        {'prefix': ' '},
+        {
+          'tags': ['Testing'],
+          'prefix': 'Test',
+        },
+        {'tag': null, 'prefix': 'Test'},
+        {
+          'tag': 'Testing',
+          'tags': ['Dart'],
+        },
+      ]) {
+        expect(h.finish(h.run('tag delete', args)).error?.code, 'usage');
+      }
+      expect(h.presenter.requests, isEmpty);
+      expect(h.repo.calls, isEmpty);
+    });
+  });
+
+  for (final (args, orderedIds) in [
+    (
+      {
+        'tags': ['Test C', 'TEST A', 'test c', 'Test B'],
+      },
+      ['tag-c', 'tag-a', 'tag-b'],
+    ),
+    ({'prefix': 'tEsT '}, ['tag-a', 'tag-b', 'tag-c']),
+  ]) {
+    test('one approval deletes the selected tags in order for $args', () {
+      scenario((h) {
+        h.repo.current = _batchTagSnapshot();
+        final running = h.run('tag delete', args);
+        expect(
+          (h.presenter.requests.single.subject as CommandApprovalDeleteTags)
+              .tagIds,
+          orderedIds,
+        );
+        expect(h.repo.calls, isEmpty);
+        h.approve(7);
+        final result = h.finish(running);
+        expect(result.ok, isTrue);
+        expect(result.data['deletedCount'], 3);
+        expect(result.data['requestedCount'], 3);
+        expect(h.repo.calls, [for (final id in orderedIds) 'tag delete $id']);
+      });
+    });
+  }
+
+  test('tag batch stops after the second deletion fails', () {
+    scenario((h) {
+      h.repo.current = _batchTagSnapshot();
+      h.repo.failures[2] = WorkspaceErrorCode.ioFailure;
+      final running = h.run('tag delete', {'prefix': 'test '});
+      h.approve(7);
+      final result = h.finish(running);
+      expect(result.ok, isFalse);
+      expect(result.error?.code, 'ioFailure');
+      expect(result.data['deletedCount'], 1);
+      expect(result.data['requestedCount'], 3);
+      expect(h.repo.calls, ['tag delete tag-a', 'tag delete tag-b']);
+    });
+  });
 
   for (final approve in [true, false]) {
     test(
@@ -659,6 +782,26 @@ void main() {
     });
   });
 }
+
+SkillsWorkspaceSnapshot _batchTagSnapshot() => SkillsWorkspaceSnapshot(
+  revision: 7,
+  projectRoots: const [],
+  skills: const [],
+  personalTags: [
+    for (final (id, name) in [
+      ('tag-c', 'Test C'),
+      ('tag-a', 'Test A'),
+      ('tag-b', 'test B'),
+      ('tag-other', 'Other'),
+    ])
+      WorkspacePersonalTag(
+        id: id,
+        name: name,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      ),
+  ],
+);
 
 final class _Harness {
   _Harness(this.time) {

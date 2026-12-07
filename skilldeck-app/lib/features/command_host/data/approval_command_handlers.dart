@@ -45,7 +45,8 @@ Map<String, CommandHostHandler> approvalCommandHandlers({
       late final int seconds;
       late final bool dryRun;
       SkillSelection? selection;
-      String? tagName;
+      List<String> tagNames = const [];
+      String? tagPrefix;
       String? id;
       try {
         final allowed = control
@@ -54,7 +55,13 @@ Map<String, CommandHostHandler> approvalCommandHandlers({
                 'dryRun',
                 'wait',
                 'approvalTimeout',
-                if (command == 'remove') 'selection' else 'tag',
+                if (command == 'remove')
+                  'selection'
+                else ...[
+                  'tag',
+                  'tags',
+                  'prefix',
+                ],
               };
         if (args.keys.any((k) => !allowed.contains(k))) {
           throw const FormatException();
@@ -72,8 +79,29 @@ Map<String, CommandHostHandler> approvalCommandHandlers({
             args['selection'] as Map<String, Object?>,
           );
         } else {
-          tagName = (args['tag'] as String).trim();
-          if (tagName.isEmpty) throw const FormatException();
+          final selectors = [
+            for (final key in ['tag', 'tags', 'prefix'])
+              if (args.containsKey(key)) (key, args[key]),
+          ];
+          switch (selectors) {
+            case [('tag', final String name)] when name.trim().isNotEmpty:
+              tagNames = [name.trim()];
+            case [('tags', final List names)]
+                when names.isNotEmpty &&
+                    names.every(
+                      (name) => name is String && name.trim().isNotEmpty,
+                    ):
+              tagNames = [for (final name in names.cast<String>()) name.trim()];
+            case [('prefix', final String prefix)]
+                when prefix.trim().isNotEmpty:
+              tagPrefix = prefix.toLowerCase();
+            default:
+              return CommandResult.failure(
+                command,
+                'usage',
+                'Provide tag names or a tag prefix.',
+              );
+          }
         }
       } on Object {
         throw const SkillSelectionFailure('usage');
@@ -92,26 +120,67 @@ Map<String, CommandHostHandler> approvalCommandHandlers({
         throw const SkillSelectionFailure('workspaceUnavailable');
       }
       if (command == 'tag delete') {
-        final tag = current.personalTags
-            .where((t) => t.name.toLowerCase() == tagName!.toLowerCase())
-            .firstOrNull;
-        if (tag == null) throw const SkillSelectionFailure('tagNotFound');
+        final tagsByName = {
+          for (final tag in current.personalTags) tag.name.toLowerCase(): tag,
+        };
+        final requestedNames = <String, String>{};
+        for (final name in tagNames) {
+          requestedNames.putIfAbsent(name.toLowerCase(), () => name);
+        }
+        final names = tagPrefix == null
+            ? requestedNames.keys
+            : (tagsByName.keys
+                  .where((name) => name.startsWith(tagPrefix!))
+                  .toList()
+                ..sort());
+        final missing = [
+          for (final name in names)
+            if (!tagsByName.containsKey(name)) requestedNames[name]!,
+        ];
+        if (names.isEmpty || missing.isNotEmpty) {
+          return CommandResult(
+            ok: false,
+            command: command,
+            error: CommandError(
+              code: 'tagNotFound',
+              message: 'No Personal Tag matches the requested name or prefix.',
+              details: {if (missing.isNotEmpty) 'missing': missing},
+            ),
+          );
+        }
+        final tags = [for (final name in names) tagsByName[name]!];
+        final tagIds = tags.map((tag) => tag.id).toSet();
         if (dryRun) {
+          final assigned = {for (final id in tagIds) id: <WorkspaceSkillId>{}};
+          final assignedSkills = <WorkspaceSkillId>{};
+          for (final skill in current.skills) {
+            for (final id in skill.personalTagIds) {
+              final skills = assigned[id];
+              if (skills == null) continue;
+              skills.add(skill.id);
+              assignedSkills.add(skill.id);
+            }
+          }
           return CommandResult(
             ok: true,
             command: command,
             data: {
               'dryRun': true,
-              'tag': tag.name,
-              'assignedSkillCount': current.skills
-                  .where((s) => s.personalTagIds.contains(tag.id))
-                  .length,
+              'tags': [
+                for (final tag in tags)
+                  {
+                    'name': tag.name,
+                    'assignedSkillCount': assigned[tag.id]!.length,
+                  },
+              ],
+              if (tags.length == 1) 'tag': tags.single.name,
+              'assignedSkillCount': assignedSkills.length,
             },
           );
         }
         return registry.request(
           command: command,
-          subject: CommandApprovalDeleteTags(tagIds: [tag.id]),
+          subject: CommandApprovalDeleteTags(tagIds: tagIds.toList()),
           items: const [],
           timeout: timeout,
         );

@@ -44,7 +44,7 @@ void main() {
       ]);
       expect(deletion.command, 'tag delete');
       expect(deletion.requestArguments, {
-        'tag': 'Testing',
+        'tags': ['Testing'],
         'dryRun': true,
         'wait': 30,
         'approvalTimeout': 600,
@@ -59,6 +59,20 @@ void main() {
       );
     },
   );
+
+  test('tag delete accepts repeated names or a prefix', () {
+    expect(parse(['tag', 'delete', 'Dart', 'Testing']).requestArguments, {
+      'tags': ['Dart', 'Testing'],
+      'dryRun': false,
+      'wait': 30,
+      'approvalTimeout': 90,
+    });
+    expect(
+      parse(['tag', 'delete', '--prefix', 'T48-', '--wait', '5'])
+          .requestArguments,
+      {'prefix': 'T48-', 'dryRun': false, 'wait': 5, 'approvalTimeout': 90},
+    );
+  });
 
   test('approval commands operate by id without a Skill selection', () {
     for (final action in ['wait', 'status', 'cancel']) {
@@ -83,7 +97,9 @@ void main() {
       for (final args in [
         ['remove'],
         ['tag', 'delete'],
-        ['tag', 'delete', 'a', 'b'],
+        ['tag', 'delete', 'a', '--prefix', 'a'],
+        ['tag', 'delete', '--prefix', ' '],
+        ['tag', 'delete', 'a', ' '],
         ['approvals'],
         ['approvals', 'wait'],
         ['approvals', 'status', 'a', 'b'],
@@ -202,6 +218,84 @@ void main() {
     );
     expect(text, contains('Testing would be deleted'));
     expect(text, contains('3 Skills would be unassigned'));
+  });
+
+  test('human batch dry run lists names for at most ten tags', () {
+    final names = List.generate(11, (i) => 'Tag ${i + 1}');
+    for (final count in [10, 11]) {
+      final text = renderHumanResult(
+        CommandResult(
+          ok: true,
+          command: 'tag delete',
+          data: {
+            'dryRun': true,
+            'assignedSkillCount': 2,
+            'tags': [
+              for (final name in names.take(count))
+                {'name': name, 'assignedSkillCount': 1},
+            ],
+          },
+        ),
+      );
+      expect(text.split('\n'), [
+        '$count tags would be deleted; 2 Skills would be unassigned (dry run, nothing changed).',
+        if (count == 10) ...names.take(count),
+      ]);
+    }
+  });
+
+  test('human tag batch success includes deleted count', () {
+    expect(
+      renderHumanResult(
+        CommandResult(
+          ok: true,
+          command: 'tag delete',
+          data: const {'deletedCount': 3, 'requestedCount': 3},
+        ),
+      ),
+      '3 tags deleted.',
+    );
+  });
+
+  test('partial tag deletion prints the summary and the error', () async {
+    final deletion = CommandResult(
+      ok: false,
+      command: 'tag delete',
+      data: const {'deletedCount': 1, 'requestedCount': 3},
+      error: CommandError(code: 'ioFailure', message: 'Deletion failed.'),
+    );
+    for (final resume in [false, true]) {
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final response = resume
+          ? CommandResult(
+              ok: false,
+              command: 'approvals wait',
+              data: {'result': deletion.toJson()},
+              error: deletion.error,
+            )
+          : deletion;
+      expect(
+        await runSkilldeck(
+          resume
+              ? ['approvals', 'wait', 'id']
+              : ['tag', 'delete', 'a', 'b', 'c'],
+          environment: const {'HOME': '/unused'},
+          isWindows: false,
+          cwd: '/work',
+          out: out,
+          err: err,
+          interrupts: const Stream.empty(),
+          appLauncher: AppLauncher(
+            runDirectory: '/unused',
+            connect: ({timeout}) async => _Connection(response),
+          ),
+        ),
+        1,
+      );
+      expect(out.toString(), 'Deleted 1 of 3 tags; stopped at an error.\n');
+      expect(err.toString(), 'Deletion failed.\n');
+    }
   });
 
   test('pending response exits 5 with the exact human resume message', () async {

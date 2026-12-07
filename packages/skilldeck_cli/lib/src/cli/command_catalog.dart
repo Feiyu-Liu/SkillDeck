@@ -411,7 +411,7 @@ final commandCatalog = <String, Map<String, Object?>>{
     },
   },
   'tag': {
-    'description': 'Add, remove, or rename Personal Tags.',
+    'description': 'Assign, unassign, rename, or delete Personal Tags.',
     'arguments': <Object?>[],
     'flags': commonFlags,
     'subcommands': {
@@ -433,11 +433,23 @@ final commandCatalog = <String, Map<String, Object?>>{
           },
         },
       'delete': {
-        'description': 'Delete a Personal Tag after approval in SkillDeck. Dry run returns the tag and assigned Skill count.',
+        'description': 'Delete Personal Tags with one approval in SkillDeck. Pass names or --prefix. Dry run shows matching tags and how many Skills would be unassigned.',
         'arguments': [
-          {'name': 'name', 'type': 'string', 'required': true},
+          {
+            'name': 'name',
+            'type': 'string',
+            'required': false,
+            'repeatable': true,
+          },
         ],
-        'flags': {...commonFlags, ...destructiveFlags},
+        'flags': {
+          ...commonFlags,
+          ...destructiveFlags,
+          'prefix': {
+            'type': 'string',
+            'description': 'Match all tag names starting with this text, ignoring case. Omit positional names.',
+          },
+        },
       },
       'rename': {
         'description': 'Rename one Personal Tag.',

@@ -254,11 +254,24 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
     return localRelative ? paths.normalize(paths.absolute(source)) : source;
   }
 
-  if (approvalControl || command == 'tag delete') {
+  if (approvalControl) {
     if (leaf.rest.length != 1 || leaf.rest.single.trim().isEmpty) {
       throw const FormatException();
     }
-    request[approvalControl ? 'id' : 'tag'] = leaf.rest.single;
+    request['id'] = leaf.rest.single;
+  } else if (command == 'tag delete') {
+    final names = leaf.rest;
+    final prefix = leaf.option('prefix');
+    if (names.isEmpty == (prefix == null) ||
+        names.any((name) => name.trim().isEmpty) ||
+        prefix != null && prefix.trim().isEmpty) {
+      throw const FormatException();
+    }
+    if (prefix == null) {
+      request['tags'] = names;
+    } else {
+      request['prefix'] = prefix;
+    }
   } else if (command == 'install') {
     if (leaf.rest.length != 1 || leaf.rest.single.trim().isEmpty) {
       throw const FormatException();

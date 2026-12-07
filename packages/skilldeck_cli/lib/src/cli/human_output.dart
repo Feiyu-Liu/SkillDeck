@@ -17,11 +17,32 @@ String renderHumanResult(
     }
   }
   if (result.error?.code == 'approvalPending') return result.error!.message;
-  if (result.command == 'tag delete' && result.ok) {
+  if (result.command == 'tag delete') {
+    final requested = result.data['requestedCount'];
+    final deleted = result.data['deletedCount'];
+    if (!result.ok) {
+      if (requested is int &&
+          deleted is int &&
+          deleted > 0 &&
+          deleted < requested) {
+        return 'Deleted $deleted of $requested tags; stopped at an error.';
+      }
+      return '';
+    }
     if (result.data['dryRun'] == true) {
+      final tags = result.data['tags'];
+      if (tags is List && tags.length > 1) {
+        return [
+          '${tags.length} tags would be deleted; '
+              '${result.data['assignedSkillCount']} Skills would be unassigned (dry run, nothing changed).',
+          if (tags.length <= 10)
+            for (final tag in tags.cast<Map>()) _plain('${tag['name']}'),
+        ].join('\n');
+      }
       return 'Tag ${_plain('${result.data['tag']}')} would be deleted; '
           '${result.data['assignedSkillCount']} Skills would be unassigned (dry run, nothing changed).';
     }
+    if (deleted is int && deleted > 1) return '$deleted tags deleted.';
     return result.data['outcome'] == 'committedFinalizationPending'
         ? 'Tag deleted, cleanup pending.'
         : 'Tag deleted.';
