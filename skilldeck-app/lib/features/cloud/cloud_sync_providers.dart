@@ -137,6 +137,7 @@ final class CloudSyncRuntimeController
           );
           final prefs = SharedPreferencesAsync();
           final epochKey = 'agent_skills.cloud.epoch.$scope';
+          final pendingUploadsKey = 'agent_skills.cloud.pending_uploads.$scope';
           final savedEpoch = await prefs.getInt(epochKey);
           if (!_active(epoch)) return;
           CloudSyncRuntime? skillRuntime;
@@ -252,8 +253,15 @@ final class CloudSyncRuntimeController
               await store.clearAccount(clearScope: false);
               await prefs.setInt(epochKey, value);
             },
+            savePendingUploads: (ids) =>
+                prefs.setStringList(pendingUploadsKey, ids.toList()),
+            pendingUploads: {
+              if (savedEpoch != null && savedEpoch > 0)
+                ...?await prefs.getStringList(pendingUploadsKey),
+            },
             purge: (remote) async {
               await prefs.setInt(epochKey, remote ? -1 : 0);
+              await prefs.remove(pendingUploadsKey);
               await store.clearAccount();
               if (_active(epoch)) restart();
             },

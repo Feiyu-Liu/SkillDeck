@@ -15,6 +15,7 @@ import 'package:skills_manager/features/cloud/resource_sync_providers.dart';
 import 'package:skills_manager/features/resources/resource_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
+import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/shared/widgets/app_dialog.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
@@ -443,6 +444,21 @@ class _DeviceOnlyRow extends ConsumerStatefulWidget {
 
 class _DeviceOnlyRowState extends ConsumerState<_DeviceOnlyRow> {
   bool open = false;
+
+  bool get _canStart =>
+      widget.sync.bootstrapCompleted &&
+      widget.sync.starting.isEmpty &&
+      widget.sync.notice != CloudSyncNotice.stopped;
+
+  void _startAll(List<WorkspaceSkill> skills) {
+    final runtime = ref.read(cloudSyncRuntimeProvider);
+    if (runtime == null || runtime.accountId != widget.sync.accountId) return;
+    // Ineligible Skills stay on this Mac; each one asks on its own toggle.
+    unawaited(
+      runtime.startDeviceOnlySkills([for (final s in skills) s.id.value]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final skills =
@@ -462,10 +478,24 @@ class _DeviceOnlyRowState extends ConsumerState<_DeviceOnlyRow> {
         SettingsRow(
           title: context.l10n.cloudThisDevice,
           description: context.l10n.cloudDeviceCount(skills.length),
-          trailing: AppButton(
-            label: context.l10n.cloudView,
-            size: NeoButtonSize.small,
-            onPressed: () => setState(() => open = !open),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.sm,
+            children: [
+              if (skills.isNotEmpty)
+                AppButton(
+                  key: const Key('cloud-sync-all'),
+                  label: context.l10n.cloudSyncAll,
+                  size: NeoButtonSize.small,
+                  loading: widget.sync.starting.isNotEmpty,
+                  onPressed: _canStart ? () => _startAll(skills) : null,
+                ),
+              AppButton(
+                label: context.l10n.cloudView,
+                size: NeoButtonSize.small,
+                onPressed: () => setState(() => open = !open),
+              ),
+            ],
           ),
         ),
         if (open) ...[

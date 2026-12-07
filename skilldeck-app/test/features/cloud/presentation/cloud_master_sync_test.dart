@@ -195,6 +195,40 @@ void main() {
     },
   );
 
+  testWidgets('Sync All starts every Skill kept on this Mac', (tester) async {
+    final fixture = _Fixture();
+    final first = fixture.add('first');
+    final second = fixture.add('second');
+    await fixture.signIn('owner');
+    final states = StreamController<CloudSyncState>();
+    await tester.pumpWidget(fixture.app(states: states.stream));
+    await tester.pumpAndSettle();
+    states.add(
+      const CloudSyncState(
+        accountId: 'owner',
+        running: true,
+        bootstrapCompleted: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 Skills stay on this Mac.'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('cloud-sync-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cloud-sync-all')));
+    await tester.runAsync(() async {
+      final linked = fixture.runtime.watch().firstWhere(
+        (sync) => sync.links.keys.toSet().containsAll([
+          first.id.value,
+          second.id.value,
+        ]),
+      );
+      await linked.timeout(const Duration(seconds: 10));
+    });
+    expect(fixture.creates, 2);
+    await states.close();
+    await fixture.close(tester);
+  });
+
   testWidgets('scope counts and cross-filter search use the same catalog', (
     tester,
   ) async {

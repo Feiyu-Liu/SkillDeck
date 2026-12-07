@@ -6057,6 +6057,12 @@ abstract class AppLocalizations {
   /// **'View'**
   String get cloudView;
 
+  /// No description provided for @cloudSyncAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync All'**
+  String get cloudSyncAll;
+
   /// No description provided for @cloudQuotaUsage.
   ///
   /// In en, this message translates to:
