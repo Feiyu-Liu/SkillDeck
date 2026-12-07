@@ -352,7 +352,9 @@ void main() {
     await tester.pumpAndSettle();
     final toggle = find.byKey(const Key('cloud-sync-toggle'));
     AppIconButton button() => tester.widget<AppIconButton>(toggle);
+    final palette = AppPalette.of(tester.element(toggle));
     expect(button().icon, LucideIcons.cloudOff);
+    expect(button().foregroundColor, palette.textSecondary);
     expect(button().tooltip, 'Sync to other devices');
     expect(find.text('Device Only'), findsOneWidget);
 
@@ -361,6 +363,7 @@ void main() {
     await tester.tap(toggle);
     await tester.pump();
     expect(button().icon, LucideIcons.cloudUpload);
+    expect(button().foregroundColor, palette.info);
     expect(button().tooltip, 'Stop syncing to other devices');
     expect(find.text('Waiting to Upload'), findsOneWidget);
     final container = ProviderScope.containerOf(tester.element(toggle));
