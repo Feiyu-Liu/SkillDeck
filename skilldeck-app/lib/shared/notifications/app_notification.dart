@@ -40,6 +40,7 @@ enum AppNotificationMessage {
   updateCandidateAbandoned,
   operationCancelled,
   completedWithWarnings,
+  syncedSkillsNotActivated,
 }
 
 final class AppNotification {

@@ -317,12 +317,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudShowAgain => '重新显示';
 
   @override
-  String get cloudNewDeviceTitle => '你同步的 Skill 已就绪';
-
-  @override
-  String get cloudNewDeviceSubtitle => '选择这台设备上哪些 Agent 可以使用它们。';
-
-  @override
   String get cloudActivations => 'Agent 启用状态';
 
   @override
@@ -338,15 +332,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String cloudActivationOff(String skill, String agent) {
     return '$skill 已在 $agent 中停用';
   }
-
-  @override
-  String get cloudActivationLoading => '正在加载 Agent…';
-
-  @override
-  String get cloudActivateLater => '稍后';
-
-  @override
-  String get cloudActivateSelected => '启用所选 Skills';
 
   @override
   String get commonClose => '关闭';
@@ -1898,6 +1883,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notificationFinalizationRecovered => '恢复已完成。';
+
+  @override
+  String get notificationSyncedSkillsNotActivated =>
+      '同步来的 Skill 已在这台 Mac 上。要在 Agent 中使用，请在 Skill 详情页启用。';
 
   @override
   String get workspaceFinalizationRetryTitle => '恢复需要处理';

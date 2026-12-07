@@ -339,13 +339,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudShowAgain => 'Show again';
 
   @override
-  String get cloudNewDeviceTitle => 'Your synced Skills are ready';
-
-  @override
-  String get cloudNewDeviceSubtitle =>
-      'Choose which Agents can use them on this device.';
-
-  @override
   String get cloudActivations => 'Agent activation';
 
   @override
@@ -361,15 +354,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String cloudActivationOff(String skill, String agent) {
     return '$skill was disabled in $agent';
   }
-
-  @override
-  String get cloudActivationLoading => 'Loading Agents…';
-
-  @override
-  String get cloudActivateLater => 'Later';
-
-  @override
-  String get cloudActivateSelected => 'Activate selected Skills';
 
   @override
   String get commonClose => 'Close';
@@ -2042,6 +2026,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationFinalizationRecovered => 'Recovery is complete.';
+
+  @override
+  String get notificationSyncedSkillsNotActivated =>
+      'Your synced Skills are on this Mac. To use one in an Agent, turn it on from its Skill page.';
 
   @override
   String get workspaceFinalizationRetryTitle => 'Recovery needs attention';

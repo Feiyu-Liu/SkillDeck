@@ -25,7 +25,7 @@ import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/features/store/presentation/store_deep_link.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
-import 'package:skills_manager/features/cloud/presentation/widgets/cloud_new_device_step.dart';
+import 'package:skills_manager/features/cloud/presentation/widgets/cloud_new_device_notice.dart';
 import 'package:skills_manager/features/command_host/presentation/command_host_providers.dart';
 import 'package:skills_manager/features/self_update/self_update_providers.dart';
 import 'package:skills_manager/features/skills/workspace_snapshot_providers.dart';
@@ -192,7 +192,7 @@ class _SkillsManagerAppState extends ConsumerState<SkillsManagerApp>
                       ),
                       if (Platform.isMacOS) const StoreDeepLinkHost(),
                       const _CloudSyncNoticeBanner(),
-                      const CloudNewDeviceStep(),
+                      const CloudNewDeviceNotice(),
                       if (finalization.canRetry)
                         _WorkspaceFinalizationRetryBanner(
                           recovering: finalization.isRecovering,
