@@ -518,10 +518,11 @@ class _DetailHeader extends StatelessWidget {
     return Container(
       key: const Key('skill-property-card'),
       clipBehavior: Clip.antiAlias,
+      // Matches the cards of the App's Settings.
       decoration: AppCorners.smooth(
-        // Matches the description card on the preview tab.
-        color: palette.surfaceMuted,
-        radius: AppRadii.dialog,
+        color: palette.surfaceSubtle,
+        radius: AppRadii.lg,
+        side: BorderSide(color: palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1905,9 +1906,11 @@ class _ActivationsBodyState extends ConsumerState<_ActivationsBody> {
           Container(
             key: const Key('activation-card'),
             clipBehavior: Clip.antiAlias,
+            // Matches the cards of the App's Settings.
             decoration: AppCorners.smooth(
-              color: AppPalette.of(context).surfaceMuted,
-              radius: AppRadii.dialog,
+              color: AppPalette.of(context).surfaceSubtle,
+              radius: AppRadii.lg,
+              side: BorderSide(color: AppPalette.of(context).border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
