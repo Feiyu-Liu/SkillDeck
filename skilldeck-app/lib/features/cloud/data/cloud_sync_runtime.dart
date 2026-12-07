@@ -170,6 +170,11 @@ final class CloudSyncRuntime {
   final _updates = StreamController<CloudSyncState>.broadcast();
   final _applying = <String>{};
   final _starting = <String>{};
+
+  /// Progress of the device-only uploads [startDeviceOnlySkills] started:
+  /// each Skill runs as its own queued action, so the count spans them.
+  int _batchTotal = 0;
+  int _batchDone = 0;
   final _installed = <String>{};
   Future<void> _tail = Future.value();
   Future<void>? _closeFuture;
@@ -369,8 +374,24 @@ final class CloudSyncRuntime {
 
   ({String name, bool upload, int current, int total})? _transfer;
   void transfer(String name, bool upload) {
-    final current = (_transfer?.current ?? 0) + 1;
-    final total = _starting.isEmpty ? current : _starting.length;
+    if (upload && _batchTotal > 0) {
+      final current = _batchDone + 1;
+      _transfer = (
+        name: name,
+        upload: true,
+        current: current,
+        total: _batchTotal < current ? current : _batchTotal,
+      );
+      _publish(_snapshot.links, _snapshot.exclusions);
+      return;
+    }
+    final previous = _transfer;
+    final current =
+        (previous == null || previous.upload != upload || _batchTotal > 0
+            ? 0
+            : previous.current) +
+        1;
+    final total = current;
     _transfer = (
       name: name,
       upload: upload,
@@ -432,6 +453,7 @@ final class CloudSyncRuntime {
     if (linked.isNotEmpty || _pendingUploads.length != before) _savePending();
     if (pending.isEmpty) return {};
     final unstarted = <String>{};
+    _batchTotal += pending.length;
     _publish(_snapshot.links, _snapshot.exclusions);
     try {
       for (final id in pending) {
@@ -450,9 +472,14 @@ final class CloudSyncRuntime {
         } on Object {
           unstarted.add(id);
         }
+        _batchDone++;
       }
     } finally {
       _starting.removeAll(pending);
+      if (_starting.isEmpty) {
+        _batchTotal = _batchDone = 0;
+        _transfer = null;
+      }
       _publish(_snapshot.links, _snapshot.exclusions);
     }
     return unstarted;
@@ -497,7 +524,9 @@ final class CloudSyncRuntime {
               ? workspace.withActivationPass(work)
               : work();
         });
-        _transfer = null;
+        // Between a batch's Skills the line keeps the batch's progress
+        // instead of falling back to the synced count.
+        if (_batchTotal == 0 || _transfer?.upload != true) _transfer = null;
         await _refresh();
         return result;
       } on StateError catch (error) {

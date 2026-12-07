@@ -229,6 +229,49 @@ void main() {
     expect(saved.last, isEmpty);
   });
 
+  test('batch uploads count across Skills without dropping progress', () async {
+    final service = FakeCloudService();
+    addTearDown(service.client.close);
+    final local = FakeSyncWorkspace();
+    final first = local.seed(
+      source: PortableSource.git(locator: 'https://example.invalid/first'),
+      name: 'first',
+    );
+    final second = local.seed(
+      source: PortableSource.git(locator: 'https://example.invalid/second'),
+      name: 'second',
+    );
+    late final CloudSyncRuntime runtime;
+    service.beforeRequest = (request) async {
+      // Stands in for the API's upload progress callback.
+      if (request.method == 'PUT') {
+        runtime.transfer(request.url.pathSegments[2], true);
+      }
+    };
+    runtime = await _runtime(
+      service,
+      session: service.session('owner'),
+      workspace: local,
+      masterEnabled: false,
+    );
+    final seen = <({String name, bool upload, int current, int total})?>[];
+    final subscription = runtime.watch().listen(
+      (state) => seen.add(state.transfer),
+    );
+    addTearDown(subscription.cancel);
+    expect(await runtime.enable(1, true, [first.id, second.id]), isTrue);
+    await runtime.initialUploads.timeout(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    final firstShown = seen.indexWhere((transfer) => transfer != null);
+    final during = seen.sublist(firstShown, seen.length - 1);
+    expect(during, everyElement(isNotNull));
+    expect(
+      {for (final transfer in during) (transfer!.current, transfer.total)},
+      {(1, 2), (2, 2)},
+    );
+    expect(seen.last, isNull);
+  });
+
   test('a restarted runtime resumes saved uploads after bootstrap', () async {
     final service = FakeCloudService();
     addTearDown(service.client.close);
