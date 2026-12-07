@@ -5031,6 +5031,30 @@ abstract class AppLocalizations {
   /// **'Delete tag'**
   String get commandLineApprovalConfirmDeleteTag;
 
+  /// No description provided for @commandLineApprovalDeleteTagsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The command line wants to delete {count} tags'**
+  String commandLineApprovalDeleteTagsTitle(int count);
+
+  /// No description provided for @commandLineApprovalConfirmDeleteTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} tags'**
+  String commandLineApprovalConfirmDeleteTags(int count);
+
+  /// No description provided for @commandLineApprovalTagsWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The tags are removed from {count, plural, =1{1 Skill} other{{count} Skills}}. This can’t be undone.'**
+  String commandLineApprovalTagsWarning(int count);
+
+  /// No description provided for @commandLineApprovalTagUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by {count, plural, =1{1 Skill} other{{count} Skills}}'**
+  String commandLineApprovalTagUsage(int count);
+
   /// No description provided for @commandLineApprovalReplaceSourceTitle.
   ///
   /// In en, this message translates to:

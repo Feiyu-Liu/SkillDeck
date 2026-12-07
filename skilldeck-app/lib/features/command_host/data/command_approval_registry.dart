@@ -337,6 +337,9 @@ final class CommandApprovalRegistry {
     if (subject is CommandApprovalReplaceSource) {
       return _executeReplacement(entry, subject, revision);
     }
+    if (subject is CommandApprovalDeleteTags) {
+      return _executeTagDeletion(entry, subject);
+    }
     final report = subject is CommandApprovalRemoveSkills
         ? activity?.begin(
             command: 'remove',
@@ -359,7 +362,7 @@ final class CommandApprovalRegistry {
           skillIds: skillIds.map(WorkspaceSkillId.new).toSet(),
           expectedRevision: revision,
         ),
-        CommandApprovalDeleteTag(:final tagId) => repo.deletePersonalTag(tagId),
+        CommandApprovalDeleteTags() ||
         CommandApprovalReplaceSource() ||
         CommandApprovalRemoveResource() => throw StateError('Unreachable'),
       };
@@ -409,6 +412,63 @@ final class CommandApprovalRegistry {
           },
       ],
       data: {'dryRun': false, 'outcome': outcome},
+      error: error,
+    );
+  }
+
+  /// Deletes the approved tags in order and stops at the first failure.
+  ///
+  /// Each deletion is its own Workspace transaction, so tags deleted before a
+  /// failure stay deleted; the result reports how many were.
+  Future<CommandResult> _executeTagDeletion(
+    _Approval entry,
+    CommandApprovalDeleteTags subject,
+  ) async {
+    var deleted = 0;
+    var outcome = 'succeeded';
+    CommandError? error;
+    final repo = _repository();
+    for (final tagId in subject.tagIds) {
+      try {
+        final completion = await entry.cancellation.complete(
+          repo.deletePersonalTag(tagId),
+        );
+        switch (completion) {
+          case WorkspaceCompleted():
+          case WorkspaceCommittedPending():
+            deleted++;
+            if (completion is WorkspaceCommittedPending) {
+              outcome = 'committedFinalizationPending';
+            }
+            continue;
+          case WorkspaceFailed(:final failure):
+            final code = failure.code == WorkspaceErrorCode.personalTagNotFound
+                ? 'tagNotFound'
+                : failure.code.name;
+            outcome = code == 'operationCancelled' ? 'cancelled' : 'failed';
+            error = CommandError(
+              code: code,
+              message: 'The operation could not be completed.',
+            );
+        }
+      } on Object {
+        outcome = 'failed';
+        error = CommandError(
+          code: 'operationFailed',
+          message: 'The operation could not be completed.',
+        );
+      }
+      break;
+    }
+    return CommandResult(
+      ok: error == null,
+      command: entry.command,
+      data: {
+        'dryRun': false,
+        'outcome': outcome,
+        'deletedCount': deleted,
+        'requestedCount': subject.tagIds.length,
+      },
       error: error,
     );
   }

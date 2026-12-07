@@ -40,11 +40,19 @@ Future<int> runSkilldeck(
         ),
       );
     } else if (!result.ok) {
+      final terminal = result.data['result'];
       if (result.results.isNotEmpty ||
           result.error?.code == 'ambiguousSource' ||
           result.error?.code == 'ambiguousResource' ||
           result.error?.code == 'waitTimedOut') {
         out.writeln(renderHumanResult(result, arguments: requestArguments));
+      } else if (result.command == 'tag delete' &&
+              result.data.containsKey('deletedCount') ||
+          (result.command.startsWith('approvals ') &&
+              terminal is Map &&
+              terminal['command'] == 'tag delete')) {
+        final summary = renderHumanResult(result, arguments: requestArguments);
+        if (summary.isNotEmpty) out.writeln(summary);
       }
       err.writeln(result.error!.message);
     } else {

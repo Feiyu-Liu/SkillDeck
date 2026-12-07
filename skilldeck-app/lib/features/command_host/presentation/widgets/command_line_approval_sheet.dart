@@ -99,16 +99,37 @@ class CommandLineApprovalSheet extends ConsumerWidget {
               ),
             ),
         ];
-      case CommandApprovalDeleteTag(:final tagId):
+      case CommandApprovalDeleteTags(:final tagIds):
         revision = snapshot!.revision;
-        final tag = snapshot.findPersonalTag(tagId);
+        final ids = tagIds.toSet();
         final count = snapshot.skills
-            .where((skill) => skill.personalTagIds.contains(tagId))
+            .where((skill) => skill.personalTagIds.any(ids.contains))
             .length;
-        title = l10n.commandLineApprovalDeleteTagTitle(tag?.name ?? tagId);
-        confirmLabel = l10n.commandLineApprovalConfirmDeleteTag;
-        warning = l10n.commandLineApprovalTagWarning(count);
-        targets = const [];
+        String nameOf(String id) => snapshot.findPersonalTag(id)?.name ?? id;
+        if (tagIds.length == 1) {
+          title = l10n.commandLineApprovalDeleteTagTitle(nameOf(tagIds.single));
+          confirmLabel = l10n.commandLineApprovalConfirmDeleteTag;
+          warning = l10n.commandLineApprovalTagWarning(count);
+          targets = const [];
+        } else {
+          title = l10n.commandLineApprovalDeleteTagsTitle(tagIds.length);
+          confirmLabel = l10n.commandLineApprovalConfirmDeleteTags(
+            tagIds.length,
+          );
+          warning = l10n.commandLineApprovalTagsWarning(count);
+          targets = [
+            for (final id in tagIds)
+              _Target(
+                icon: LucideIcons.tag,
+                name: nameOf(id),
+                effect: l10n.commandLineApprovalTagUsage(
+                  snapshot.skills
+                      .where((skill) => skill.personalTagIds.contains(id))
+                      .length,
+                ),
+              ),
+          ];
+        }
       case CommandApprovalReplaceSource(:final items):
         revision = snapshot!.revision;
         title = l10n.commandLineApprovalReplaceSourceTitle(items.length);
@@ -137,9 +158,9 @@ class CommandLineApprovalSheet extends ConsumerWidget {
       sections: [
         if (targets.isNotEmpty)
           AppDialogSection(
-            title: request.subject is CommandApprovalRemoveSkills
-                ? l10n.commandLineApprovalRemoveSection
-                : l10n.commandLineApprovalReplaceSection,
+            title: request.subject is CommandApprovalReplaceSource
+                ? l10n.commandLineApprovalReplaceSection
+                : l10n.commandLineApprovalRemoveSection,
             child: Column(
               key: const Key('command-line-approval-targets'),
               children: [
@@ -320,17 +341,22 @@ class _ReplaceSourceRow extends StatelessWidget {
 }
 
 class _Target extends StatelessWidget {
-  const _Target({required this.name, required this.effect});
+  const _Target({
+    required this.name,
+    required this.effect,
+    this.icon = LucideIcons.package,
+  });
 
   final String name;
   final String effect;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10),
     child: Row(
       children: [
-        Icon(LucideIcons.package, size: 16, color: AppPalette.of(context).ink),
+        Icon(icon, size: 16, color: AppPalette.of(context).ink),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(

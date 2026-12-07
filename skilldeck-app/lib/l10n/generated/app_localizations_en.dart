@@ -2980,6 +2980,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandLineApprovalConfirmDeleteTag => 'Delete tag';
 
   @override
+  String commandLineApprovalDeleteTagsTitle(int count) {
+    return 'The command line wants to delete $count tags';
+  }
+
+  @override
+  String commandLineApprovalConfirmDeleteTags(int count) {
+    return 'Delete $count tags';
+  }
+
+  @override
+  String commandLineApprovalTagsWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Skills',
+      one: '1 Skill',
+    );
+    return 'The tags are removed from $_temp0. This can’t be undone.';
+  }
+
+  @override
+  String commandLineApprovalTagUsage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Skills',
+      one: '1 Skill',
+    );
+    return 'Used by $_temp0';
+  }
+
+  @override
   String commandLineApprovalReplaceSourceTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

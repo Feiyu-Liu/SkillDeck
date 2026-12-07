@@ -60,11 +60,13 @@ final class CommandApprovalReplaceSourceItem {
   final String candidateDeclaredName;
 }
 
-/// Deletion of one Personal Tag, which unassigns it from every Skill.
-final class CommandApprovalDeleteTag extends CommandApprovalSubject {
-  const CommandApprovalDeleteTag({required this.tagId});
+/// Deletion of Personal Tags, which unassigns each from every Skill.
+///
+/// One approval covers the whole batch; the tags are deleted in order.
+final class CommandApprovalDeleteTags extends CommandApprovalSubject {
+  const CommandApprovalDeleteTags({required this.tagIds});
 
-  final String tagId;
+  final List<String> tagIds;
 }
 
 @immutable
