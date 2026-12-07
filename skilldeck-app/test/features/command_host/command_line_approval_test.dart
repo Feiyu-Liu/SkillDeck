@@ -414,12 +414,48 @@ void main() {
       expect(await decision, isA<CommandApprovalApproved>());
     });
 
+    testWidgets('describes a batch tag deletion in one approval', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      final decision = controller().present(
+        CommandApprovalRequest(
+          id: 'ap_tags',
+          subject: const CommandApprovalDeleteTags(
+            tagIds: ['tag-1', 'tag-unused'],
+          ),
+          expiresAt: DateTime.utc(2026, 10, 20, 12, 10),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('The command line wants to delete 2 tags'),
+        findsOneWidget,
+      );
+      final targets = find.byKey(const Key('command-line-approval-targets'));
+      expect(
+        find.descendant(of: targets, matching: find.text('Testing')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: targets, matching: find.text('Used by 1 Skill')),
+        findsOneWidget,
+      );
+      expect(find.text('Delete 2 tags'), findsOneWidget);
+      expect(find.textContaining('removed from 1 Skill.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('command-line-approval-confirm')));
+      await tester.pumpAndSettle();
+      expect(await decision, isA<CommandApprovalApproved>());
+    });
+
     testWidgets('describes a tag deletion', (tester) async {
       await pumpHost(tester);
       controller().present(
         CommandApprovalRequest(
           id: 'ap_tag',
-          subject: const CommandApprovalDeleteTag(tagId: 'tag-1'),
+          subject: const CommandApprovalDeleteTags(tagIds: ['tag-1']),
           expiresAt: DateTime.utc(2026, 10, 20, 12, 10),
         ),
       );

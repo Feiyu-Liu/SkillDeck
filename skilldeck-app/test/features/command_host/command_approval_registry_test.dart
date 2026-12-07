@@ -623,9 +623,9 @@ void main() {
         scenario((h) {
           final running = h.run('tag delete', {'tag': 'Testing'});
           expect(
-            (h.presenter.requests.single.subject as CommandApprovalDeleteTag)
-                .tagId,
-            'tag-1',
+            (h.presenter.requests.single.subject as CommandApprovalDeleteTags)
+                .tagIds,
+            ['tag-1'],
           );
           expect(h.repo.calls, isEmpty);
           h.presenter.decide(

@@ -2741,6 +2741,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commandLineApprovalConfirmDeleteTag => '删除标签';
 
   @override
+  String commandLineApprovalDeleteTagsTitle(int count) {
+    return '命令行请求删除 $count 个标签';
+  }
+
+  @override
+  String commandLineApprovalConfirmDeleteTags(int count) {
+    return '删除 $count 个标签';
+  }
+
+  @override
+  String commandLineApprovalTagsWarning(int count) {
+    return '这些标签会从 $count 个 Skill 上移除，无法撤销。';
+  }
+
+  @override
+  String commandLineApprovalTagUsage(int count) {
+    return '用于 $count 个 Skill';
+  }
+
+  @override
   String commandLineApprovalReplaceSourceTitle(int count) {
     return '命令行请求更换 $count 个 Skill 的来源';
   }

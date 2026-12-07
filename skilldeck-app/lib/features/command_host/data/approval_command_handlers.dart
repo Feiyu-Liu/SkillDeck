@@ -111,7 +111,7 @@ Map<String, CommandHostHandler> approvalCommandHandlers({
         }
         return registry.request(
           command: command,
-          subject: CommandApprovalDeleteTag(tagId: tag.id),
+          subject: CommandApprovalDeleteTags(tagIds: [tag.id]),
           items: const [],
           timeout: timeout,
         );
