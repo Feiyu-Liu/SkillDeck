@@ -1507,8 +1507,8 @@ description: 缓存描述 ${skill.slotKey}
     final versionMeta = find.byKey(const Key('skill-version-meta'));
     final sourceTag = find.byKey(const Key('skill-source-kind-tag'));
     expect(
-      tester.getTopLeft(sourceMeta).dx,
-      lessThan(tester.getTopLeft(versionMeta).dx),
+      tester.getTopLeft(sourceMeta).dy,
+      lessThan(tester.getTopLeft(versionMeta).dy),
     );
     expect(sourceTag, findsOneWidget);
     expect(find.text('Git'), findsOneWidget);
@@ -2364,10 +2364,8 @@ title: Guide
     expect(tester.getSize(filePicker).width, greaterThan(120));
     expect(find.byKey(const Key('skill-description-card')), findsOneWidget);
     expect(tester.getSize(update), const Size.square(AppSizes.buttonHeight));
-    expect(
-      tester.getSize(replaceSource),
-      const Size.square(AppSizes.buttonHeight),
-    );
+    // Source replacement lives in the settings tab's property card.
+    expect(replaceSource, findsNothing);
     expect(tester.getSize(remove), const Size.square(AppSizes.buttonHeight));
     final languageSize = tester.getSize(language);
     expect(languageSize, const Size.square(AppSizes.buttonHeight));
@@ -2395,11 +2393,7 @@ title: Guide
       AppSpacing.sm,
     );
     expect(
-      tester.getTopLeft(replaceSource).dx - tester.getTopRight(remove).dx,
-      AppSpacing.sm,
-    );
-    expect(
-      tester.getTopLeft(language).dx - tester.getTopRight(replaceSource).dx,
+      tester.getTopLeft(language).dx - tester.getTopRight(remove).dx,
       AppSpacing.sm,
     );
     expect(
@@ -2427,6 +2421,14 @@ title: Guide
     expect(find.byKey(const Key('skill-description-card')), findsNothing);
     expect(find.text('VERSION'), findsOneWidget);
     expect(find.text('SOURCE'), findsOneWidget);
+    expect(replaceSource, findsOneWidget);
+    expect(
+      tester.getCenter(replaceSource).dy,
+      closeTo(
+        tester.getCenter(find.byKey(const Key('skill-source-meta'))).dy,
+        0.5,
+      ),
+    );
     final scopeSelector = find.byKey(const Key('detail-scope-selector'));
     expect(
       tester.getTopRight(scopeSelector).dx,
@@ -2436,7 +2438,7 @@ title: Guide
       tester
           .widget<AppButton>(find.byKey(const Key('detail-manage-agents')))
           .style,
-      NeoButtonVariant.primary,
+      NeoButtonVariant.ghost,
     );
     expect(
       tester.getCenter(find.byKey(const Key('detail-manage-agents'))).dx,
@@ -2615,6 +2617,10 @@ title: Guide
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(_findSkillSectionTab(LucideIcons.settings));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('replace-skill-source')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();
 
@@ -2656,6 +2662,10 @@ title: Guide
         initialLocation: '/installed/alpha',
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(_findSkillSectionTab(LucideIcons.settings));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();
@@ -2727,6 +2737,10 @@ title: Guide
         initialLocation: '/installed/alpha',
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(_findSkillSectionTab(LucideIcons.settings));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();
@@ -2809,6 +2823,10 @@ title: Guide
         initialLocation: '/installed/alpha',
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(_findSkillSectionTab(LucideIcons.settings));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('replace-skill-source')));
     await tester.pumpAndSettle();

@@ -13,6 +13,8 @@ import 'package:skills_manager/features/skills/presentation/widgets/activation_l
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:next_ui/next_ui.dart';
 
 void main() {
   for (final locale in ['en', 'zh']) {
@@ -325,10 +327,21 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: CupertinoPageScaffold(
-            child: CloudSkillSyncTile(
-              skillId: WorkspaceSkillId(skill.id),
-              enabled: true,
+          home: NeoButtonTheme(
+            data: SkillsButtonTheme.neo,
+            child: CupertinoPageScaffold(
+              child: Column(
+                children: [
+                  CloudSkillSyncButton(
+                    skillId: WorkspaceSkillId(skill.id),
+                    enabled: true,
+                  ),
+                  CloudSkillSyncTile(
+                    skillId: WorkspaceSkillId(skill.id),
+                    enabled: true,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -336,16 +349,19 @@ void main() {
     );
     await tester.pumpAndSettle();
     final toggle = find.byKey(const Key('cloud-sync-toggle'));
-    expect(tester.widget<AgentActivationSwitch>(toggle).on, isFalse);
+    AppIconButton button() => tester.widget<AppIconButton>(toggle);
+    expect(button().icon, LucideIcons.cloudOff);
+    expect(button().tooltip, 'Sync to other devices');
     expect(find.text('Device Only'), findsOneWidget);
 
     // Hold the runtime queue, as an in-flight Feed Check or upload would.
     final busy = runtime.runAction((_) => release.future);
     await tester.tap(toggle);
     await tester.pump();
-    expect(tester.widget<AgentActivationSwitch>(toggle).on, isTrue);
+    expect(button().icon, LucideIcons.cloudUpload);
+    expect(button().tooltip, 'Stop syncing to other devices');
     expect(find.text('Waiting to Upload'), findsOneWidget);
-    expect(tester.widget<AgentActivationSwitch>(toggle).onChanged, isNull);
+    expect(button().onPressed, isNull);
 
     // Once the action settles, the published state is the source of truth.
     await tester.runAsync(() async {
@@ -354,7 +370,21 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pumpAndSettle();
-    expect(tester.widget<AgentActivationSwitch>(toggle).on, isFalse);
+    expect(button().icon, LucideIcons.cloudOff);
+    expect(find.text('Device Only'), findsOneWidget);
+  });
+
+  test('home paths are shown from ~', () {
+    expect(
+      homeRelativePath('/Users/me/.claude/skills', home: '/Users/me'),
+      '~/.claude/skills',
+    );
+    expect(homeRelativePath('/Users/me', home: '/Users/me'), '~');
+    expect(
+      homeRelativePath('/Users/meg/.claude', home: '/Users/me'),
+      '/Users/meg/.claude',
+    );
+    expect(homeRelativePath('/project/.cursor', home: '/'), '/project/.cursor');
   });
 
   testWidgets(

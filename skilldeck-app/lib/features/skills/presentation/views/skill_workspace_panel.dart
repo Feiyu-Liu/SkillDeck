@@ -6,6 +6,8 @@ import 'package:skills_manager/features/skills/presentation/widgets/skill_source
 
 import 'package:skills_manager/features/command_host/presentation/command_line_activity.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_skill_sync.dart';
+import 'package:skills_manager/features/skills/presentation/widgets/skill_property_row.dart';
+import 'package:intl/intl.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_attention_actions.dart';
 import 'package:skills_manager/features/library/presentation/widgets/skill_tag_editor.dart';
 import 'package:skills_manager/features/skills/presentation/widgets/skill_scope_menu.dart';
@@ -234,10 +236,7 @@ class _SkillWorkspacePanelState extends ConsumerState<SkillWorkspacePanel> {
         AppRouteNames.removeSkill,
         pathParameters: {'skillId': skill.id.value},
       ),
-      onReplaceSource: () => context.pushNamed(
-        AppRouteNames.replaceSource,
-        pathParameters: {'skillId': skill.id.value},
-      ),
+      skillId: skill.id,
       translation: visibleTranslation,
       onCancelTranslation: () => unawaited(translationViewModel.cancel()),
       // A settled translation on screen toggles straight back to the original
@@ -265,10 +264,7 @@ class _SkillWorkspacePanelState extends ConsumerState<SkillWorkspacePanel> {
           title: skill.displayName,
           titleAccessory: Row(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              _SkillIntegrityLabel(status: workspaceSkill?.integrity),
-              CloudSkillSyncMark(skillId: skill.id),
-            ],
+            children: [_SkillIntegrityLabel(status: workspaceSkill?.integrity)],
           ),
           headerKey: const Key('skill-detail-header-column'),
           breadcrumbKey: const Key('skill-detail-breadcrumb'),
@@ -497,17 +493,102 @@ class _WorkspaceScrollView extends StatelessWidget {
 }
 
 class _DetailHeader extends StatelessWidget {
-  const _DetailHeader({required this.skill});
+  const _DetailHeader({
+    required this.skill,
+    required this.mutationsBlocked,
+    required this.operationRunning,
+    required this.onEditNote,
+  });
 
   final InstalledSkill skill;
+  final bool mutationsBlocked;
+  final bool operationRunning;
+  final VoidCallback onEditNote;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = AppPalette.of(context);
+    final typography = AppTypography.of(context);
     final version = skill.contentHash.length >= 8
         ? skill.contentHash.substring(0, 8)
         : skill.contentHash;
-
-    return _MetaBar(version: version, source: skill.source);
+    final installed = skill.currentRevision?.acquiredAt;
+    final source = skill.source;
+    return Container(
+      key: const Key('skill-property-card'),
+      clipBehavior: Clip.antiAlias,
+      decoration: AppCorners.smooth(
+        color: palette.propertyCardBackground,
+        radius: AppRadii.dialog,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SkillPropertyRow(
+            key: const Key('skill-source-meta'),
+            label: l10n.workspaceSource,
+            divider: false,
+            trailing: AppButton(
+              key: const Key('replace-skill-source'),
+              label: l10n.workspaceReplaceSource,
+              icon: LucideIcons.link2,
+              size: NeoButtonSize.small,
+              onPressed: operationRunning
+                  ? null
+                  : () => context.pushNamed(
+                      AppRouteNames.replaceSource,
+                      pathParameters: {'skillId': skill.id.value},
+                    ),
+            ),
+            child: Row(
+              children: [
+                if (source != null) ...[
+                  _SourceKindTag(kind: source.kind),
+                  const SizedBox(width: 4),
+                ],
+                Expanded(child: SkillSourceLinkValue(source: source)),
+              ],
+            ),
+          ),
+          SkillPropertyRow(
+            key: const Key('skill-version-meta'),
+            label: l10n.workspaceVersion,
+            child: Row(
+              children: [
+                Text(
+                  version,
+                  style: typography.mono.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: palette.textPrimary,
+                  ),
+                ),
+                if (installed != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '· ${l10n.workspaceInstalledOn(DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(installed.toLocal()))}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: typography.caption,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          CloudSkillSyncTile(
+            publishedAt: installed,
+            skillId: skill.id,
+            enabled: !mutationsBlocked,
+            onEditNote: onEditNote,
+            actions: mutationsBlocked
+                ? null
+                : CloudAttentionActions(skillId: skill.id),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -559,7 +640,7 @@ class _DetailActions extends StatelessWidget {
     required this.onCheckUpdate,
     required this.onUpdate,
     required this.onRemove,
-    required this.onReplaceSource,
+    required this.skillId,
     required this.translation,
     required this.onCancelTranslation,
     required this.onShowOriginal,
@@ -578,7 +659,7 @@ class _DetailActions extends StatelessWidget {
   final VoidCallback onCheckUpdate;
   final VoidCallback onUpdate;
   final VoidCallback onRemove;
-  final VoidCallback onReplaceSource;
+  final WorkspaceSkillId skillId;
   final SkillTranslationState? translation;
   final VoidCallback onCancelTranslation;
   final VoidCallback onShowOriginal;
@@ -603,6 +684,8 @@ class _DetailActions extends StatelessWidget {
               onPressed: onReviewDrift,
             ),
           ),
+        // Shows the Skill's sync status and turns its sync on or off.
+        CloudSkillSyncButton(skillId: skillId, enabled: !mutationsBlocked),
         // With a known available update the action widens into a labelled
         // pill that applies the update. In every other state -- including
         // notChecked, current, sourceUnavailable, updateUnsupported,
@@ -626,13 +709,6 @@ class _DetailActions extends StatelessWidget {
           foregroundColor: AppPalette.of(context).danger,
           buttonSize: NeoButtonSize.medium,
           onPressed: operations.operation.running ? null : onRemove,
-        ),
-        AppIconButton(
-          key: const Key('replace-skill-source'),
-          icon: LucideIcons.link2,
-          tooltip: l10n.workspaceReplaceSource,
-          buttonSize: NeoButtonSize.medium,
-          onPressed: operations.operation.running ? null : onReplaceSource,
         ),
         _TranslationMenuButton(
           key: const Key('skill-language-button'),
@@ -735,47 +811,6 @@ class _DescriptionCard extends StatelessWidget {
   }
 }
 
-class _MetaBar extends StatelessWidget {
-  const _MetaBar({required this.version, required this.source});
-
-  final String version;
-  final SkillSourceProvenance? source;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
-      decoration: AppCorners.smooth(
-        color: AppPalette.of(context).propertyCardBackground,
-        radius: AppRadii.dialog,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _MetaCol(
-              key: const Key('skill-source-meta'),
-              label: context.l10n.workspaceSource,
-              value: '',
-              valueWidget: SkillSourceLinkValue(source: source),
-              leading: source == null
-                  ? null
-                  : _SourceKindTag(kind: source!.kind),
-            ),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: _MetaCol(
-              key: const Key('skill-version-meta'),
-              label: context.l10n.workspaceVersion,
-              value: version,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SourceKindTag extends StatelessWidget {
   const _SourceKindTag({required this.kind});
 
@@ -817,56 +852,6 @@ class _SourceKindTag extends StatelessWidget {
           icon: icon,
         ),
       ),
-    );
-  }
-}
-
-class _MetaCol extends StatelessWidget {
-  const _MetaCol({
-    required this.label,
-    required this.value,
-    this.leading,
-    this.valueWidget,
-    super.key,
-  });
-
-  final String label;
-  final String value;
-  final Widget? leading;
-  final Widget? valueWidget;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: AppTypography.of(context).sectionLabel
-              .copyWith(color: AppPalette.of(context).textSecondary),
-        ),
-        const SizedBox(height: 7),
-        Row(
-          children: [
-            if (leading case final leading?) ...[
-              leading,
-              const SizedBox(width: 4),
-            ],
-            Expanded(
-              child:
-                  valueWidget ??
-                  Text(
-                    value,
-                    style: AppTypography.of(context).mono.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppPalette.of(context).textPrimary,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }
@@ -1841,29 +1826,35 @@ class _ActivationsBodyState extends ConsumerState<_ActivationsBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _DetailHeader(skill: skill),
-          CloudSkillSyncTile(
-            publishedAt: skill.currentRevision?.acquiredAt,
-            skillId: skill.id,
-            enabled: !widget.mutationsBlocked,
+          _DetailHeader(
+            skill: skill,
+            mutationsBlocked: widget.mutationsBlocked,
+            operationRunning: operationRunning,
             onEditNote: () => _noteEditor.currentState?.focus(),
           ),
-          if (!widget.mutationsBlocked)
-            CloudAttentionActions(skillId: skill.id),
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
+              Text(
+                context.l10n.workspaceActivateTargets,
+                style: AppTypography.of(context).sectionLabel
+                    .copyWith(color: AppPalette.of(context).textSecondary),
+              ),
+              const SizedBox(width: 8),
               Container(
-                width: 20,
-                height: 18,
-                alignment: Alignment.center,
+                key: const Key('activation-enabled-count'),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: AppCorners.smooth(
                   color: AppPalette.of(context).surfaceMuted,
-                  radius: 5,
+                  radius: 6,
                 ),
                 child: Text(
-                  '$enabledCount',
-                  style: AppTypography.of(context).sectionLabel,
+                  context.l10n.workspaceAgentsEnabled(
+                    enabledCount,
+                    groups.length,
+                  ),
+                  style: AppTypography.of(context).caption
+                      .copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
               const Spacer(),
@@ -1910,16 +1901,35 @@ class _ActivationsBodyState extends ConsumerState<_ActivationsBody> {
               context.l10n.workspaceActivateNoTargets,
               style: AppTypography.of(context).bodyMuted,
             ),
-          for (final group in groups) row(group),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.center,
-            child: AppButton(
-              key: const Key('detail-manage-agents'),
-              label: context.l10n.agentsManage,
-              icon: LucideIcons.settings2,
-              style: NeoButtonVariant.primary,
-              onPressed: () => showAgentManagementDialog(context),
+          Container(
+            key: const Key('activation-card'),
+            clipBehavior: Clip.antiAlias,
+            decoration: AppCorners.smooth(
+              color: AppPalette.of(context).propertyCardBackground,
+              radius: AppRadii.dialog,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, group) in groups.indexed)
+                  _RowDivider(show: index > 0, child: row(group)),
+                _RowDivider(
+                  show: groups.isNotEmpty,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Center(
+                      child: AppButton(
+                        key: const Key('detail-manage-agents'),
+                        label: context.l10n.agentsManage,
+                        icon: LucideIcons.slidersHorizontal,
+                        style: NeoButtonVariant.ghost,
+                        size: NeoButtonSize.small,
+                        onPressed: () => showAgentManagementDialog(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -2116,22 +2126,13 @@ class _ActivationGroupRow extends StatelessWidget {
         'activation-group-${target.scope.name}-'
         '${target.projectRootId ?? 'global'}-${target.location}',
       ),
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: AppPalette.of(context).border),
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
         children: [
-          Expanded(child: AgentActivationGroupLabel(group: group)),
-          const SizedBox(width: 12),
-          _Pill(
-            label: target.scope == WorkspaceScope.global
-                ? context.l10n.commonGlobal
-                : context.l10n.commonProject,
+          Expanded(
+            child: AgentActivationGroupLabel(group: group, compact: true),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
           if (activation != null)
             _Pill(
               label: activation!.mode == WorkspaceActivationMode.copy
@@ -2140,7 +2141,6 @@ class _ActivationGroupRow extends StatelessWidget {
               icon: activation!.mode == WorkspaceActivationMode.copy
                   ? LucideIcons.copy
                   : LucideIcons.link,
-              outlined: true,
             ),
           const SizedBox(width: 14),
           if (busy)
@@ -2169,44 +2169,52 @@ class _ActivationGroupRow extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.label, this.icon, this.outlined = false});
+  const _Pill({required this.label, this.icon});
 
   final String label;
   final IconData? icon;
-  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: AppCorners.smooth(
-        color: outlined
-            ? AppPalette.of(context).transparent
-            : AppPalette.of(context).surfaceMuted,
-        radius: 6,
-        side: outlined
-            ? BorderSide(color: AppPalette.of(context).borderStrong)
-            : BorderSide.none,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: AppCorners.smooth(color: palette.surfaceMuted, radius: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: AppPalette.of(context).textMuted),
+            Icon(icon, size: 12, color: palette.textMuted),
             const SizedBox(width: 5),
           ],
           Text(
             label,
-            style: outlined
-                ? AppTypography.of(context).mono
-                      .copyWith(color: AppPalette.of(context).textMuted)
-                : AppTypography.of(context).caption
-                      .copyWith(color: AppPalette.of(context).bodyContent),
+            style: AppTypography.of(context).mono
+                .copyWith(fontSize: 11, color: palette.textMuted),
           ),
         ],
       ),
     );
   }
+}
+
+/// A row of the Agents card, with the rule that separates it from the one
+/// above.
+class _RowDivider extends StatelessWidget {
+  const _RowDivider({required this.show, required this.child});
+
+  final bool show;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: show
+          ? Border(top: BorderSide(color: AppPalette.of(context).border))
+          : null,
+    ),
+    child: child,
+  );
 }
 
 // ── Remove dialog ─────────────────────────────────────────────────────────────

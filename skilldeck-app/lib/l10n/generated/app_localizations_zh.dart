@@ -150,6 +150,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncToggle => '同步到其他设备';
 
   @override
+  String get cloudSyncStop => '停止同步到其他设备';
+
+  @override
   String get cloudSyncDeviceOnly => '仅此设备';
 
   @override
@@ -593,6 +596,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get workspaceSource => '来源';
+
+  @override
+  String workspaceSharedAgentCount(int count) {
+    return '$count 个 Agent';
+  }
+
+  @override
+  String workspaceAgentsEnabled(int enabled, int total) {
+    return '已启用 $enabled / $total';
+  }
+
+  @override
+  String workspaceInstalledOn(String date) {
+    return '$date 安装';
+  }
+
+  @override
+  String get workspaceSync => '同步';
 
   @override
   String get workspaceReplaceSource => '更换来源';
