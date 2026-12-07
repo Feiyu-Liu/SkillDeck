@@ -9,6 +9,7 @@ import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_skill_sync.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
+import 'package:skills_manager/features/skills/presentation/widgets/activation_location_label.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
@@ -281,6 +282,80 @@ void main() {
       expect(edits, 2);
     },
   );
+
+  testWidgets('the sync toggle turns on as soon as it is pressed', (
+    tester,
+  ) async {
+    final service = FakeCloudService();
+    addTearDown(service.client.close);
+    final release = Completer<void>();
+    final local = FakeSyncWorkspace();
+    final skill = local.seed(
+      source: PortableSource.git(locator: 'https://example.invalid/skill'),
+      name: 'skill',
+    );
+    final runtime = CloudSyncRuntime(
+      accountId: 'account',
+      reconciler: Reconciler(
+        api: CloudApi(
+          client: service.client,
+          origin: CloudServiceOrigin.parse('https://cloud.example.test'),
+          sessions: InMemoryCloudSessionStore(),
+        ),
+        workspace: local,
+        state: InMemorySyncStateStore(),
+        scratchDirectory: '',
+      ),
+      diagnostics: AppDiagnostics.disabled(),
+      onSignInRequired: () {},
+    );
+    addTearDown(() => unawaited(runtime.close()));
+    final updates = StreamController<CloudSyncState>()
+      ..add(
+        const CloudSyncState(accountId: 'account', bootstrapCompleted: true),
+      );
+    addTearDown(() => unawaited(updates.close()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cloudSyncRuntimeProvider.overrideWithValue(runtime),
+          cloudSyncStateProvider.overrideWith((ref) => updates.stream),
+        ],
+        child: CupertinoApp(
+          locale: const Locale('en'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CupertinoPageScaffold(
+            child: CloudSkillSyncTile(
+              skillId: WorkspaceSkillId(skill.id),
+              enabled: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const Key('cloud-sync-toggle'));
+    expect(tester.widget<AgentActivationSwitch>(toggle).on, isFalse);
+    expect(find.text('Device Only'), findsOneWidget);
+
+    // Hold the runtime queue, as an in-flight Feed Check or upload would.
+    final busy = runtime.runAction((_) => release.future);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(tester.widget<AgentActivationSwitch>(toggle).on, isTrue);
+    expect(find.text('Waiting to Upload'), findsOneWidget);
+    expect(tester.widget<AgentActivationSwitch>(toggle).onChanged, isNull);
+
+    // Once the action settles, the published state is the source of truth.
+    await tester.runAsync(() async {
+      release.complete();
+      await busy;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+    expect(tester.widget<AgentActivationSwitch>(toggle).on, isFalse);
+  });
 
   testWidgets(
     'note review shows the third candidate and retains the chosen text on failure',
