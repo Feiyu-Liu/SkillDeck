@@ -119,6 +119,9 @@ final class CloudSkillSyncTile extends ConsumerStatefulWidget {
 final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
   bool _changing = false;
 
+  /// The value the person just chose, shown until the action settles.
+  bool? _pending;
+
   @override
   Widget build(BuildContext context) {
     final runtime = ref.watch(cloudSyncRuntimeProvider);
@@ -128,7 +131,11 @@ final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
     final state = ref.watch(cloudSyncStateProvider).value;
     if (state?.accountId != runtime.accountId) return const SizedBox.shrink();
     final id = widget.skillId.value;
-    final status = state!.skill(id);
+    final actual = state!.skill(id);
+    final status =
+        _pending == true && actual.status == CloudSkillSyncStatus.deviceOnly
+        ? (status: CloudSkillSyncStatus.waiting, attention: null)
+        : actual;
     final label = context.l10n.cloudSyncToggle;
     final metadata = state.metadataAttention[id];
     final conflict =
@@ -201,7 +208,7 @@ final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
                 : AgentActivationSwitch(
                     key: const Key('cloud-sync-toggle'),
                     label: label,
-                    on: state.links.containsKey(id),
+                    on: _pending ?? state.links.containsKey(id),
                     onChanged:
                         widget.enabled &&
                             state.bootstrapCompleted &&
@@ -223,7 +230,10 @@ final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
     String id,
     bool enabled,
   ) async {
-    setState(() => _changing = true);
+    setState(() {
+      _changing = true;
+      _pending = enabled;
+    });
     try {
       if (enabled && !await runtime.eligible(id)) {
         if (!mounted ||
@@ -243,7 +253,12 @@ final class _CloudSkillSyncTileState extends ConsumerState<CloudSkillSyncTile> {
     } on Object {
       // Account switches and stable stop notices are surfaced by the runtime.
     } finally {
-      if (mounted) setState(() => _changing = false);
+      if (mounted) {
+        setState(() {
+          _changing = false;
+          _pending = null;
+        });
+      }
     }
   }
 }
