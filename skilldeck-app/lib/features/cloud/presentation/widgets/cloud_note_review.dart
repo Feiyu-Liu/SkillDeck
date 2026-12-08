@@ -43,7 +43,8 @@ class CloudNoteReviewAction extends StatelessWidget {
     final l10n = context.l10n;
     if (attention.reason == MetadataAttentionReason.noteTooLarge) {
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        spacing: AppSpacing.xs,
         children: [
           Text(
             l10n.cloudNoteTooLarge,
@@ -59,7 +60,8 @@ class CloudNoteReviewAction extends StatelessWidget {
       );
     }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: AppSpacing.xs,
       children: [
         Text(
           l10n.cloudNoteConflict,

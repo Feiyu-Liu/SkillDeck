@@ -88,9 +88,11 @@ class _CloudAttentionActionsState extends ConsumerState<CloudAttentionActions> {
     if (actions.isEmpty) return const SizedBox.shrink();
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: AppSpacing.xs,
       children: [
         Wrap(
+          alignment: WrapAlignment.end,
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [

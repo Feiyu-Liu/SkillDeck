@@ -100,7 +100,20 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const Key('cloud-note-review')));
+          // The conflict and its action sit at the end of the status line,
+          // aligned with the source card's own action.
+          final review = find.byKey(const Key('cloud-note-review'));
+          expect(
+            tester.getTopRight(review).dx,
+            tester.getTopRight(find.byType(CloudSkillSyncTile)).dx,
+          );
+          expect(
+            tester.getTopLeft(review).dx,
+            greaterThan(
+              tester.getTopRight(find.byKey(const Key('cloud-sync-row'))).dx,
+            ),
+          );
+          await tester.tap(review);
           await tester.pumpAndSettle();
           final l10n = AppLocalizations.of(
             tester.element(find.byKey(const Key('cloud-note-resolution-text'))),
