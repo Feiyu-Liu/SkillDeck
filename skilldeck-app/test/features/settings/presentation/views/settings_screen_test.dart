@@ -365,7 +365,7 @@ void main() {
     );
 
     final membership = find.byKey(const Key('agent-membership-codex'));
-    expect(tester.widget<CupertinoSwitch>(membership).value, isTrue);
+    expect(tester.widget<NeoSwitch>(membership).value, isTrue);
     await tester.tap(membership);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove'));
@@ -607,7 +607,7 @@ void main() {
       );
       expect(
         tester
-            .widget<CupertinoSwitch>(
+            .widget<NeoSwitch>(
               find.byKey(const Key('translation-reasoning-switch')),
             )
             .value,

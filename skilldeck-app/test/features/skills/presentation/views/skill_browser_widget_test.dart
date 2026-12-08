@@ -3833,6 +3833,74 @@ title: Guide
     },
   );
 
+  testWidgets('a Library card switch loads in place while it activates', (
+    tester,
+  ) async {
+    final activating =
+        Completer<WorkspaceCompletion<WorkspaceActivationAttempt>>();
+    addTearDown(() {
+      if (!activating.isCompleted) activating.completeError('abandoned');
+    });
+    final workspace =
+        FakeSkillsWorkspaceRepository(
+            snapshot: SkillsWorkspaceSnapshot(
+              revision: 1,
+              projectRoots: const [],
+              skills: [
+                _sharedDirectorySkill(
+                  slotKey: 'shared',
+                  displayName: 'Shared Skill',
+                  agentIds: const ['codex', 'opencode'],
+                ),
+                _sharedDirectorySkill(
+                  slotKey: 'stored',
+                  displayName: 'Stored Skill',
+                  agentIds: const [],
+                ),
+              ],
+            ),
+            globalTargets: _sharedGlobalTargets,
+          )
+          ..activateTask = WorkspaceTask(
+            current: WorkspaceOperationProgress(
+              operationId: 'activate-1',
+              kind: WorkspaceOperationKind.activate,
+              phase: WorkspaceOperationPhase.waitingForLock,
+            ),
+            states: const Stream.empty(),
+            completed: activating.future,
+            cancel: () async {},
+          );
+
+    await tester.pumpWidget(
+      skillsManagerTestApp(
+        browserRepository: FakeSkillBrowserRepository(),
+        workspaceRepository: workspace,
+        catalogAuthority: SkillBrowserCatalogAuthority.workspaceSnapshot,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('agent-selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(_locationOption('/global/.agents/skills'));
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const Key('skill-activation-toggle-stored'));
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(workspace.activations, hasLength(1));
+    // No spinner replaces the switch: it stays mounted and loads.
+    expect(toggle, findsOneWidget);
+    expect(tester.widget<AgentActivationSwitch>(toggle).loading, isTrue);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('skill-stored')),
+        matching: find.byType(CupertinoActivityIndicator),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('toggling an Agent never opens the detail progress card', (
     tester,
   ) async {
@@ -3897,6 +3965,20 @@ title: Guide
     // down under the tapped control.
     expect(workspace.activations, hasLength(1));
     expect(find.byKey(const Key('operation-feedback')), findsNothing);
+    // The switch stays mounted and loads, so its thumb can finish travelling.
+    final toggle = find.byKey(
+      const Key('activation-toggle-global-global-/global/claude/skills'),
+    );
+    expect(tester.widget<AgentActivationSwitch>(toggle).loading, isTrue);
+    expect(
+      tester
+          .widget<AgentActivationSwitch>(
+            find.byKey(const Key('activation-toggle-all')),
+          )
+          .loading,
+      isTrue,
+    );
+    expect(find.byType(CupertinoActivityIndicator), findsNothing);
   });
 
   testWidgets(

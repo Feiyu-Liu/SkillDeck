@@ -1804,6 +1804,9 @@ class _ActivationsBodyState extends ConsumerState<_ActivationsBody> {
                 AgentActivationSwitch(
                   key: const Key('activation-toggle-all'),
                   on: enabledCount == groups.length,
+                  loading: groups.any(
+                    (group) => widget.isLocationBusy(group.location),
+                  ),
                   label: context.l10n.activationAllAgentsToggle,
                   onChanged: !mutationsAllowed
                       ? null
@@ -2087,25 +2090,17 @@ class _ActivationGroupRow extends StatelessWidget {
                   : LucideIcons.link,
             ),
           const SizedBox(width: 14),
-          if (busy)
-            SizedBox.square(
-              dimension: 24,
-              child: CupertinoActivityIndicator(
-                radius: 8,
-                color: AppPalette.of(context).ink,
-              ),
-            )
-          else
-            AgentActivationSwitch(
-              label:
-                  '${activationAgentGroupTitle(context, group)} ${target.location}',
-              key: Key(
-                'activation-toggle-${target.scope.name}-'
-                '${target.projectRootId ?? 'global'}-${target.location}',
-              ),
-              on: active,
-              onChanged: onToggle,
+          AgentActivationSwitch(
+            label:
+                '${activationAgentGroupTitle(context, group)} ${target.location}',
+            key: Key(
+              'activation-toggle-${target.scope.name}-'
+              '${target.projectRootId ?? 'global'}-${target.location}',
             ),
+            on: active,
+            loading: busy,
+            onChanged: onToggle,
+          ),
         ],
       ),
     );
