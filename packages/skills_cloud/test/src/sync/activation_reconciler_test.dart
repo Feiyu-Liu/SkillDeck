@@ -87,6 +87,58 @@ void main() {
     expect(service.requests, isEmpty);
   });
 
+  test('a key joining a recorded folder publishes its local state; a lone key adopts the cloud', () async {
+    final source = FakeActivationWorkspace({
+      'shared': {'codex': 'Codex', 'amp': 'Amp'},
+      'solo': {'claude-code': 'Claude Code'},
+    });
+    // The peer reaches the shared folder only through the Universal key.
+    final target = FakeActivationWorkspace({
+      'shared': {'universal': 'Universal'},
+    });
+    final a = await device(service, 'A', existingWorkspace: source);
+    final skill = source.seed(source: git());
+    source.setGlobal(skill.id, 'shared', true);
+    await a.sync.startSyncing(skill.id);
+    final id = (await a.state.links()).single.lineageId!;
+    // A blank peer seeds the Universal key from its own empty folder.
+    final b = await device(service, 'B', existingWorkspace: target);
+    await b.sync.bootstrap();
+    await b.sync.checkLocalChanges();
+    final peer = (await b.state.links()).single.managedSkillId;
+    var entries = (await cloudMetadata(a.sync, id)).activations!;
+    expect(entries['universal']!.enabled, isFalse);
+    service.requests.clear();
+
+    // The Device that knows the folder's members claims the Universal key,
+    // backfills a joining key without an entry, and leaves a new folder alone.
+    source.locations['shared']!['universal'] = 'Universal';
+    source.locations['solo']!['opencode'] = 'OpenCode';
+    source.locations['new'] = {'cursor': 'Cursor'};
+    await a.sync.checkLocalChanges();
+    expect(writes(), unorderedEquals(['universal', 'opencode']));
+    expect(source.activations[skill.id], {'shared'});
+    entries = (await cloudMetadata(a.sync, id)).activations!;
+    expect(entries['universal']!.enabled, isTrue);
+    expect(entries['opencode']!.enabled, isFalse);
+    expect(entries.keys, isNot(contains('cursor')));
+    service.requests.clear();
+
+    await b.sync.feedCheck();
+    expect(target.activations[peer], {'shared'});
+    await b.sync.checkLocalChanges();
+    expect(writes(), isEmpty, reason: 'adopting must not echo to the cloud');
+
+    target.setGlobal(peer, 'shared', false);
+    await b.sync.checkLocalChanges();
+    expect(writes(), ['universal']);
+    service.requests.clear();
+    await a.sync.feedCheck();
+    expect(source.activations[skill.id], isEmpty);
+    await a.sync.checkLocalChanges();
+    expect(writes(), isEmpty);
+  });
+
   test('a disabled switch pauses reads and writes; enabling adopts cloud and seeds the missing Agents', () async {
     final local = FakeActivationWorkspace({
       'first': {'codex': 'Codex'},

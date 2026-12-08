@@ -51,12 +51,19 @@ final class ActivationReconciler {
     for (final group in groups) {
       final changed = <String, bool>{};
       final versions = <String, int>{};
+      // A key new to a folder whose siblings are already recorded, such as
+      // the Universal key, joins it: the folder's local state is known, so
+      // the key publishes that state instead of adopting another Device's
+      // view of it.
+      bool joins(String key) =>
+          old[key] == null &&
+          group.agents.keys.any((other) => other != key && old[other] != null);
       for (final key in group.agents.keys) {
         final remote = entries[key];
         final previous = old[key];
         if (remote != null) {
           versions[key] = remote.version;
-          if (previous?.version != remote.version) {
+          if (previous?.version != remote.version && !joins(key)) {
             changed[key] = remote.enabled;
           }
         }
@@ -94,7 +101,10 @@ final class ActivationReconciler {
             remote == null &&
             previous == null &&
             (!state.activations.containsKey(id) ||
-                state.blockedActivations.contains(id));
+                state.blockedActivations.contains(id) ||
+                joins(key));
+        final claimed =
+            remote != null && remote.enabled != desired && joins(key);
         final edited =
             previous != null &&
             previous.enabled != group.enabled &&
@@ -103,7 +113,7 @@ final class ActivationReconciler {
             // changes agree with the actual local state.
             desired == group.enabled &&
             remote?.enabled != group.enabled;
-        if (!seed && !edited) continue;
+        if (!seed && !edited && !claimed) continue;
         if (remote == null && entryCount >= 64) {
           blocked = ActivationAttentionReason.agentLimit;
           continue;
@@ -112,7 +122,7 @@ final class ActivationReconciler {
           id,
           key,
           enabled: desired,
-          version: previous?.version ?? 0,
+          version: claimed ? remote.version : previous?.version ?? 0,
         );
         if (result is CloudApiSuccess<CloudActivation>) {
           if (remote == null) entryCount++;
