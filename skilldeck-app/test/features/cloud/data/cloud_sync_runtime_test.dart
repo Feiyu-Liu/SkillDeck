@@ -277,6 +277,31 @@ void main() {
     expect(startingAtSecond, everyElement(isNot(contains(first.id))));
   });
 
+  test('downloads count against the planned total', () async {
+    final service = FakeCloudService();
+    addTearDown(service.client.close);
+    final runtime = await _runtime(
+      service,
+      session: service.session('owner'),
+      workspace: FakeSyncWorkspace(),
+      masterEnabled: false,
+    );
+    Future<(int, int)?> shown() async {
+      final transfer = (await runtime.watch().first).transfer;
+      return transfer == null ? null : (transfer.current, transfer.total);
+    }
+
+    runtime.planDownloads(3);
+    runtime.transfer('one', false);
+    expect(await shown(), (1, 3));
+    runtime.transfer('two', false);
+    expect(await shown(), (2, 3));
+    runtime.transfer('three', false);
+    runtime.transfer('four', false);
+    // More downloads than planned never show a count above the total.
+    expect(await shown(), (4, 4));
+  });
+
   test('a restarted runtime resumes saved uploads after bootstrap', () async {
     final service = FakeCloudService();
     addTearDown(service.client.close);

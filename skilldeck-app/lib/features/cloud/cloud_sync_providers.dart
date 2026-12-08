@@ -271,6 +271,7 @@ final class CloudSyncRuntimeController
               state: store,
               isEligible: store.eligible,
               onTransfer: (name, upload) => runtime.transfer(name, upload),
+              onDownloadPlan: (count) => runtime.planDownloads(count),
               activationsEnabled:
                   await prefs.getBool(
                     'agent_skills.cloud.activations.$scope',

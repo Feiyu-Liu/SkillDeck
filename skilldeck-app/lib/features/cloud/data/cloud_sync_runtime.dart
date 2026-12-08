@@ -386,20 +386,27 @@ final class CloudSyncRuntime {
       return;
     }
     final previous = _transfer;
-    final current =
-        (previous == null || previous.upload != upload || _batchTotal > 0
-            ? 0
-            : previous.current) +
-        1;
-    final total = current;
-    _transfer = (
-      name: name,
-      upload: upload,
-      current: current,
-      total: total < current ? current : total,
-    );
+    final int current, total;
+    if (upload) {
+      current =
+          (previous == null || !previous.upload || _batchTotal > 0
+              ? 0
+              : previous.current) +
+          1;
+      total = current;
+    } else {
+      current = ++_downloadsDone;
+      total = _downloadsPlanned < current ? current : _downloadsPlanned;
+    }
+    _transfer = (name: name, upload: upload, current: current, total: total);
     _publish(_snapshot.links, _snapshot.exclusions);
   }
+
+  // Downloads the current pass expects ([planDownloads]) and has started.
+  int _downloadsPlanned = 0, _downloadsDone = 0;
+
+  /// Adds [count] downloads the current pass expects to the progress total.
+  void planDownloads(int count) => _downloadsPlanned += count;
 
   final _received = <String, int>{};
   Timer? _receivedTimer;
@@ -521,6 +528,8 @@ final class CloudSyncRuntime {
   Future<T> _enqueue<T>(Future<T> Function() work) {
     final result = _tail.then((_) async {
       if (_stopped) throw StateError('cloud_sync_inactive');
+      // Each queued pass plans and counts its own downloads.
+      _downloadsPlanned = _downloadsDone = 0;
       try {
         final result = await AppDiagnostics.withoutDetails(() {
           final workspace = _reconciler.workspace;
