@@ -1010,8 +1010,24 @@ final class FakeSkillsWorkspaceRepository implements SkillsWorkspaceRepository {
   @override
   WorkspaceTask<SkillsWorkspaceSnapshot> deletePersonalTag(String tagId) {
     deletedPersonalTags.add(tagId);
-    const kind = WorkspaceOperationKind.deletePersonalTag;
-    if (_current.findPersonalTag(tagId) == null) {
+    return _deletePersonalTags({
+      tagId,
+    }, WorkspaceOperationKind.deletePersonalTag);
+  }
+
+  @override
+  WorkspaceTask<SkillsWorkspaceSnapshot> deletePersonalTags(
+    List<String> tagIds,
+  ) => _deletePersonalTags(
+    tagIds.toSet(),
+    WorkspaceOperationKind.deletePersonalTags,
+  );
+
+  WorkspaceTask<SkillsWorkspaceSnapshot> _deletePersonalTags(
+    Set<String> tagIds,
+    WorkspaceOperationKind kind,
+  ) {
+    if (tagIds.any((id) => _current.findPersonalTag(id) == null)) {
       return _personalTagFailure(kind, WorkspaceErrorCode.personalTagNotFound);
     }
     _commitSnapshot(
@@ -1020,16 +1036,16 @@ final class FakeSkillsWorkspaceRepository implements SkillsWorkspaceRepository {
         projectRoots: _current.projectRoots,
         personalTags: [
           for (final tag in _current.personalTags)
-            if (tag.id != tagId) tag,
+            if (!tagIds.contains(tag.id)) tag,
         ],
         integrity: _current.integrity,
         skills: [
           for (final skill in _current.skills)
-            skill.personalTagIds.contains(tagId)
+            skill.personalTagIds.any(tagIds.contains)
                 ? skill.copyWith(
                     personalTagIds: [
                       for (final id in skill.personalTagIds)
-                        if (id != tagId) id,
+                        if (!tagIds.contains(id)) id,
                     ],
                   )
                 : skill,

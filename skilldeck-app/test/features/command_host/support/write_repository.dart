@@ -188,6 +188,11 @@ final class WriteRepository implements SkillsWorkspaceRepository {
       task('tag delete $tagId', () => current);
 
   @override
+  WorkspaceTask<SkillsWorkspaceSnapshot> deletePersonalTags(
+    List<String> tagIds,
+  ) => task('tag delete batch ${tagIds.join(',')}', () => current);
+
+  @override
   WorkspaceTask<WorkspaceMutationReceipt> registerProjectRoot({
     required String path,
     String? id,

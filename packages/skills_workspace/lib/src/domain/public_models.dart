@@ -70,6 +70,7 @@ enum WorkspaceOperationKind {
   createPersonalTag,
   updatePersonalTag,
   deletePersonalTag,
+  deletePersonalTags,
   assignPersonalTag,
   unassignPersonalTag,
   ensureDraft,

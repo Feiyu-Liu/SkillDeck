@@ -17,6 +17,19 @@ const _hash =
 void main() {
   const codec = WorkspaceBusinessChangeSetCodec();
 
+  test('round-trips a batch of tag deletions in order', () {
+    const tagIds = [_tagId, '123e4567-e89b-42d3-9456-426614174104'];
+    final changes = WorkspaceBusinessChangeSet(
+      mutations: [for (final id in tagIds) DeletePersonalTag(id)],
+    );
+
+    final decoded = codec.decode(codec.encode(changes));
+    expect(
+      decoded.mutations.cast<DeletePersonalTag>().map((m) => m.personalTagId),
+      tagIds,
+    );
+  });
+
   test('round-trips every typed mutation without losing plan data', () {
     final skillId = ManagedSkillId(_skillId);
     final changes = WorkspaceBusinessChangeSet(

@@ -424,6 +424,11 @@ final class OwnershipGatedSkillsWorkspaceRepository
       _delegate.deletePersonalTag(tagId);
 
   @override
+  WorkspaceTask<SkillsWorkspaceSnapshot> deletePersonalTags(
+    List<String> tagIds,
+  ) => _delegate.deletePersonalTags(tagIds);
+
+  @override
   WorkspaceTask<SkillsWorkspaceSnapshot> assignPersonalTag({
     required WorkspaceSkillId skillId,
     required String tagId,

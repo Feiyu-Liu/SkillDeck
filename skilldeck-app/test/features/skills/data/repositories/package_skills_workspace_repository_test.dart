@@ -667,17 +667,22 @@ description: Package adapter fixture
             .completed,
       );
       await _expectCompletion(repository.deletePersonalTag('tag-1').completed);
+      final batch = repository.deletePersonalTags(['tag-2', 'tag-1', 'tag-2']);
+      expect(batch.current.kind, WorkspaceOperationKind.deletePersonalTags);
+      await _expectCompletion(batch.completed);
 
       final [
         assign as workspace.AssignPersonalTagRequest,
         unassign as workspace.UnassignPersonalTagRequest,
         delete as workspace.DeletePersonalTagRequest,
+        deleteMany as workspace.DeletePersonalTagsRequest,
       ] = backend.personalTagRequests;
       expect(assign.managedSkillId, managedSkillId);
       expect(assign.tagId, 'tag-1');
       expect(unassign.managedSkillId, managedSkillId);
       expect(unassign.tagId, 'tag-1');
       expect(delete.tagId, 'tag-1');
+      expect(deleteMany.tagIds, ['tag-2', 'tag-1']);
     });
 
     test('maps duplicate and missing tag failures to typed codes', () async {
@@ -1920,6 +1925,14 @@ final class _ControlledSkillsRepository implements workspace.SkillsRepository {
   @override
   workspace.SkillsOperation<workspace.RepositorySnapshot> deletePersonalTag(
     workspace.DeletePersonalTagRequest request,
+  ) {
+    personalTagRequests.add(request);
+    return personalTagSnapshotOperation!;
+  }
+
+  @override
+  workspace.SkillsOperation<workspace.RepositorySnapshot> deletePersonalTags(
+    workspace.DeletePersonalTagsRequest request,
   ) {
     personalTagRequests.add(request);
     return personalTagSnapshotOperation!;

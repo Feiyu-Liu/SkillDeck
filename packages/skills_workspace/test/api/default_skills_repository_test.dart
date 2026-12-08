@@ -346,6 +346,12 @@ void main() {
         repository.deletePersonalTag(DeletePersonalTagRequest(tagId: 'tag-id')),
       );
       await route(
+        WorkspaceOperationKind.deletePersonalTags,
+        repository.deletePersonalTags(
+          DeletePersonalTagsRequest(tagIds: ['one', 'two']),
+        ),
+      );
+      await route(
         WorkspaceOperationKind.assignPersonalTag,
         repository.assignPersonalTag(
           AssignPersonalTagRequest(managedSkillId: skillId, tagId: 'tag-id'),

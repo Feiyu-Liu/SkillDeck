@@ -212,6 +212,13 @@ Set<ManagedSkillId> _affectedSkillIds(
       ))
         skill.id,
   },
+  WorkspaceOperationKind.deletePersonalTags => <ManagedSkillId>{
+    for (final skill in snapshot.managedSkills)
+      if (skill.personalTagIds.any(
+        (request as DeletePersonalTagsRequest).tagIds.contains,
+      ))
+        skill.id,
+  },
   WorkspaceOperationKind.assignPersonalTag => <ManagedSkillId>{
     (request as AssignPersonalTagRequest).managedSkillId,
   },

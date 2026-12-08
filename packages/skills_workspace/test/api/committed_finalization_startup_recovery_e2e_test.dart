@@ -4,7 +4,67 @@ import 'package:path/path.dart' as path;
 import 'package:skills_workspace/skills_workspace.dart';
 import 'package:test/test.dart';
 
+import '../support/drift_facade_fixture.dart';
+import '../support/process/direct_dart_process.dart';
+
 void main() {
+  test('reopen finalizes a committed tag batch after a process exit', () async {
+    final fixture = await _Fixture.create();
+    addTearDown(fixture.dispose);
+    final initial = fixture.createRepository();
+    await driftSuccess(initial.open());
+    final tags = [
+      for (final name in ['Alpha', 'Beta'])
+        await driftSuccess(
+          initial.createPersonalTag(CreatePersonalTagRequest(name: name)),
+        ),
+    ];
+    final before = initial.snapshot.revision;
+    await driftSuccess(initial.close());
+
+    final child = await Process.run(
+      Platform.resolvedExecutable,
+      directDartScriptArguments(
+        'test/support/operations/delete_personal_tags_crash_helper.dart',
+        [
+          fixture.workspace.path,
+          fixture.agentHome.path,
+          ...tags.map((t) => t.id),
+        ],
+      ),
+    );
+    expect(child.exitCode, 42);
+    final parked = Directory(
+      path.join(fixture.workspace.path, 'control-plane-backups', '0.parked'),
+    );
+    final active = path.join(parked.parent.path, '0');
+    await File(active).delete();
+    await parked.rename(active);
+
+    final recovered = fixture.createRepository();
+    final snapshot = await driftSuccess(recovered.open());
+    expect(snapshot.revision, before.next());
+    expect(snapshot.personalTags, isEmpty);
+    final history = await driftSuccess(
+      recovered.inspectOperationHistory(const OperationHistoryRequest()),
+    );
+    final batch = history.entries
+        .where(
+          (entry) => entry.kind == WorkspaceOperationKind.deletePersonalTags,
+        )
+        .single;
+    expect(batch.status, OperationTerminalStatus.succeeded);
+    final changes =
+        await driftSuccess(
+              recovered.inspectCommittedChanges(
+                InspectCommittedChangesRequest(since: before),
+              ),
+            )
+            as CommittedChangesAvailable;
+    expect(changes.vocabularyChanged, isTrue);
+    expect(changes.current, before.next());
+  });
+
   test(
     'first reopen resumes a real committed finalization before publishing',
     () async {
