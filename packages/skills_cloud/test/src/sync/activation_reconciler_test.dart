@@ -54,6 +54,39 @@ void main() {
     expect(writes(), isEmpty);
   });
 
+  test('an Agent detected after bootstrap adopts its cloud choice without a Workspace change', () async {
+    final source = FakeActivationWorkspace({
+      'claude': {'claude-code': 'Claude Code'},
+      'codex': {'codex': 'Codex'},
+    });
+    // The peer starts with no Agents installed.
+    final target = FakeActivationWorkspace({});
+    final a = await device(service, 'A', existingWorkspace: source);
+    final b = await device(service, 'B', existingWorkspace: target);
+    final skill = source.seed(source: git());
+    source.setGlobal(skill.id, 'claude', true);
+    await a.sync.startSyncing(skill.id);
+    await b.sync.bootstrap();
+    final peer = (await b.state.links()).single.managedSkillId;
+    expect(target.activations[peer] ?? const <String>{}, isEmpty);
+    await b.sync.checkLocalChanges();
+    service.requests.clear();
+
+    target.locations['claude'] = {'claude-code': 'Claude Code'};
+    target.locations['codex'] = {'codex': 'Codex'};
+    await b.sync.checkLocalChanges();
+    expect(target.activations[peer], {'claude'});
+    expect(writes(), isEmpty, reason: 'adopting must not echo to the cloud');
+
+    // The next pass handles the apply's own Workspace commit without echoing;
+    // after that the recorded Agents are not read again.
+    await b.sync.checkLocalChanges();
+    expect(writes(), isEmpty);
+    service.requests.clear();
+    await b.sync.checkLocalChanges();
+    expect(service.requests, isEmpty);
+  });
+
   test('a disabled switch pauses reads and writes; enabling adopts cloud and seeds the missing Agents', () async {
     final local = FakeActivationWorkspace({
       'first': {'codex': 'Codex'},

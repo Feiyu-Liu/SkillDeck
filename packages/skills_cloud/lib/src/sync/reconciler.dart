@@ -269,18 +269,26 @@ final class Reconciler {
         }
         if (records != null &&
             !saved.blockedActivations.contains(link.lineageId)) {
-          if (changes.cursor == previousCursor) continue;
-          // The Workspace revision changes on activation commits, but the
-          // content/metadata changes feed can omit their Skill IDs.
           final groups = await _activations!.workspace.activationGroups(
             link.managedSkillId,
           );
-          if (!groups.any(
-            (group) => group.agents.keys.any(
-              (agent) => records[agent]?.enabled != group.enabled,
-            ),
-          )) {
-            continue;
+          // An Agent detected since the last pass has no record yet: read its
+          // cloud choice even though the Workspace itself did not change.
+          final newAgent = groups.any(
+            (group) =>
+                group.agents.keys.any((agent) => !records.containsKey(agent)),
+          );
+          if (!newAgent) {
+            if (changes.cursor == previousCursor) continue;
+            // The Workspace revision changes on activation commits, but the
+            // content/metadata changes feed can omit their Skill IDs.
+            if (!groups.any(
+              (group) => group.agents.keys.any(
+                (agent) => records[agent]?.enabled != group.enabled,
+              ),
+            )) {
+              continue;
+            }
           }
         }
         success = await _syncActivationLinks([link]) && success;
