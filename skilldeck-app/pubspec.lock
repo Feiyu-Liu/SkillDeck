@@ -778,11 +778,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: ace017c0545bceee1fed277aadd8fdbd0d343548
-      resolved-ref: ace017c0545bceee1fed277aadd8fdbd0d343548
+      ref: "4cf7da9a5b32155326855cc4a67ef72be8489fe7"
+      resolved-ref: "4cf7da9a5b32155326855cc4a67ef72be8489fe7"
       url: "https://github.com/Feiyu-Liu/next-ui.git"
     source: git
-    version: "0.2.0"
+    version: "0.2.1"
   nm:
     dependency: transitive
     description:

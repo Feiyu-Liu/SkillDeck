@@ -44,7 +44,7 @@ dependencies:
   next_ui:
     git:
       url: https://github.com/Feiyu-Liu/next-ui.git
-      ref: 95fdbc9ae0421278a9a9b71e62c29042fb9491d1
+      ref: 4cf7da9a5b32155326855cc4a67ef72be8489fe7
   go_router: ^17.3.0
   path: ^1.9.1
   crypto: ^3.0.7
