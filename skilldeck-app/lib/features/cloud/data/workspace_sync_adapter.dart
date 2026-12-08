@@ -2,6 +2,8 @@ import 'package:path/path.dart' as p;
 import 'package:skills_cloud/skills_cloud.dart' as cloud;
 import 'package:skills_manager/features/cloud/data/cloud_device_identity.dart';
 import 'package:skills_manager/features/skills/data/repositories/skills_workspace_repository.dart';
+import 'package:skills_manager/features/skills/models/activation_location_group.dart'
+    show universalAgentId;
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/models/workspace_review.dart';
 import 'package:skills_manager/features/skills/models/workspace_sync.dart';
@@ -143,6 +145,17 @@ final class WorkspaceSyncAdapter
         groups.putIfAbsent(target.location, () => {})[target.agentId] = name;
       }
     }
+    // The Universal convention is a shared folder rather than an installed
+    // Agent. It syncs under its own key, so a device where none of its member
+    // Agents is detected still follows, and publishes, that folder's choice.
+    for (final target in targets) {
+      if (target.agentId == universalAgentId &&
+          target.scope == WorkspaceScope.global &&
+          target.location.isNotEmpty) {
+        groups.putIfAbsent(target.location, () => {})[universalAgentId] =
+            target.displayName;
+      }
+    }
     return [
       for (final entry in groups.entries)
         cloud.WorkspaceActivationGroup(
@@ -168,11 +181,31 @@ final class WorkspaceSyncAdapter
           ? cloud.ActivationApplyResult.applied
           : cloud.ActivationApplyResult.retry;
     }
+    var agentIds = {
+      for (final id in group.agents.keys)
+        if (id != universalAgentId) id,
+    };
+    if (agentIds.isEmpty) {
+      // Only the Universal key: activate through one real Agent that reaches
+      // the folder, as the App does for an undetected location.
+      final targets = await (_inActivationPass
+          ? (_targetsForPass ??= _inspectTargets())
+          : _inspectTargets());
+      final reaching = [
+        for (final target in targets)
+          if (target.scope == WorkspaceScope.global &&
+              target.location == group.location &&
+              target.agentId != universalAgentId)
+            target.agentId,
+      ]..sort();
+      if (reaching.isEmpty) return cloud.ActivationApplyResult.retry;
+      agentIds = {reaching.first};
+    }
     final result = await _repository
         .activate(
           skillIds: ids,
           scope: WorkspaceScope.global,
-          agentIds: group.agents.keys.toSet(),
+          agentIds: agentIds,
           activationMethod:
               activationMethod?.call() ?? WorkspaceActivationMethod.automatic,
         )

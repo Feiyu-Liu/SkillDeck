@@ -103,6 +103,110 @@ void main() {
     },
   );
 
+  group('the Universal folder syncs under its own key', () {
+    const universal = WorkspaceActivationTarget(
+      agentId: 'universal',
+      displayName: 'Universal',
+      scope: WorkspaceScope.global,
+      location: '/isolated/.agents/skills',
+      detected: false,
+    );
+    WorkspaceActivationTarget member(String id, {bool detected = false}) =>
+        WorkspaceActivationTarget(
+          agentId: id,
+          displayName: id,
+          scope: WorkspaceScope.global,
+          location: universal.location,
+          detected: detected,
+        );
+
+    Future<(FakeSkillsWorkspaceRepository, WorkspaceSyncAdapter, String)> open(
+      List<WorkspaceActivationTarget> targets,
+    ) async {
+      final seed = driftWidgetSnapshot().skills.single;
+      final repository = FakeSkillsWorkspaceRepository(
+        snapshot: SkillsWorkspaceSnapshot(
+          revision: 1,
+          projectRoots: const [],
+          skills: [
+            WorkspaceSkill(
+              id: WorkspaceSkillId('skill'),
+              slotKey: 'skill',
+              declaredName: 'skill',
+              displayName: 'skill',
+              description: 'skill',
+              source: seed.source,
+              currentRevision: seed.currentRevision,
+              activations: const [],
+            ),
+          ],
+        ),
+        globalTargets: targets,
+      );
+      addTearDown(repository.dispose);
+      final adapter = WorkspaceSyncAdapter(
+        repository: repository,
+        deviceLabel: 'test',
+        deviceIdentity: await CloudDeviceIdentity.load(temporary.path),
+      );
+      return (repository, adapter, 'skill');
+    }
+
+    test(
+      'without a detected member the folder is the Universal key alone',
+      () async {
+        final (_, adapter, id) = await open([
+          universal,
+          member('codex'),
+          member('amp'),
+        ]);
+        final group = (await adapter.activationGroups(id)).single;
+        expect(group.location, universal.location);
+        expect(group.agents, {'universal': 'Universal'});
+      },
+    );
+
+    test('detected members share the folder with the Universal key', () async {
+      final (_, adapter, id) = await open([
+        universal,
+        member('codex', detected: true),
+        member('amp'),
+      ]);
+      final group = (await adapter.activationGroups(id)).single;
+      expect(group.agents.keys, unorderedEquals(['codex', 'universal']));
+    });
+
+    test('applying the Universal key activates through a real Agent', () async {
+      final (repository, adapter, id) = await open([
+        universal,
+        member('gemini-cli'),
+        member('amp'),
+      ]);
+      final group = (await adapter.activationGroups(id)).single;
+      expect(
+        await adapter.applyActivation(id, group, true),
+        ActivationApplyResult.applied,
+      );
+      expect(repository.activations.single.agentIds, {'amp'});
+      expect(repository.activations.single.scope, WorkspaceScope.global);
+      expect(
+        await adapter.applyActivation(id, group, false),
+        ActivationApplyResult.applied,
+      );
+      expect(repository.deactivations.single.locations, {universal.location});
+    });
+
+    test('a Universal key with no Agent reaching its folder retries', () async {
+      final (repository, adapter, id) = await open([universal]);
+      final group = (await adapter.activationGroups(id)).single;
+      expect(
+        await adapter.applyActivation(id, group, true),
+        ActivationApplyResult.retry,
+      );
+      expect(repository.activations, isEmpty);
+    });
+  });
+
   test(
     'two Workspace activation projections preserve divergent unmanaged bytes',
     () async {
