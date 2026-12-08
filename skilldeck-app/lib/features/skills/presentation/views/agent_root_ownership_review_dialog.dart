@@ -107,7 +107,7 @@ final class _AgentRootOwnershipReviewDialogState
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: custom
-                ? CupertinoSwitch(
+                ? NeoSwitch(
                     key: ValueKey<String>(
                       'ownership-custom-root-${issue.rootPath}',
                     ),

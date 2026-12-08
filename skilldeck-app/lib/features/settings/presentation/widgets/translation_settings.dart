@@ -242,10 +242,9 @@ class TranslationSettingsView extends StatelessWidget {
                       SettingsRow(
                         title: l10n.translationReasoning,
                         description: l10n.translationReasoningDescription,
-                        trailing: CupertinoSwitch(
+                        trailing: NeoSwitch(
                           key: const Key('translation-reasoning-switch'),
                           value: reasoningEnabled,
-                          activeTrackColor: AppPalette.of(context).success,
                           onChanged: onReasoningChanged,
                         ),
                       ),

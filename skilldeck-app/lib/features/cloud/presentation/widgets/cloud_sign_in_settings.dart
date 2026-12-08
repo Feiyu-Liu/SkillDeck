@@ -218,7 +218,7 @@ class CloudSignInSettings extends ConsumerWidget {
                 SettingsRow(
                   title: l10n.cloudAuto,
                   description: l10n.cloudAutoHint,
-                  trailing: CupertinoSwitch(
+                  trailing: NeoSwitch(
                     value: ref.watch(cloudAutoSyncProvider).value == true,
                     onChanged: (value) => ref
                         .read(cloudAutoSyncProvider.notifier)
@@ -270,7 +270,7 @@ class CloudSignInSettings extends ConsumerWidget {
                 SettingsRow(
                   title: l10n.cloudActivations,
                   description: l10n.cloudActivationsHint,
-                  trailing: CupertinoSwitch(
+                  trailing: NeoSwitch(
                     value: runtime.activationsEnabled,
                     onChanged: runtime.setActivations,
                   ),
@@ -278,7 +278,7 @@ class CloudSignInSettings extends ConsumerWidget {
                 SettingsRow(
                   title: l10n.cloudNotes,
                   description: l10n.cloudNotesHint,
-                  trailing: CupertinoSwitch(
+                  trailing: NeoSwitch(
                     value: runtime.notesEnabled,
                     onChanged: runtime.setNotes,
                   ),
@@ -406,7 +406,7 @@ class _ResourceSyncSettings extends ConsumerWidget {
       description: l10n.cloudResourceSyncDetail,
       trailing: Semantics(
         label: l10n.cloudResourceSyncTitle,
-        child: CupertinoSwitch(
+        child: NeoSwitch(
           key: const Key('cloud-sync-resources'),
           value: preference.value ?? true,
           onChanged: preference.isLoading
@@ -518,7 +518,7 @@ class _MasterRow extends ConsumerWidget {
     return SettingsRow(
       title: l.cloudMaster,
       description: enabled ? l.cloudMasterOn : l.cloudMasterOff,
-      trailing: CupertinoSwitch(
+      trailing: NeoSwitch(
         key: const Key('cloud-master'),
         value: enabled,
         onChanged: runtime?.accountId != accountId

@@ -72,6 +72,13 @@ abstract final class SkillsButtonTheme {
       fontSize: 13,
     ),
     iconButton: NeoIconButtonSpec(diameter: 30, iconSize: 14),
+    switchSpec: NeoSwitchSpec(
+      offTrack: NeoColor(
+        light: AppColors.borderStrong,
+        dark: Color(0xFF3F3F44),
+      ),
+      focusColor: NeoColor(light: AppColors.info, dark: Color(0xFF6C9BF5)),
+    ),
     smoothness: 0.8,
     enableHapticFeedback: false,
   );

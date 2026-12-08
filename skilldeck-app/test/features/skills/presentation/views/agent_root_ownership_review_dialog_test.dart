@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:next_ui/next_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
@@ -38,9 +39,9 @@ void main() {
     );
     expect(confirm.onPressed, isNull);
 
-    await tester.ensureVisible(find.byType(CupertinoSwitch));
+    await tester.ensureVisible(find.byType(NeoSwitch));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.tap(find.byType(NeoSwitch));
     await tester.pump();
     final enabledConfirm = tester.widget<AppButton>(
       find.byKey(const Key('ownership-repair-confirm')),

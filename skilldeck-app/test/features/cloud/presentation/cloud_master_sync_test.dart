@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:next_ui/next_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
@@ -56,7 +57,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(fixture.creates, 0);
       expect(await fixture.links.links(), isEmpty);
-      expect(tester.widget<CupertinoSwitch>(_toggle).value, isFalse);
+      expect(tester.widget<NeoSwitch>(_toggle).value, isFalse);
       await fixture.close(tester);
     },
   );

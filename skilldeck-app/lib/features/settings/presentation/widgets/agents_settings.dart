@@ -180,10 +180,9 @@ class _AgentsSettingsState extends ConsumerState<AgentsSettings> {
                   description: agent.detected
                       ? l10n.agentsDetected
                       : l10n.workspaceNotDetected,
-                  trailing: CupertinoSwitch(
+                  trailing: NeoSwitch(
                     key: Key('agent-membership-${agent.id}'),
                     value: ids.contains(agent.id),
-                    activeTrackColor: AppPalette.of(context).success,
                     onChanged: disabled
                         ? null
                         : (value) => unawaited(_setMembership(agent, value)),

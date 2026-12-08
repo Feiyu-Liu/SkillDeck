@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:next_ui/next_ui.dart';
 import 'package:skills_manager/features/skills/models/activation_location_group.dart';
 import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
@@ -31,37 +32,8 @@ class AgentActivationSwitch extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    toggled: on,
-    enabled: onChanged != null,
-    child: CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: Size.zero,
-      onPressed: onChanged == null ? null : () => onChanged!(!on),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOutCubic,
-        width: 42,
-        height: 24,
-        padding: const EdgeInsets.all(3),
-        decoration: AppCorners.smooth(
-          color: on
-              ? AppPalette.of(context).ink
-              : AppPalette.of(context).controlInactive,
-          radius: 12,
-        ),
-        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppPalette.of(context).onPrimary,
-            shape: BoxShape.circle,
-          ),
-          child: SizedBox.square(dimension: 18),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      NeoSwitch(value: on, semanticsLabel: label, onChanged: onChanged);
 }
 
 /// Shared identity used by acquisition, detail settings and activation dialogs.
