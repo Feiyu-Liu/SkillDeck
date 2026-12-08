@@ -778,8 +778,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: fcb587f7fdb023046d9e584ffbe85978fbe4c8de
-      resolved-ref: fcb587f7fdb023046d9e584ffbe85978fbe4c8de
+      ref: "12f700cbb29d41479c6ba5270e12ac4993599c8d"
+      resolved-ref: "12f700cbb29d41479c6ba5270e12ac4993599c8d"
       url: "https://github.com/Feiyu-Liu/next-ui.git"
     source: git
     version: "0.3.0"
