@@ -25,15 +25,24 @@ class AgentActivationSwitch extends StatelessWidget {
     required this.on,
     required this.label,
     this.onChanged,
+    this.loading = false,
     super.key,
   });
   final bool on;
   final String label;
   final ValueChanged<bool>? onChanged;
 
+  /// Whether a change is running. The switch stays in place and shows its
+  /// own spinner, so the thumb's travel is never cut short.
+  final bool loading;
+
   @override
-  Widget build(BuildContext context) =>
-      NeoSwitch(value: on, semanticsLabel: label, onChanged: onChanged);
+  Widget build(BuildContext context) => NeoSwitch(
+    value: on,
+    loading: loading,
+    semanticsLabel: label,
+    onChanged: onChanged,
+  );
 }
 
 /// Shared identity used by acquisition, detail settings and activation dialogs.

@@ -1163,22 +1163,13 @@ class _RowActivationSwitch extends ConsumerWidget {
         (state) => state.isActivationBusy(skill.id, group.location),
       ),
     );
-    if (busy) {
-      return SizedBox.square(
-        dimension: 24,
-        child: CupertinoActivityIndicator(
-          radius: 8,
-          color: AppPalette.of(context).ink,
-        ),
-      );
-    }
-
     final membership = ref.watch(deviceAgentMembersProvider);
     final unresolved = !group.canActivate;
     return _CardControl(
       child: AgentActivationSwitch(
         key: Key('skill-activation-toggle-${skill.slotKey}'),
         on: active,
+        loading: busy,
         label:
             '${skill.displayName} ${activationAgentGroupTitle(context, group)}',
         onChanged:
