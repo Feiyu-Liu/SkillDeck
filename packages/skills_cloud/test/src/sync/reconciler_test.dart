@@ -22,6 +22,8 @@ device(
   String account = 'owner',
   FakeSyncWorkspace? existingWorkspace,
   InMemorySyncStateStore? existingState,
+  void Function(String name, bool upload)? onTransfer,
+  void Function(int downloads)? onDownloadPlan,
 }) async {
   final workspace = existingWorkspace ?? FakeSyncWorkspace();
   final state = existingState ?? InMemorySyncStateStore();
@@ -44,6 +46,8 @@ device(
       workspace: workspace,
       state: state,
       scratchDirectory: dir.path,
+      onTransfer: onTransfer,
+      onDownloadPlan: onDownloadPlan,
     ),
     workspace: workspace,
     state: state,
@@ -963,6 +967,36 @@ void main() {
       expect(await b.state.links(), hasLength(1));
     }
   });
+  test(
+    'bootstrap and feed checks plan their downloads before starting them',
+    () async {
+      final service = FakeCloudService();
+      addTearDown(service.client.close);
+      final a = await device(service, 'A');
+      for (final name in ['one', 'two', 'three']) {
+        final skill = a.workspace.seed(source: git(name), name: name);
+        await a.sync.startSyncing(skill.id);
+      }
+      final events = <String>[];
+      final b = await device(
+        service,
+        'B',
+        onTransfer: (name, upload) => events.add(upload ? 'put' : 'get'),
+        onDownloadPlan: (count) => events.add('plan $count'),
+      );
+      expect((await b.sync.bootstrap()).completed, isTrue);
+      expect(events, ['plan 3', 'get', 'get', 'get']);
+
+      events.clear();
+      expect((await b.sync.bootstrap()).completed, isTrue);
+      expect(events, isEmpty, reason: 'nothing left to download');
+
+      final four = a.workspace.seed(source: git('four'), name: 'four');
+      await a.sync.startSyncing(four.id);
+      expect((await b.sync.feedCheck()).succeeded, isTrue);
+      expect(events, ['plan 1', 'get']);
+    },
+  );
   test('portable sources round-trip and reject path-like device labels', () {
     for (final source in [
       git(),

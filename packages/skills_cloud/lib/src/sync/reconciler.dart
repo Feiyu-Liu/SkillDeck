@@ -60,11 +60,16 @@ final class Reconciler {
     this.activationsEnabled = true,
     this.onActivationReceived,
     this.onTransfer,
+    this.onDownloadPlan,
   });
   final Future<bool> Function(String id)? isEligible;
   Future<bool> eligible(String id) async => await isEligible?.call(id) ?? true;
 
   final void Function(String name, bool upload)? onTransfer;
+
+  /// Reports how many Skill downloads a pass expects before it starts them,
+  /// so progress can show a real total. Called again for each feed page.
+  final void Function(int downloads)? onDownloadPlan;
   bool notesEnabled;
   bool activationsEnabled;
   final void Function(String skill, String agent, bool enabled)?
@@ -350,6 +355,7 @@ final class Reconciler {
       final page = result.value;
       var pageSettled = true;
       final newLinks = <String>{};
+      await _planFeedDownloads(page.entries);
       for (final entry in page.entries) {
         if (entry.isEntitlements) {
           final billing = await api.readEntitlements();
@@ -1119,6 +1125,7 @@ final class Reconciler {
     } while (true);
     final results = <String, SyncOutcome>{}, installed = <String>{};
     var completed = true;
+    if (!metadataOnly) await _planBootstrapDownloads(library);
     for (final remote in metadataOnly ? const <Lineage>[] : library) {
       if ((await state.exclusions()).contains(remote.id)) continue;
       final result = await _materialize(remote);
@@ -1187,6 +1194,46 @@ final class Reconciler {
       completed: completed,
       retryAfter: _retryAfter,
     );
+  }
+
+  Future<void> _planBootstrapDownloads(List<Lineage> library) async {
+    if (onDownloadPlan == null) return;
+    final excluded = await state.exclusions();
+    final links = await state.links();
+    final skills = await workspace.listSkills();
+    var downloads = 0;
+    for (final remote in library) {
+      final head = remote.head;
+      if (excluded.contains(remote.id) ||
+          remote.state != LineageState.live ||
+          head == null) {
+        continue;
+      }
+      final link = links.where((l) => l.lineageId == remote.id).firstOrNull;
+      if (link != null) {
+        if (link.effective != head.effective) downloads++;
+        continue;
+      }
+      final slot = workspace.slotKeyForName(head.declaredName);
+      final existing = skills.where((s) => s.slotKey == slot).firstOrNull;
+      if (existing == null || existing.effective != head.effective) {
+        downloads++;
+      }
+    }
+    if (downloads > 0) onDownloadPlan!(downloads);
+  }
+
+  Future<void> _planFeedDownloads(List<FeedEntry> entries) async {
+    if (onDownloadPlan == null) return;
+    final excluded = await state.exclusions();
+    final links = await state.links();
+    var downloads = 0;
+    for (final entry in entries) {
+      if (!entry.isLineage || excluded.contains(entry.id)) continue;
+      final link = links.where((l) => l.lineageId == entry.id).firstOrNull;
+      if (link == null || entry.version > link.version) downloads++;
+    }
+    if (downloads > 0) onDownloadPlan!(downloads);
   }
 
   Future<({SyncOutcome outcome, String? installed, String? managedSkillId})>
