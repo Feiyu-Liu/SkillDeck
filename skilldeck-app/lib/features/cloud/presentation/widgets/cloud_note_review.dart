@@ -42,13 +42,15 @@ class CloudNoteReviewAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     if (attention.reason == MetadataAttentionReason.noteTooLarge) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        spacing: AppSpacing.xs,
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.md,
         children: [
-          Text(
-            l10n.cloudNoteTooLarge,
-            style: AppTypography.of(context).bodyMuted,
+          Flexible(
+            child: Text(
+              l10n.cloudNoteTooLarge,
+              style: AppTypography.of(context).bodyMuted,
+            ),
           ),
           AppButton(
             key: const Key('cloud-note-edit'),
@@ -59,13 +61,15 @@ class CloudNoteReviewAction extends StatelessWidget {
         ],
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: AppSpacing.xs,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpacing.md,
       children: [
-        Text(
-          l10n.cloudNoteConflict,
-          style: AppTypography.of(context).bodyMuted,
+        Flexible(
+          child: Text(
+            l10n.cloudNoteConflict,
+            style: AppTypography.of(context).bodyMuted,
+          ),
         ),
         AppButton(
           key: const Key('cloud-note-review'),

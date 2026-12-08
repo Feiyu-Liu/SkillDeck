@@ -7,6 +7,7 @@ import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_cloud/testing.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
+import 'package:skills_manager/features/cloud/presentation/widgets/cloud_note_review.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_skill_sync.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/presentation/widgets/activation_location_label.dart';
@@ -112,6 +113,21 @@ void main() {
             greaterThan(
               tester.getTopRight(find.byKey(const Key('cloud-sync-row'))).dx,
             ),
+          );
+          // Its explanation reads into the button on the same line.
+          final explanation = find
+              .descendant(
+                of: find.byType(CloudNoteReviewAction),
+                matching: find.byType(Text),
+              )
+              .first;
+          expect(
+            tester.getTopRight(explanation).dx,
+            lessThan(tester.getTopLeft(review).dx),
+          );
+          expect(
+            tester.getCenter(explanation).dy,
+            moreOrLessEquals(tester.getCenter(review).dy, epsilon: 1),
           );
           await tester.tap(review);
           await tester.pumpAndSettle();
