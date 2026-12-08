@@ -202,6 +202,27 @@ List<SkillsCommandHandler> buildMetadataCommandHandlers({
       );
     },
   ),
+  TypedSkillsCommandHandler<DeletePersonalTagsRequest, RepositorySnapshot>(
+    kind: WorkspaceOperationKind.deletePersonalTags,
+    handle: (request, context) {
+      final tagIds = request.tagIds.toSet();
+      final affected = <ManagedSkillId>{
+        for (final skill in snapshots.current.managedSkills)
+          if (skill.personalTagIds.any(tagIds.contains)) skill.id,
+      };
+      return _runLibrary<void, RepositorySnapshot>(
+        context: context,
+        snapshots: snapshots,
+        operations: operations,
+        plans: plans,
+        kind: WorkspaceOperationKind.deletePersonalTags,
+        managedSkillIds: affected,
+        plan: (snapshot) =>
+            library.deleteTags(snapshot: snapshot, tagIds: request.tagIds),
+        valueFromSnapshot: (snapshot, _) => snapshot,
+      );
+    },
+  ),
   TypedSkillsCommandHandler<AssignPersonalTagRequest, RepositorySnapshot>(
     kind: WorkspaceOperationKind.assignPersonalTag,
     handle: (request, context) => _runLibrary<void, RepositorySnapshot>(
@@ -432,7 +453,7 @@ Future<SkillsResult<TResult>> _runLibrary<TPlan, TResult>({
   final snapshot = snapshots.current;
   final result = plan(snapshot);
   if (result is LibraryPlanningFailure<TPlan>) {
-    return _libraryFailure<TResult>(result.code);
+    return _libraryFailure<TResult>(result.code, details: result.context);
   }
   final planned = result as LibraryMutationPlan<TPlan>;
   if (!planned.changed) {
@@ -470,18 +491,20 @@ OperationSubjectIntent _subject(ManagedSkill skill) => OperationSubjectIntent(
   afterContentHash: skill.currentRevision.contentHash,
 );
 
-SkillsFailure<T> _libraryFailure<T>(LibraryPlanningFailureCode code) =>
-    SkillsFailure<T>(
-      code: switch (code) {
-        LibraryPlanningFailureCode.managedSkillNotFound =>
-          SkillsErrorCode.skillNotFound,
-        LibraryPlanningFailureCode.personalTagNotFound =>
-          SkillsErrorCode.personalTagNotFound,
-        LibraryPlanningFailureCode.duplicatePersonalTag =>
-          SkillsErrorCode.duplicatePersonalTag,
-      },
-      context: <String, Object?>{'reason': code.name},
-    );
+SkillsFailure<T> _libraryFailure<T>(
+  LibraryPlanningFailureCode code, {
+  Map<String, Object?> details = const {},
+}) => SkillsFailure<T>(
+  code: switch (code) {
+    LibraryPlanningFailureCode.managedSkillNotFound =>
+      SkillsErrorCode.skillNotFound,
+    LibraryPlanningFailureCode.personalTagNotFound =>
+      SkillsErrorCode.personalTagNotFound,
+    LibraryPlanningFailureCode.duplicatePersonalTag =>
+      SkillsErrorCode.duplicatePersonalTag,
+  },
+  context: <String, Object?>{'reason': code.name, ...details},
+);
 
 SkillsFailure<T> _projectRootFailure<T>(
   ProjectRootFailure<Object?> failure,

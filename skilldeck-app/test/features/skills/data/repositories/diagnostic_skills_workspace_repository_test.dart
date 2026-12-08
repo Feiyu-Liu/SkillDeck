@@ -168,6 +168,28 @@ void main() {
       );
     },
   );
+  test('batch tag deletion traces one operation', () async {
+    final fixture = _fixture();
+    addTearDown(fixture.delegate.dispose);
+    final tags = [
+      for (final name in ['Alpha', 'Beta'])
+        (await fixture.delegate.createPersonalTag(name: name).completed
+                as WorkspaceCompleted<WorkspacePersonalTag>)
+            .value
+            .id,
+    ];
+
+    final result = await fixture.repository.deletePersonalTags(tags).completed;
+
+    expect(result, isA<WorkspaceCompleted<SkillsWorkspaceSnapshot>>());
+    expect(fixture.delegate.current.personalTags, isEmpty);
+    expect(fixture.sink.events.map((event) => event.operationKey), [
+      'deletePersonalTags',
+      'deletePersonalTags',
+    ]);
+    expect(fixture.sink.events.first.context['tagCount'], 2);
+  });
+
   test('personal tag commands trace identities but never tag names', () async {
     final fixture = _fixture();
     addTearDown(fixture.delegate.dispose);

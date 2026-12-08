@@ -1444,12 +1444,23 @@ void main() {
       );
       expect(bSync.metadataAttention[bId]?.localNote, 'Edit while resolving');
 
-      _appValue(await a.app.deletePersonalTag(tag.id).completed);
+      final beforeDeletion = a.app.current!.revision;
+      final deleted = _appValue(
+        await a.app.deletePersonalTags([tag.id, priority.id]).completed,
+      );
+      expect(deleted.revision, beforeDeletion + 1);
+      final changes = await a.adapter.inspectCommittedChanges(
+        beforeDeletion.toString(),
+      );
+      expect(changes.vocabularyChanged, isTrue);
+      expect(changes.skillIds, {aId});
+
       await sync(aSync);
       await sync(bSync);
       bMetadata = await b.adapter.inspectMetadata();
       expect(bMetadata.tags.containsKey(bTag), isFalse);
-      expect(bMetadata.skills[bId]?.tagIds, {bPriority});
+      expect(bMetadata.tags.containsKey(bPriority), isFalse);
+      expect(bMetadata.skills[bId]?.tagIds, isEmpty);
       expect(bMetadata.skills[localOnly.value]?.tagIds, isEmpty);
     },
   );

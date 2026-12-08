@@ -149,6 +149,15 @@ abstract interface class SkillsRepository {
   SkillsOperation<RepositorySnapshot> deletePersonalTag(
     DeletePersonalTagRequest request,
   );
+
+  /// Deletes all requested tags and their assignments in one transaction.
+  ///
+  /// If any tag is missing, returns [SkillsErrorCode.personalTagNotFound]
+  /// with the missing IDs in the failure context under `missingTagIds`.
+  SkillsOperation<RepositorySnapshot> deletePersonalTags(
+    DeletePersonalTagsRequest request,
+  );
+
   SkillsOperation<RepositorySnapshot> assignPersonalTag(
     AssignPersonalTagRequest request,
   );

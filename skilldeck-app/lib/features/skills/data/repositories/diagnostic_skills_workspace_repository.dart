@@ -565,6 +565,16 @@ final class DiagnosticSkillsWorkspaceRepository
       );
 
   @override
+  WorkspaceTask<SkillsWorkspaceSnapshot> deletePersonalTags(
+    List<String> tagIds,
+  ) => _traceTask(
+    WorkspaceOperationKind.deletePersonalTags,
+    () => _delegate.deletePersonalTags(tagIds),
+    startContext: {'tagCount': tagIds.length},
+    successContext: (snapshot) => {'revision': snapshot.revision},
+  );
+
+  @override
   WorkspaceTask<SkillsWorkspaceSnapshot> assignPersonalTag({
     required WorkspaceSkillId skillId,
     required String tagId,

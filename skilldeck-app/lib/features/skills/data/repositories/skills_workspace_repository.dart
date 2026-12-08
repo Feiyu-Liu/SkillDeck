@@ -216,6 +216,9 @@ abstract interface class SkillsWorkspaceRepository {
   });
 
   WorkspaceTask<SkillsWorkspaceSnapshot> deletePersonalTag(String tagId);
+  WorkspaceTask<SkillsWorkspaceSnapshot> deletePersonalTags(
+    List<String> tagIds,
+  );
 
   WorkspaceTask<SkillsWorkspaceSnapshot> assignPersonalTag({
     required WorkspaceSkillId skillId,

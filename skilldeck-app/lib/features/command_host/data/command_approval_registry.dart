@@ -416,49 +416,41 @@ final class CommandApprovalRegistry {
     );
   }
 
-  /// Deletes the approved tags in order and stops at the first failure.
-  ///
-  /// Each deletion is its own Workspace transaction, so tags deleted before a
-  /// failure stay deleted; the result reports how many were.
+  /// Deletes the approved tags in one Workspace transaction.
   Future<CommandResult> _executeTagDeletion(
     _Approval entry,
     CommandApprovalDeleteTags subject,
   ) async {
+    final requestedCount = subject.tagIds.length;
     var deleted = 0;
     var outcome = 'succeeded';
     CommandError? error;
-    final repo = _repository();
-    for (final tagId in subject.tagIds) {
-      try {
-        final completion = await entry.cancellation.complete(
-          repo.deletePersonalTag(tagId),
-        );
-        switch (completion) {
-          case WorkspaceCompleted():
-          case WorkspaceCommittedPending():
-            deleted++;
-            if (completion is WorkspaceCommittedPending) {
-              outcome = 'committedFinalizationPending';
-            }
-            continue;
-          case WorkspaceFailed(:final failure):
-            final code = failure.code == WorkspaceErrorCode.personalTagNotFound
-                ? 'tagNotFound'
-                : failure.code.name;
-            outcome = code == 'operationCancelled' ? 'cancelled' : 'failed';
-            error = CommandError(
-              code: code,
-              message: 'The operation could not be completed.',
-            );
-        }
-      } on Object {
-        outcome = 'failed';
-        error = CommandError(
-          code: 'operationFailed',
-          message: 'The operation could not be completed.',
-        );
+    try {
+      final completion = await entry.cancellation.complete(
+        _repository().deletePersonalTags(subject.tagIds),
+      );
+      switch (completion) {
+        case WorkspaceCompleted():
+          deleted = requestedCount;
+        case WorkspaceCommittedPending():
+          deleted = requestedCount;
+          outcome = 'committedFinalizationPending';
+        case WorkspaceFailed(:final failure):
+          final code = failure.code == WorkspaceErrorCode.personalTagNotFound
+              ? 'tagNotFound'
+              : failure.code.name;
+          outcome = code == 'operationCancelled' ? 'cancelled' : 'failed';
+          error = CommandError(
+            code: code,
+            message: 'The operation could not be completed.',
+          );
       }
-      break;
+    } on Object {
+      outcome = 'failed';
+      error = CommandError(
+        code: 'operationFailed',
+        message: 'The operation could not be completed.',
+      );
     }
     return CommandResult(
       ok: error == null,
@@ -467,7 +459,7 @@ final class CommandApprovalRegistry {
         'dryRun': false,
         'outcome': outcome,
         'deletedCount': deleted,
-        'requestedCount': subject.tagIds.length,
+        'requestedCount': requestedCount,
       },
       error: error,
     );

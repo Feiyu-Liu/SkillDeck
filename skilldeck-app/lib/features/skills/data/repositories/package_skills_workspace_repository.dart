@@ -1171,6 +1171,17 @@ final class PackageSkillsWorkspaceRepository
       );
 
   @override
+  WorkspaceTask<SkillsWorkspaceSnapshot> deletePersonalTags(
+    List<String> tagIds,
+  ) => _task(
+    _backend.deletePersonalTags(
+      workspace.DeletePersonalTagsRequest(tagIds: tagIds),
+    ),
+    WorkspaceOperationKind.deletePersonalTags,
+    _publish,
+  );
+
+  @override
   WorkspaceTask<SkillsWorkspaceSnapshot> assignPersonalTag({
     required WorkspaceSkillId skillId,
     required String tagId,

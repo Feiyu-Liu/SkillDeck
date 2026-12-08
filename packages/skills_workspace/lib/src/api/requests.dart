@@ -338,6 +338,21 @@ final class DeletePersonalTagRequest {
   final String tagId;
 }
 
+/// Deletes a non-empty batch of Personal Tags. IDs are unique in input order.
+final class DeletePersonalTagsRequest {
+  DeletePersonalTagsRequest({required List<String> tagIds})
+    : tagIds = List.unmodifiable(tagIds.toSet()) {
+    if (this.tagIds.isEmpty) {
+      throw ArgumentError.value(tagIds, 'tagIds', 'must not be empty');
+    }
+    for (final id in this.tagIds) {
+      _requireNonEmpty(id, 'tagId');
+    }
+  }
+
+  final List<String> tagIds;
+}
+
 final class AssignPersonalTagRequest {
   AssignPersonalTagRequest({
     required this.managedSkillId,

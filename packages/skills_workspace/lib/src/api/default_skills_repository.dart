@@ -353,6 +353,14 @@ final class DefaultSkillsRepository implements SkillsRepository {
   );
 
   @override
+  SkillsOperation<RepositorySnapshot> deletePersonalTags(
+    DeletePersonalTagsRequest request,
+  ) => _dispatch(
+    kind: WorkspaceOperationKind.deletePersonalTags,
+    request: request,
+  );
+
+  @override
   SkillsOperation<RepositorySnapshot> assignPersonalTag(
     AssignPersonalTagRequest request,
   ) => _dispatch(

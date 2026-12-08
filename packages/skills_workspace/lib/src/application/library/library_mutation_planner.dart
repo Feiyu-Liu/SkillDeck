@@ -26,9 +26,10 @@ final class LibraryMutationPlan<T> extends LibraryPlanningResult<T> {
 }
 
 final class LibraryPlanningFailure<T> extends LibraryPlanningResult<T> {
-  const LibraryPlanningFailure(this.code);
+  const LibraryPlanningFailure(this.code, {this.context = const {}});
 
   final LibraryPlanningFailureCode code;
+  final Map<String, Object?> context;
 }
 
 typedef PersonalTagIdFactory = String Function();
@@ -431,6 +432,30 @@ final class LibraryMutationPlanner {
         mutations: [DeletePersonalTag(tagId)],
       ),
       changed: true,
+      value: null,
+    );
+  }
+
+  LibraryPlanningResult<void> deleteTags({
+    required RepositorySnapshot snapshot,
+    required List<String> tagIds,
+  }) {
+    final existing = {for (final tag in snapshot.personalTags) tag.id};
+    final missing = [
+      for (final tagId in tagIds)
+        if (!existing.contains(tagId)) tagId,
+    ];
+    if (missing.isNotEmpty) {
+      return LibraryPlanningFailure<void>(
+        LibraryPlanningFailureCode.personalTagNotFound,
+        context: {'missingTagIds': List<String>.unmodifiable(missing)},
+      );
+    }
+    return LibraryMutationPlan<void>(
+      changes: WorkspaceBusinessChangeSet(
+        mutations: [for (final tagId in tagIds) DeletePersonalTag(tagId)],
+      ),
+      changed: tagIds.isNotEmpty,
       value: null,
     );
   }

@@ -719,23 +719,62 @@ void main() {
         expect(result.ok, isTrue);
         expect(result.data['deletedCount'], 3);
         expect(result.data['requestedCount'], 3);
-        expect(h.repo.calls, [for (final id in orderedIds) 'tag delete $id']);
+        expect(h.repo.calls, ['tag delete batch ${orderedIds.join(',')}']);
       });
     });
   }
 
-  test('tag batch stops after the second deletion fails', () {
+  for (final (failure, code) in [
+    (WorkspaceErrorCode.personalTagNotFound, 'tagNotFound'),
+    (WorkspaceErrorCode.ioFailure, 'ioFailure'),
+  ]) {
+    test('tag batch reports zero deletions on $code', () {
+      scenario((h) {
+        h.repo.current = _batchTagSnapshot();
+        h.repo.failures[1] = failure;
+        final running = h.run('tag delete', {'prefix': 'test '});
+        h.approve(7);
+        final result = h.finish(running);
+        expect(result.ok, isFalse);
+        expect(result.error?.code, code);
+        expect(result.data['outcome'], 'failed');
+        expect(result.data['deletedCount'], 0);
+        expect(result.data['requestedCount'], 3);
+        expect(h.repo.calls, ['tag delete batch tag-a,tag-b,tag-c']);
+      });
+    });
+  }
+
+  test('cancellation reaches the one running tag batch', () {
     scenario((h) {
       h.repo.current = _batchTagSnapshot();
-      h.repo.failures[2] = WorkspaceErrorCode.ioFailure;
+      h.repo.blockAt = 1;
+      final running = h.run('tag delete', {'prefix': 'test '});
+      h.approve(7);
+      h.finish(h.run('approvals cancel', {'id': h.id}));
+      final result = h.finish(running);
+      expect(h.repo.taskCancelled, isTrue);
+      expect(result.ok, isFalse);
+      expect(result.error?.code, 'operationCancelled');
+      expect(result.data['outcome'], 'cancelled');
+      expect(result.data['deletedCount'], 0);
+      expect(result.data['requestedCount'], 3);
+      expect(h.repo.calls, ['tag delete batch tag-a,tag-b,tag-c']);
+    });
+  });
+
+  test('committed tag batch reports all deletions pending finalization', () {
+    scenario((h) {
+      h.repo.current = _batchTagSnapshot();
+      h.repo.pending.add(1);
       final running = h.run('tag delete', {'prefix': 'test '});
       h.approve(7);
       final result = h.finish(running);
-      expect(result.ok, isFalse);
-      expect(result.error?.code, 'ioFailure');
-      expect(result.data['deletedCount'], 1);
+      expect(result.ok, isTrue);
+      expect(result.data['outcome'], 'committedFinalizationPending');
+      expect(result.data['deletedCount'], 3);
       expect(result.data['requestedCount'], 3);
-      expect(h.repo.calls, ['tag delete tag-a', 'tag delete tag-b']);
+      expect(h.repo.calls, ['tag delete batch tag-a,tag-b,tag-c']);
     });
   });
 
@@ -759,7 +798,7 @@ void main() {
           final result = h.finish(running);
           expect(result.ok, approve);
           expect(result.error?.code, approve ? null : 'approvalDenied');
-          expect(h.repo.calls, approve ? ['tag delete tag-1'] : isEmpty);
+          expect(h.repo.calls, approve ? ['tag delete batch tag-1'] : isEmpty);
           expect(h.activity, isNull);
         });
       },
