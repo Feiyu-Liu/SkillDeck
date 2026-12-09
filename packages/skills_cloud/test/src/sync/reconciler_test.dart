@@ -943,6 +943,36 @@ void main() {
       );
     }
   });
+  test('a concurrent Workspace write delays an incoming install instead of stopping Sync', () async {
+    for (final path in ['bootstrap', 'feed']) {
+      final service = FakeCloudService();
+      addTearDown(service.client.close);
+      final a = await device(service, 'A');
+      final workspace = _StaleOnceInstallWorkspace();
+      final b = await device(service, 'B', existingWorkspace: workspace);
+      if (path == 'feed') await b.sync.bootstrap();
+      final seeded = a.workspace.seed(source: git());
+      await a.sync.startSyncing(seeded.id);
+      final lineage = (await a.state.links()).single.lineageId!;
+      workspace.staleInstalls = 1;
+
+      if (path == 'bootstrap') {
+        expect((await b.sync.bootstrap()).completed, isFalse);
+      } else {
+        expect((await b.sync.feedCheck()).succeeded, isFalse);
+      }
+      expect(b.sync.outcomes[lineage], isA<WaitingToUpload>());
+      expect(await b.state.links(), isEmpty);
+
+      if (path == 'bootstrap') {
+        expect((await b.sync.bootstrap()).completed, isTrue);
+      } else {
+        expect((await b.sync.feedCheck()).succeeded, isTrue);
+      }
+      expect(workspace.installCount, 1);
+      expect((await b.state.links()).single.lineageId, lineage);
+    }
+  });
   test('bootstrap retries lost listing/download responses without duplicate installs', () async {
     for (final stage in ['list', 'download']) {
       final service = FakeCloudService();
@@ -1106,4 +1136,27 @@ final class _RelabelledWorkspace implements SyncWorkspace {
       delegate.exportRevisionPack(id, path);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _StaleOnceInstallWorkspace extends FakeSyncWorkspace {
+  int staleInstalls = 0;
+
+  @override
+  Future<WorkspaceApply> install({
+    required String packPath,
+    required String effective,
+    required String? upstream,
+    required PortableSource source,
+  }) async {
+    if (staleInstalls > 0) {
+      staleInstalls--;
+      return const WorkspaceApplyFailed(WorkspaceFailureCode.staleSnapshot);
+    }
+    return super.install(
+      packPath: packPath,
+      effective: effective,
+      upstream: upstream,
+      source: source,
+    );
+  }
 }

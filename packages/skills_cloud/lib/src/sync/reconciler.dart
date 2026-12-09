@@ -1391,6 +1391,17 @@ final class Reconciler {
     if (applied.error != null) {
       return (outcome: applied.error!, installed: null, managedSkillId: null);
     }
+    // Another Workspace write committed while the install was prepared; the
+    // Lineage stays unsettled so the next pass installs it again.
+    if (applied.value case WorkspaceApplyFailed(
+      code: WorkspaceFailureCode.staleSnapshot,
+    )) {
+      return (
+        outcome: const WaitingToUpload(),
+        installed: null,
+        managedSkillId: null,
+      );
+    }
     if (applied.value case WorkspaceSlotOccupied(:final occupant)) {
       return (
         outcome: SyncNeedsAttention(
