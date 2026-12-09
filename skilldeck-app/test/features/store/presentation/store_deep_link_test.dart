@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:skills_cloud/skills_cloud.dart' hide WorkspaceSkill;
 import 'package:skills_cloud/testing.dart';
 import 'package:skills_manager/app/app_router.dart';
@@ -329,6 +330,21 @@ void main() {
             .widget<AppButton>(find.widgetWithText(AppButton, _add))
             .onPressed!();
         await completed.future.timeout(const Duration(seconds: 8));
+        final downloads = await f.repository.prepareDownloads();
+        final deadline = Stopwatch()..start();
+        for (;;) {
+          final releases = await downloads
+              .list()
+              .where((entry) => p.basename(entry.path).startsWith('release-'))
+              .toList();
+          if (releases.isEmpty ||
+              !Platform.isWindows ||
+              deadline.elapsed >= const Duration(seconds: 1)) {
+            expect(releases, isEmpty);
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
       });
       await tester.pumpAndSettle();
       expect(find.byType(StoreDeepLinkSheet), findsOneWidget);

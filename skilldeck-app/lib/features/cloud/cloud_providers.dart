@@ -38,12 +38,31 @@ final cloudOriginProvider = Provider<CloudServiceOrigin?>((ref) {
 
 final cloudHttpClientProvider = Provider<http.Client?>((ref) {
   if (ref.watch(cloudOriginProvider) == null) return null;
+  if (Platform.isWindows) return ref.watch(windowsCloudHttpClientProvider);
   final client = _NonRedirectingCloudClient(
-    Platform.isWindows
-        ? _windowsCloudClient(ref.watch(appDiagnosticsProvider))
-        : CupertinoClient.fromSessionConfiguration(
-            URLSessionConfiguration.ephemeralSessionConfiguration(),
-          ),
+    CupertinoClient.fromSessionConfiguration(
+      URLSessionConfiguration.ephemeralSessionConfiguration(),
+    ),
+  );
+  ref.onDispose(client.close);
+  return client;
+});
+
+final windowsCloudProxyEnvironmentProvider = Provider<Map<String, String>>(
+  (ref) => Platform.environment,
+);
+
+final windowsCloudProxySettingsProvider = Provider<WindowsInternetSettings?>(
+  (ref) => readWindowsInternetSettings(),
+);
+
+final windowsCloudHttpClientProvider = Provider<http.Client>((ref) {
+  final client = _NonRedirectingCloudClient(
+    _windowsCloudClient(
+      ref.watch(appDiagnosticsProvider),
+      ref.watch(windowsCloudProxyEnvironmentProvider),
+      ref.watch(windowsCloudProxySettingsProvider),
+    ),
   );
   ref.onDispose(client.close);
   return client;
@@ -88,12 +107,14 @@ final cloudDeviceProvider = Provider<Future<CloudDevice> Function()>(
   },
 );
 
-http.Client _windowsCloudClient(AppDiagnostics diagnostics) {
-  final settings = readWindowsInternetSettings();
+http.Client _windowsCloudClient(
+  AppDiagnostics diagnostics,
+  Map<String, String> environment,
+  WindowsInternetSettings? settings,
+) {
   if (settings?.hasAutoConfig == true) {
     diagnostics.info('cloud.proxy.pac_unsupported');
   }
-  final environment = Platform.environment;
   return IOClient(
     HttpClient()
       ..connectionTimeout = const Duration(seconds: 20)
