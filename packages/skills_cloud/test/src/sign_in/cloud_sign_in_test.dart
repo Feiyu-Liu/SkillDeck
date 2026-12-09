@@ -88,6 +88,22 @@ void main() {
     device,
   )) as EmailSignInSuccess<EmailSignInAttempt>).value;
 
+  test('Windows uses the Windows platform in the sign-in request', () async {
+    final name = '🪟' * CloudDevice.maxNameLength;
+    final result = await client.startEmailSignIn(
+      CloudDevice(
+        name: '  ${name}extra  ',
+        platform: CloudDevicePlatform.windows,
+      ),
+    );
+    expect(result, isA<EmailSignInSuccess<EmailSignInAttempt>>());
+    expect(
+      jsonDecode(requests.single.body),
+      containsPair('device_platform', 'windows'),
+    );
+    expect(jsonDecode(requests.single.body), containsPair('device_name', name));
+  });
+
   test('send and resend use one attempt, verify exchanges PKCE and stores the session', () async {
     final attempt = await start();
     for (var i = 0; i < 2; i++) {

@@ -112,6 +112,7 @@ void main() {
             .writeAsBytes(bytes);
         final clock = FakeAsync();
         var received = 0;
+        final producerClosed = Completer<void>();
         final client = _StreamClient((request) async {
           await for (final chunk in request.finalize()) {
             received += chunk.length;
@@ -121,6 +122,7 @@ void main() {
               break;
             }
           }
+          producerClosed.complete();
           return http.StreamedResponse(const Stream.empty(), 201);
         });
         final transfer = ResourceSyncApi(
@@ -130,6 +132,7 @@ void main() {
           clock,
           () => transfer.uploadFile(sha, file, 'image/png', bytes.length),
         );
+        await producerClosed.future.timeout(const Duration(seconds: 5));
         if (stalled) {
           expect(
             (result as ResourceSyncFailure).code,

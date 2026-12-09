@@ -1,0 +1,6 @@
+
+HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Internet Settings
+    ProxyEnable    REG_DWORD    0x1
+    ProxyServer    REG_SZ    https=proxy.example.test:8443;http=proxy.example.test:8080
+    ProxyOverride    REG_SZ    *.internal.example.test;<local>
+    SecureProtocols    REG_DWORD    0x2800

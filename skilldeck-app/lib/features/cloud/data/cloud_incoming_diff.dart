@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:skills_cloud/cloud_file_io.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/features/skills/data/repositories/skills_workspace_repository.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
@@ -57,6 +58,6 @@ Future<Object?> readCloudIncomingDiff({
       _ => null,
     };
   } finally {
-    await temp.delete(recursive: true);
+    await deleteCloudScratch(temp, recursive: true);
   }
 }

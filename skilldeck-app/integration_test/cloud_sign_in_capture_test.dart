@@ -61,7 +61,7 @@ void main() {
                 locale: Locale(locale),
                 overrides: [
                   initialAppearanceModeProvider.overrideWithValue(mode),
-                  cloudIsMacOSProvider.overrideWithValue(true),
+                  cloudPlatformSupportedProvider.overrideWithValue(true),
                   cloudOriginDefineProvider.overrideWithValue(
                     'http://localhost:18794',
                   ),

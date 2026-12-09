@@ -3,11 +3,20 @@ import 'dart:io';
 import 'package:cupertino_http/cupertino_http.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_manager/features/cloud/data/secure_cloud_session_store.dart';
+import 'package:skills_manager/features/cloud/data/windows_system_proxy.dart';
+import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 
-final cloudIsMacOSProvider = Provider<bool>((ref) => Platform.isMacOS);
+/// Flip only after `integration_test/cloud_http_qualification_test.dart` passes
+/// on Windows.
+const windowsCloudQualified = false;
+
+final cloudPlatformSupportedProvider = Provider<bool>(
+  (ref) => Platform.isMacOS || (Platform.isWindows && windowsCloudQualified),
+);
 
 final cloudOriginDefineProvider = Provider<String>(
   (ref) => isStagingBuild
@@ -15,9 +24,9 @@ final cloudOriginDefineProvider = Provider<String>(
       : const String.fromEnvironment('SKILLDECK_CLOUD_ORIGIN'),
 );
 
-/// A valid origin on macOS is the single availability gate for Cloud.
+/// A valid origin on a supported platform is the single availability gate for Cloud.
 final cloudOriginProvider = Provider<CloudServiceOrigin?>((ref) {
-  if (!ref.watch(cloudIsMacOSProvider)) return null;
+  if (!ref.watch(cloudPlatformSupportedProvider)) return null;
   try {
     return CloudServiceOrigin.parse(ref.watch(cloudOriginDefineProvider));
   } on ArgumentError {
@@ -30,9 +39,11 @@ final cloudOriginProvider = Provider<CloudServiceOrigin?>((ref) {
 final cloudHttpClientProvider = Provider<http.Client?>((ref) {
   if (ref.watch(cloudOriginProvider) == null) return null;
   final client = _NonRedirectingCloudClient(
-    CupertinoClient.fromSessionConfiguration(
-      URLSessionConfiguration.ephemeralSessionConfiguration(),
-    ),
+    Platform.isWindows
+        ? _windowsCloudClient(ref.watch(appDiagnosticsProvider))
+        : CupertinoClient.fromSessionConfiguration(
+            URLSessionConfiguration.ephemeralSessionConfiguration(),
+          ),
   );
   ref.onDispose(client.close);
   return client;
@@ -56,6 +67,13 @@ final cloudSignInProvider = Provider<CloudSignIn?>((ref) {
 
 final cloudDeviceProvider = Provider<Future<CloudDevice> Function()>(
   (ref) => () async {
+    if (Platform.isWindows) {
+      final name = Platform.environment['COMPUTERNAME']?.trim();
+      return CloudDevice(
+        name: name == null || name.isEmpty ? Platform.localHostname : name,
+        platform: CloudDevicePlatform.windows,
+      );
+    }
     final result = await Process.run('/usr/sbin/scutil', [
       '--get',
       'ComputerName',
@@ -69,6 +87,21 @@ final cloudDeviceProvider = Provider<Future<CloudDevice> Function()>(
     );
   },
 );
+
+http.Client _windowsCloudClient(AppDiagnostics diagnostics) {
+  final settings = readWindowsInternetSettings();
+  if (settings?.hasAutoConfig == true) {
+    diagnostics.info('cloud.proxy.pac_unsupported');
+  }
+  final environment = Platform.environment;
+  return IOClient(
+    HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20)
+      ..idleTimeout = const Duration(seconds: 15)
+      ..findProxy = (url) =>
+          resolveCloudProxy(url, environment: environment, settings: settings),
+  );
+}
 
 /// Cloud requests must never forward a bearer token or device code.
 final class _NonRedirectingCloudClient extends http.BaseClient {

@@ -214,7 +214,7 @@ void main() {
           initialLocation: '/settings?section=cloud',
           overrides: [
             skillsManagerRuntimeProvider.overrideWithValue(localRuntime),
-            cloudIsMacOSProvider.overrideWithValue(true),
+            cloudPlatformSupportedProvider.overrideWithValue(true),
             cloudOriginDefineProvider.overrideWithValue(_origin),
             cloudSessionStoreProvider.overrideWithValue(store),
             cloudHttpClientProvider.overrideWithValue(client),
@@ -233,10 +233,10 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
-  for (final (name, origin, isMacOS) in [
+  for (final (name, origin, platformSupported) in [
     ('without an origin', '', true),
     ('with an invalid origin', 'https://cloud.example.test/path', true),
-    ('on a non-macOS platform', _origin, false),
+    ('on unqualified Windows', _origin, windowsCloudQualified),
   ]) {
     testWidgets('hides the Cloud section and builds no client $name', (
       tester,
@@ -247,7 +247,7 @@ void main() {
           browserRepository: FakeSkillBrowserRepository(),
           initialLocation: '/settings?section=cloud',
           overrides: [
-            cloudIsMacOSProvider.overrideWithValue(isMacOS),
+            cloudPlatformSupportedProvider.overrideWithValue(platformSupported),
             cloudOriginDefineProvider.overrideWithValue(origin),
             cloudHttpClientProvider.overrideWith((ref) {
               clientBuilds++;
@@ -670,7 +670,7 @@ Future<void> _pumpSettings(
       overrides: [
         cloudSyncRuntimeProvider.overrideWithValue(null),
         cloudSyncStateProvider.overrideWith((ref) => Stream.value(syncState)),
-        cloudIsMacOSProvider.overrideWithValue(true),
+        cloudPlatformSupportedProvider.overrideWithValue(true),
         cloudOriginDefineProvider.overrideWithValue(_origin),
         cloudSessionStoreProvider.overrideWithValue(store),
         cloudHttpClientProvider.overrideWithValue(client),

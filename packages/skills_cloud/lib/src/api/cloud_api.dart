@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import '../cloud_file_io.dart';
 import '../sign_in/cloud_service_origin.dart';
 import '../sign_in/cloud_session_store.dart';
 import '../sign_in/cloud_sign_in.dart';
@@ -621,7 +622,7 @@ final class CloudApi {
       try {
         await output?.close();
       } finally {
-        if (created && !complete) await file.delete();
+        if (created && !complete) await deleteCloudScratch(file);
       }
     }
   }

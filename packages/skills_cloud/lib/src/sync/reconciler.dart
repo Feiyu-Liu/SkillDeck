@@ -2,13 +2,15 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
 
 import '../api/cloud_api.dart';
 import '../api/cloud_result.dart';
 import '../api/cloud_values.dart';
 import '../api/metadata_values.dart';
-import '../feed_check_scheduler.dart';
 import '../api/store_values.dart';
+import '../cloud_file_io.dart';
+import '../feed_check_scheduler.dart';
 import '../sign_in/cloud_sign_in.dart';
 import 'portable_source.dart';
 import 'metadata_reconciler.dart';
@@ -121,6 +123,7 @@ final class Reconciler {
   final SyncWorkspace workspace;
   final SyncStateStore state;
   final String scratchDirectory;
+  final _deferredScratchDeletes = <String>{};
 
   /// Receives the Account Change Feed entry and freshly read billing state.
   final void Function(FeedEntry entry, BillingAccount account)?
@@ -190,6 +193,7 @@ final class Reconciler {
   }
 
   Future<FeedCheckResult> checkLocalChanges() async {
+    await _cleanDeferredScratch();
     _retryAfter = null;
     _accountCondition = null;
     _metadata.throttled = false;
@@ -303,6 +307,7 @@ final class Reconciler {
   }
 
   Future<FeedCheckResult> feedCheck() async {
+    await _cleanDeferredScratch();
     _retryAfter = null;
     _accountCondition = null;
     _metadata.throttled = false;
@@ -899,8 +904,7 @@ final class Reconciler {
                   : null,
             ));
     } finally {
-      final file = File(path);
-      if (await file.exists()) await file.delete();
+      await _deleteScratch(path);
     }
   }
 
@@ -925,8 +929,7 @@ final class Reconciler {
       }
       return (value: await apply(path), error: null);
     } finally {
-      final file = File(path);
-      if (await file.exists()) await file.delete();
+      await _deleteScratch(path);
     }
   }
 
@@ -977,7 +980,21 @@ final class Reconciler {
   bool _settled(SyncOutcome result) => result is! WaitingToUpload;
   Future<String> _scratch() async {
     await Directory(scratchDirectory).create(recursive: true);
-    return '$scratchDirectory/${_uuid()}.pack';
+    return p.join(scratchDirectory, '${_uuid()}.pack');
+  }
+
+  Future<void> _deleteScratch(String path) async {
+    if (!await deleteCloudScratch(File(path))) {
+      _deferredScratchDeletes.add(path);
+    }
+  }
+
+  Future<void> _cleanDeferredScratch() async {
+    for (final path in _deferredScratchDeletes.toList()) {
+      if (await deleteCloudScratch(File(path))) {
+        _deferredScratchDeletes.remove(path);
+      }
+    }
   }
 
   /// Read-only comparison for an explicit enable gesture. The caller cancels

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
+import 'package:skills_cloud/cloud_file_io.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 
 enum FileSyncStateDiagnostic { corrupt, unreadable, quarantineFailed }
@@ -26,27 +27,29 @@ final class FileSyncStateStore implements SyncStateStore {
          ),
        ),
        _scopeDirectory = Directory(
-         p.join(
+         syncScopeDirectory(
            supportDirectory,
-           'cloud',
-           'scope',
-           _hash([origin.toString(), deviceId]),
+           origin: origin,
+           deviceId: deviceId,
          ),
        ),
-       _accountKey = _hash([accountId]),
+       _accountKey = syncScopeKey([accountId]),
        _onDiagnostic = onDiagnostic;
 
   final Directory _scopeDirectory;
   final String _accountKey;
 
   Future<bool> eligible(String id) async {
-    final directory = Directory(p.join(_scopeDirectory.path, _hash([id])));
+    final directory = Directory(
+      p.join(_scopeDirectory.path, syncScopeKey([id])),
+    );
     try {
       final owners = await directory.list().toList();
       return owners.isEmpty ||
           owners.any((file) => p.basename(file.path) == _accountKey);
-    } on PathNotFoundException {
-      return true;
+    } on FileSystemException catch (error) {
+      if (isCloudPathMissing(error)) return true;
+      rethrow;
     }
   }
 
@@ -73,7 +76,11 @@ final class FileSyncStateStore implements SyncStateStore {
   @override
   Future<void> put(SyncLink link) async {
     final marker = File(
-      p.join(_scopeDirectory.path, _hash([link.managedSkillId]), _accountKey),
+      p.join(
+        _scopeDirectory.path,
+        syncScopeKey([link.managedSkillId]),
+        _accountKey,
+      ),
     );
     if (!await marker.exists()) await marker.create(recursive: true);
     await _write((state) => state.links[link.managedSkillId] = link);
@@ -133,7 +140,7 @@ final class FileSyncStateStore implements SyncStateStore {
     try {
       await _file.parent.create(recursive: true);
       await temporary.writeAsString(jsonEncode(next.toJson()), flush: true);
-      await temporary.rename(_file.path);
+      await retryWindowsFileOperation(() => temporary.rename(_file.path));
       _cached = next;
     } on FileSystemException {
       try {
@@ -153,7 +160,7 @@ final class FileSyncStateStore implements SyncStateStore {
       );
     } on FileSystemException catch (error) {
       // ENOENT is normal for a Device that has never synced this account.
-      if (error.osError?.errorCode != 2) {
+      if (!isCloudPathMissing(error)) {
         await _quarantine(FileSyncStateDiagnostic.unreadable);
       }
     } on FormatException {
@@ -165,12 +172,37 @@ final class FileSyncStateStore implements SyncStateStore {
   Future<void> _quarantine(FileSyncStateDiagnostic reason) async {
     _onDiagnostic(reason);
     try {
-      await _file.rename('${_file.path}.${_suffix()}.invalid');
+      final invalidPath = '${_file.path}.${_suffix()}.invalid';
+      await retryWindowsFileOperation(() => _file.rename(invalidPath));
     } on FileSystemException {
       _onDiagnostic(FileSyncStateDiagnostic.quarantineFailed);
       throw StateError('sync_state_quarantine_failed');
     }
   }
+}
+
+String syncScopeDirectory(
+  String supportDirectory, {
+  required CloudServiceOrigin origin,
+  required String deviceId,
+  p.Context? paths,
+}) {
+  paths ??= p.context;
+  return paths.join(
+    supportDirectory,
+    'cloud',
+    'scope',
+    syncScopeKey([origin.toString(), deviceId], paths: paths),
+  );
+}
+
+// Three full SHA-256 hex components make the default Windows staging marker
+// 280 characters for a 20-character profile name. Keep 192 bits per component.
+String syncScopeKey(List<String> fields, {p.Context? paths}) {
+  final hash = _hash(fields);
+  return (paths ?? p.context).style == p.Style.windows
+      ? hash.substring(0, 48)
+      : hash;
 }
 
 String _hash(List<String> fields) =>

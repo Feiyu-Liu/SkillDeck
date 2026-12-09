@@ -3,7 +3,7 @@ part of 'fake_cloud_service.dart';
 extension _StoreRoute on FakeCloudService {
   http.Response _store(
     http.Request request,
-    ({String account, String name})? session,
+    ({String account, CloudDevice device})? session,
   ) {
     final uri = request.url;
     final parts = uri.pathSegments;

@@ -723,7 +723,7 @@ void main() {
                           (ref, scope) => targetLoading.future,
                         ),
                       initialAppearanceModeProvider.overrideWithValue(mode),
-                      cloudIsMacOSProvider.overrideWithValue(true),
+                      cloudPlatformSupportedProvider.overrideWithValue(true),
                       cloudOriginDefineProvider.overrideWithValue(
                         _origin.toString(),
                       ),

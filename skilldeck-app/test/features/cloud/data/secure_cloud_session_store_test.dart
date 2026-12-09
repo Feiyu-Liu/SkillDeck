@@ -1,3 +1,5 @@
+import 'package:skills_manager/app/staging_build.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -6,6 +8,28 @@ import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/features/cloud/data/secure_cloud_session_store.dart';
 
 void main() {
+  test('Windows production and staging use separate DPAPI entry keys', () {
+    final origin = CloudServiceOrigin.parse(stagingCloudOrigin);
+    expect(cloudSessionSecureStorage.wOptions.toMap(), {
+      'useBackwardCompatibility': 'false',
+    });
+    expect(stagingSecureStorage.wOptions.toMap(), {
+      'useBackwardCompatibility': 'false',
+    });
+    expect(
+      cloudSessionStorageKey(origin, isWindows: true, staging: false),
+      'agent_skills.cloud.session.$origin',
+    );
+    expect(
+      cloudSessionStorageKey(origin, isWindows: true, staging: true),
+      'agent_skills.cloud.session.staging.$origin',
+    );
+    expect(
+      cloudSessionStorageKey(origin, isWindows: false, staging: true),
+      'agent_skills.cloud.session.$origin',
+    );
+  });
+
   final origin = CloudServiceOrigin.parse('https://cloud.example');
   final otherOrigin = CloudServiceOrigin.parse('https://other.example');
   const storage = FlutterSecureStorage();

@@ -100,12 +100,21 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "Feiyu Liu" "\0"
+#ifdef SKILLDECK_STAGING
+            VALUE "FileDescription", "SkillDeck Staging" "\0"
+            VALUE "FileVersion", FILE_VERSION_AS_STRING "\0"
+            VALUE "InternalName", "SkillDeckStaging" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Feiyu Liu. All rights reserved." "\0"
+            VALUE "OriginalFilename", "SkillDeckStaging.exe" "\0"
+            VALUE "ProductName", "SkillDeck Staging" "\0"
+#else
             VALUE "FileDescription", "SkillDeck" "\0"
             VALUE "FileVersion", FILE_VERSION_AS_STRING "\0"
             VALUE "InternalName", "SkillDeck" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Feiyu Liu. All rights reserved." "\0"
             VALUE "OriginalFilename", "SkillDeck.exe" "\0"
             VALUE "ProductName", "SkillDeck" "\0"
+#endif
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -1,20 +1,37 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 
+const cloudSessionSecureStorage = FlutterSecureStorage(
+  // Developer ID builds have no Keychain Sharing entitlement.
+  mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+  wOptions: WindowsOptions(useBackwardCompatibility: false),
+);
+
+String cloudSessionStorageKey(
+  CloudServiceOrigin origin, {
+  required bool isWindows,
+  required bool staging,
+}) =>
+    'agent_skills.cloud.session.${isWindows && staging ? 'staging.' : ''}$origin';
+
 final class SecureCloudSessionStore implements CloudSessionStore {
   const SecureCloudSessionStore({
-    FlutterSecureStorage storage = const FlutterSecureStorage(
-      // Developer ID builds have no Keychain Sharing entitlement.
-      mOptions: MacOsOptions(usesDataProtectionKeychain: false),
-    ),
-  }) : _storage = storage;
+    FlutterSecureStorage storage = cloudSessionSecureStorage,
+    bool staging = false,
+  }) : _storage = storage,
+       _staging = staging;
 
   final FlutterSecureStorage _storage;
+  final bool _staging;
 
-  static String _key(CloudServiceOrigin origin) =>
-      'agent_skills.cloud.session.$origin';
+  String _key(CloudServiceOrigin origin) => cloudSessionStorageKey(
+    origin,
+    isWindows: Platform.isWindows,
+    staging: _staging,
+  );
 
   @override
   Future<StoredCloudSession?> read(CloudServiceOrigin origin) async {

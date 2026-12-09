@@ -49,6 +49,16 @@ endfunction()
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
+# Flutter forwards DART_DEFINES as a comma-separated list of base64 values.
+# U0tJTExERUNLX0VOVj1zdGFnaW5n is SKILLDECK_ENV=staging.
+include("${FLUTTER_MANAGED_DIR}/ephemeral/generated_config.cmake")
+set(SKILLDECK_STAGING OFF)
+foreach(setting IN LISTS FLUTTER_TOOL_ENVIRONMENT)
+  if(setting MATCHES "^DART_DEFINES=([^,]*,)*U0tJTExERUNLX0VOVj1zdGFnaW5n(,|$)")
+    set(SKILLDECK_STAGING ON)
+  endif()
+endforeach()
+
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
@@ -114,7 +124,6 @@ install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
 # copies it to %USERPROFILE%\.skilldeck\bin on launch so Agents have a stable
 # path. A compile failure fails the build, so a
 # release never ships without it.
-include("${FLUTTER_MANAGED_DIR}/ephemeral/generated_config.cmake")
 set(SKILLDECK_CLI_PACKAGE "${CMAKE_CURRENT_SOURCE_DIR}/../../packages/skilldeck_cli")
 set(SKILLDECK_CLI_EXE "${CMAKE_BINARY_DIR}/skilldeck_cli/skilldeck.exe")
 set(SKILLDECK_DART "${FLUTTER_ROOT}/bin/cache/dart-sdk/bin/dart.exe")
