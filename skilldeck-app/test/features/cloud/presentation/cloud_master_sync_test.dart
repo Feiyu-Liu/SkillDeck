@@ -137,7 +137,9 @@ void main() {
       expect(item.key, const Key('settings-section-cloud'));
       expect(item.label, 'Multi-device sync');
       expect(
-        find.text('Sync Skills across your devices with your SkillDeck account.'),
+        find.text(
+          'Sync Skills across your devices with your SkillDeck account.',
+        ),
         findsOneWidget,
       );
       final accountGroup = find.byWidgetPredicate(
@@ -196,7 +198,9 @@ void main() {
     },
   );
 
-  testWidgets('Sync All starts every Skill kept on this device', (tester) async {
+  testWidgets('Sync All starts every Skill kept on this device', (
+    tester,
+  ) async {
     final fixture = _Fixture();
     final first = fixture.add('first');
     final second = fixture.add('second');
