@@ -214,7 +214,7 @@ void main() {
             'Sync Conflict',
             'Name Conflict',
             "Another device updated this Skill. You have a Draft here, so the update is waiting.",
-            "Both Macs changed this Skill.",
+            "This Skill was also changed on another device.",
             "Another device removed this Skill. You have an unpublished Draft here.",
             "This Skill is too large to sync. Make it smaller, or stop syncing it.",
             "A synced Skill has the same name as this Skill.",
@@ -235,7 +235,7 @@ void main() {
             '同步冲突',
             '名称冲突',
             "另一台设备更新了此 Skill。这里有草稿，所以更新还在等待。",
-            "两台 Mac 都修改了此 Skill",
+            "此 Skill 在另一台设备上也被修改了",
             "另一台设备已删除此 Skill，这里还有未发布的草稿。",
             "此 Skill 太大，无法同步。请减小它的体积，或停止同步。",
             "有一个已同步的 Skill 与此 Skill 同名。",
@@ -292,8 +292,8 @@ void main() {
         expect(
           find.bySemanticsLabel(
             locale == 'en'
-                ? "This note was edited on two devices."
-                : "备注在两台设备上都被修改了。",
+                ? "This note was also edited on another device."
+                : "备注在另一台设备上也被修改了。",
           ),
           findsNWidgets(2),
         );

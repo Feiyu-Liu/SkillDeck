@@ -301,7 +301,7 @@ void main() {
         expect(toggle, findsNothing);
         expect(find.text(title), findsNothing);
         expect(
-          find.text(locale == 'zh' ? '这台 Mac' : 'This Mac'),
+          find.text(locale == 'zh' ? '这台设备' : 'This device'),
           findsOneWidget,
         );
         await tester.pumpWidget(const SizedBox.shrink());

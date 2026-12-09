@@ -193,7 +193,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSettingsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sync Skills across your Macs with your SkillDeck account.'**
+  /// **'Sync Skills across your devices with your SkillDeck account.'**
   String get cloudSettingsSubtitle;
 
   /// No description provided for @cloudSettingsAccount.
@@ -205,7 +205,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudThisMac.
   ///
   /// In en, this message translates to:
-  /// **'This Mac'**
+  /// **'This device'**
   String get cloudThisMac;
 
   /// No description provided for @cloudSyncedJustNow.
@@ -319,7 +319,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSignedOut.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to sync your Skills between your Macs.'**
+  /// **'Sign in to sync your Skills between your devices.'**
   String get cloudSignedOut;
 
   /// No description provided for @cloudSessionCheckFailed.
@@ -475,7 +475,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudNoteConflict.
   ///
   /// In en, this message translates to:
-  /// **'This note was edited on two devices.'**
+  /// **'This note was also edited on another device.'**
   String get cloudNoteConflict;
 
   /// No description provided for @cloudNoteReview.
@@ -583,7 +583,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncMergeConflict.
   ///
   /// In en, this message translates to:
-  /// **'Both Macs changed this Skill.'**
+  /// **'This Skill was also changed on another device.'**
   String get cloudSyncMergeConflict;
 
   /// No description provided for @cloudSyncRemovedWithDraft.
@@ -619,7 +619,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncStorageLimit.
   ///
   /// In en, this message translates to:
-  /// **'Cloud storage is full. New changes won\'t upload; changes from your other Macs still arrive.'**
+  /// **'Cloud storage is full. New changes won\'t upload; changes from your other devices still arrive.'**
   String get cloudSyncStorageLimit;
 
   /// No description provided for @cloudSyncStopped.
@@ -727,7 +727,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudConflictChooseVersion.
   ///
   /// In en, this message translates to:
-  /// **'The same files were changed on two devices. Choose which version to keep.'**
+  /// **'The same files were also changed on another device. Choose which version to keep.'**
   String get cloudConflictChooseVersion;
 
   /// No description provided for @cloudConflictReviewDraft.
@@ -757,7 +757,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudHiddenSkills.
   ///
   /// In en, this message translates to:
-  /// **'Hidden from this Mac'**
+  /// **'Hidden from this device'**
   String get cloudHiddenSkills;
 
   /// No description provided for @cloudHiddenUnnamedSkill.
@@ -781,7 +781,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudActivationsHint.
   ///
   /// In en, this message translates to:
-  /// **'Which Agents a Skill is enabled in. Applies only to Agents available on both Macs.'**
+  /// **'Which Agents a Skill is enabled in. Syncs only to devices that have the same Agent.'**
   String get cloudActivationsHint;
 
   /// No description provided for @cloudActivationOn.
@@ -3660,7 +3660,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationSyncedSkillsNotActivated.
   ///
   /// In en, this message translates to:
-  /// **'Your synced Skills are on this Mac. To use one in an Agent, turn it on from its Skill page.'**
+  /// **'Your synced Skills are on this device. To use one in an Agent, turn it on from its Skill page.'**
   String get notificationSyncedSkillsNotActivated;
 
   /// No description provided for @workspaceFinalizationRetryTitle.
@@ -5790,13 +5790,13 @@ abstract class AppLocalizations {
   /// No description provided for @cloudWholeChoose.
   ///
   /// In en, this message translates to:
-  /// **'Both Macs changed this Skill. Choose the version to keep.'**
+  /// **'This Skill was also changed on another device. Choose the version to keep.'**
   String get cloudWholeChoose;
 
   /// No description provided for @cloudKeepMac.
   ///
   /// In en, this message translates to:
-  /// **'Keep this Mac’s version'**
+  /// **'Keep this device’s version'**
   String get cloudKeepMac;
 
   /// No description provided for @cloudUseMac.
@@ -5964,37 +5964,37 @@ abstract class AppLocalizations {
   /// No description provided for @cloudMaster.
   ///
   /// In en, this message translates to:
-  /// **'Sync on this Mac'**
+  /// **'Sync on this device'**
   String get cloudMaster;
 
   /// No description provided for @cloudMasterOff.
   ///
   /// In en, this message translates to:
-  /// **'Turning sync off deletes cloud data. Your Skills stay on this Mac.'**
+  /// **'Turning sync off deletes cloud data. Your Skills stay on this device.'**
   String get cloudMasterOff;
 
   /// No description provided for @cloudMasterOn.
   ///
   /// In en, this message translates to:
-  /// **'This Mac uploads your changes and receives changes from your other devices.'**
+  /// **'This device uploads your changes and receives changes from your other devices.'**
   String get cloudMasterOn;
 
   /// No description provided for @cloudEnableTitle.
   ///
   /// In en, this message translates to:
-  /// **'Turn on sync on this Mac?'**
+  /// **'Turn on sync on this device?'**
   String get cloudEnableTitle;
 
   /// No description provided for @cloudCompare.
   ///
   /// In en, this message translates to:
-  /// **'SkillDeck compares the Skills on this Mac with your cloud library.'**
+  /// **'SkillDeck compares the Skills on this device with your cloud library.'**
   String get cloudCompare;
 
   /// No description provided for @cloudUploads.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Upload 1 Skill found only on this Mac} other{Upload {count} Skills found only on this Mac}}'**
+  /// **'{count, plural, =1{Upload 1 Skill found only on this device} other{Upload {count} Skills found only on this device}}'**
   String cloudUploads(num count);
 
   /// No description provided for @cloudDownloads.
@@ -6018,7 +6018,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudAutoHint.
   ///
   /// In en, this message translates to:
-  /// **'When off, new Skills stay on this Mac. Turn on sync for any Skill in its details.'**
+  /// **'When off, new Skills stay on this device. Turn on sync for any Skill in its details.'**
   String get cloudAutoHint;
 
   /// No description provided for @cloudAutoCheck.
@@ -6060,7 +6060,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudKeepHere.
   ///
   /// In en, this message translates to:
-  /// **'All Skills stay on this Mac'**
+  /// **'All Skills stay on this device'**
   String get cloudKeepHere;
 
   /// No description provided for @cloudKeepOthers.
@@ -6072,7 +6072,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudRemoteOff.
   ///
   /// In en, this message translates to:
-  /// **'Sync was turned off on another device and the cloud data was deleted. All Skills on this Mac have been kept.'**
+  /// **'Sync was turned off on another device and the cloud data was deleted. All Skills on this device have been kept.'**
   String get cloudRemoteOff;
 
   /// No description provided for @cloudForeign.
@@ -6138,7 +6138,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudDeviceCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} Skills stay on this Mac.'**
+  /// **'{count} Skills stay on this device.'**
   String cloudDeviceCount(Object count);
 
   /// No description provided for @cloudView.

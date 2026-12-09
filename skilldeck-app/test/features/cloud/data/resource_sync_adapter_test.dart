@@ -91,7 +91,7 @@ void main() {
     await a.pass();
     await b.pass();
     expect(await b.names(), ['X' * 80]);
-    for (final suffix in [' (this Mac)', ' (此 Mac)']) {
+    for (final suffix in [' (this device)', ' (此设备)']) {
       await a.pass();
       await a.edit(original.id, 'first $suffix');
       await b.edit(original.id, 'second $suffix');
@@ -392,7 +392,7 @@ void main() {
           },
         ),
         changes: changes.stream,
-        conflictSuffix: () => ' (this Mac)',
+        conflictSuffix: () => ' (this device)',
         onSignInRequired: () => fail('unexpected sign-in request'),
         timer: (duration, callback) {
           expect(duration, const Duration(seconds: 5));
@@ -457,7 +457,7 @@ final class _Device {
   Future<List<String>> names() async =>
       _success(await repo.list()).map((row) => row.name).toList()..sort();
   Future<void> pass({
-    String suffix = ' (this Mac)',
+    String suffix = ' (this device)',
     ResourceSyncError? expected,
   }) async => expect(
     (await reconciler.reconcile(
