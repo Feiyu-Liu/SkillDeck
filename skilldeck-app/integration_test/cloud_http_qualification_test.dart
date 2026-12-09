@@ -298,7 +298,7 @@ void main() {
   });
 
   testWidgets(
-    'a stalled response maps to a redacted network failure at the caller deadline',
+    'caller cancellation before response headers closes the connection',
     (_) async {
       final accepted = Completer<void>();
       final disconnected = Completer<void>();
@@ -327,6 +327,39 @@ void main() {
       await disconnected.future.timeout(_deadline);
     },
   );
+
+  for (final sendHeaders in [false, true]) {
+    final phase = sendHeaders ? 'body' : 'headers';
+    testWidgets(
+      'response $phase inactivity closes the connection and maps to network',
+      (_) async {
+        final disconnected = Completer<void>();
+        final server = await _serve((request) async {
+          expect(request.uri.path, _syncPath);
+          final socket = await _detach(request, disconnected);
+          if (sendHeaders) {
+            socket.write(
+              'HTTP/1.1 200 OK\r\n'
+              'Content-Type: application/json\r\n'
+              'Content-Length: 64\r\n\r\n'
+              '{"state":"on",',
+            );
+            await socket.flush();
+          }
+        });
+        final fixture = await _cloud(
+          _loopback(server.port),
+          useWindowsTransport: true,
+          responseInactivity: const Duration(seconds: 2),
+        );
+        final elapsed = Stopwatch()..start();
+        await _expectNetworkFailure(fixture, (api) => api.readSyncState());
+        await disconnected.future.timeout(_deadline);
+        expect(elapsed.elapsed, lessThan(_deadline));
+      },
+      timeout: const Timeout(Duration(seconds: 15)),
+    );
+  }
 
   for (final source in ['HTTPS_PROXY', 'WinINet']) {
     testWidgets('Windows transport sends CONNECT via $source', (_) async {
@@ -410,6 +443,7 @@ Future<_CloudFixture> _cloud(
   WindowsInternetSettings? settings,
   bool useWindowsTransport = false,
   bool useHostProxy = false,
+  Duration? responseInactivity,
 }) async {
   final diagnostics = <String>[];
   final container = ProviderContainer(
@@ -424,6 +458,10 @@ Future<_CloudFixture> _cloud(
         windowsCloudProxyEnvironmentProvider.overrideWithValue(environment),
         windowsCloudProxySettingsProvider.overrideWithValue(settings),
       ],
+      if (responseInactivity != null)
+        windowsCloudResponseInactivityProvider.overrideWithValue(
+          responseInactivity,
+        ),
     ],
   );
   addTearDown(container.dispose);
@@ -454,8 +492,7 @@ Future<void> _expectNetworkFailure(
   final result = await runZoned(
     () async {
       try {
-        return await operation(fixture.api)
-            .timeout(const Duration(seconds: 25));
+        return await operation(fixture.api);
       } on Exception catch (error) {
         escaped = error.toString();
         return null;

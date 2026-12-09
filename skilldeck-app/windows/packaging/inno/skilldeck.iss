@@ -12,13 +12,13 @@
 #endif
 #ifndef SourceDir
   #ifdef STAGING
-    #define SourceDir "..\..\build\windows\x64\runner\staging\Release"
+    #define SourceDir SourcePath + "..\..\..\build\windows\x64\runner\staging\Release"
   #else
-    #define SourceDir "..\..\build\windows\x64\runner\Release"
+    #define SourceDir SourcePath + "..\..\..\build\windows\x64\runner\Release"
   #endif
 #endif
 #ifndef OutputDir
-  #define OutputDir "..\..\dist\windows"
+  #define OutputDir SourcePath + "..\..\..\dist\windows"
 #endif
 
 [Setup]
@@ -30,7 +30,7 @@ AppId={{4B88C1CF-8933-4C84-BDCE-1980AA1C73A4}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
-SetupIconFile=..\..\runner\resources\app_icon.ico
+SetupIconFile={#SourcePath}..\..\runner\resources\app_icon.ico
 #ifdef STAGING
 DefaultDirName={localappdata}\Programs\SkillDeck Staging
 #else

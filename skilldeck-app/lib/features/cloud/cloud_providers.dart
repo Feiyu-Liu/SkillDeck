@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:cupertino_http/cupertino_http.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/io_client.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_manager/features/cloud/data/secure_cloud_session_store.dart';
+import 'package:skills_manager/features/cloud/data/windows_cloud_client.dart';
 import 'package:skills_manager/features/cloud/data/windows_system_proxy.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 
@@ -56,12 +56,17 @@ final windowsCloudProxySettingsProvider = Provider<WindowsInternetSettings?>(
   (ref) => readWindowsInternetSettings(),
 );
 
+final windowsCloudResponseInactivityProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 60),
+);
+
 final windowsCloudHttpClientProvider = Provider<http.Client>((ref) {
   final client = _NonRedirectingCloudClient(
     _windowsCloudClient(
       ref.watch(appDiagnosticsProvider),
       ref.watch(windowsCloudProxyEnvironmentProvider),
       ref.watch(windowsCloudProxySettingsProvider),
+      ref.watch(windowsCloudResponseInactivityProvider),
     ),
   );
   ref.onDispose(client.close);
@@ -111,16 +116,18 @@ http.Client _windowsCloudClient(
   AppDiagnostics diagnostics,
   Map<String, String> environment,
   WindowsInternetSettings? settings,
+  Duration responseInactivity,
 ) {
   if (settings?.hasAutoConfig == true) {
     diagnostics.info('cloud.proxy.pac_unsupported');
   }
-  return IOClient(
+  return WindowsCloudClient(
     HttpClient()
       ..connectionTimeout = const Duration(seconds: 20)
       ..idleTimeout = const Duration(seconds: 15)
       ..findProxy = (url) =>
           resolveCloudProxy(url, environment: environment, settings: settings),
+    responseInactivity: responseInactivity,
   );
 }
 
