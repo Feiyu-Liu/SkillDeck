@@ -41,9 +41,10 @@ flutter run -d macos --dart-define-from-file=debug.json
 flutter build macos --release --dart-define-from-file=staging.json
 ```
 
-The optional `SKILLDECK_CLOUD_ORIGIN` key enables SkillDeck Cloud in macOS
-builds. Set it to an HTTPS origin (scheme, host, and optional port) or a
-loopback HTTP origin for local development. A missing or invalid value leaves
+The optional `SKILLDECK_CLOUD_ORIGIN` key enables SkillDeck Cloud in macOS and
+Windows builds; Windows builds hide the embedded Store page. Set it to an HTTPS
+origin (scheme, host, and optional port) or a loopback HTTP origin for local
+development. A missing or invalid value leaves
 Cloud disabled, as does building for any other platform. The origin is public
 configuration. Keep session credentials out of define files.
 
@@ -75,3 +76,7 @@ The Windows installer is compiled separately from
 `windows/packaging/inno/skilldeck.iss`. Its WinSparkle DSA signature must cover
 the final installer bytes; publish the immutable installer before adding its
 Windows enclosure to the shared appcast.
+
+A Windows staging build (`windows/scripts/build_staging.ps1`) uses its own
+executable, version resources, single-instance lock and data folders; compile
+its installer with `ISCC /DSTAGING windows/packaging/inno/skilldeck.iss`.

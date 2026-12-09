@@ -13,8 +13,8 @@ Workspace SQLite, Revision Stores, Operation Journals, or private paths.
 > Pack terms replace Git hosting, subject to a prototype that has not yet
 > reported. If verifying packs in the service proves too costly, a fallback
 > adds a damaged-cloud-copy Attention Reason. Only Personal Sync (Phase 1) is
-> buildable now, on macOS first: Windows builds keep Cloud off until a Windows
-> HTTP client qualifies. Distribution terms
+> buildable now, on macOS and Windows: Cloud stays off on a platform until its
+> HTTP client passes the Cloud HTTP qualification suite. Distribution terms
 > are defined so that Phase 1 does not preclude them, not so that they are built
 > early.
 

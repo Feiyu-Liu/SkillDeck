@@ -58,6 +58,7 @@ SkillDeck Cloud (Personal Sync, Individual Sharing, Team Distribution, and the M
 - A Head Advance backed by an unverified pack (R15).
 - Cloud network I/O, cloud URLs, or credentials inside `skills_workspace` (R9, R11).
 - Cloud identifiers, Field Versions, or Sync Status in the `skills_workspace` public API (R11).
-- Cloud enabled in a Windows build before a Windows HTTP client qualifies (R17).
+- Cloud enabled on a platform whose HTTP client has not passed
+  `skilldeck-app/integration_test/cloud_http_qualification_test.dart` (R17).
 
 Build cloud code only for the active phase (ADR-0105 decision 12); do not pre-build later phases.

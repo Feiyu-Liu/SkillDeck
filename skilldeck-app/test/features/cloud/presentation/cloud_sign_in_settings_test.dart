@@ -236,7 +236,7 @@ void main() {
   for (final (name, origin, platformSupported) in [
     ('without an origin', '', true),
     ('with an invalid origin', 'https://cloud.example.test/path', true),
-    ('on unqualified Windows', _origin, windowsCloudQualified),
+    ('on an unsupported platform', _origin, false),
   ]) {
     testWidgets('hides the Cloud section and builds no client $name', (
       tester,

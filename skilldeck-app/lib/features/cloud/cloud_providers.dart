@@ -10,12 +10,10 @@ import 'package:skills_manager/features/cloud/data/windows_cloud_client.dart';
 import 'package:skills_manager/features/cloud/data/windows_system_proxy.dart';
 import 'package:skills_manager/shared/diagnostics/app_diagnostics.dart';
 
-/// Flip only after `integration_test/cloud_http_qualification_test.dart` passes
-/// on Windows.
-const windowsCloudQualified = false;
-
+/// Cloud runs only where the HTTP client has passed
+/// `integration_test/cloud_http_qualification_test.dart` (R17).
 final cloudPlatformSupportedProvider = Provider<bool>(
-  (ref) => Platform.isMacOS || (Platform.isWindows && windowsCloudQualified),
+  (ref) => Platform.isMacOS || Platform.isWindows,
 );
 
 final cloudOriginDefineProvider = Provider<String>(
