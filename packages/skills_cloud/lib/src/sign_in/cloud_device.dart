@@ -1,6 +1,7 @@
 /// The platform a Device reports when it asks to sign in.
 enum CloudDevicePlatform {
-  macos('macos');
+  macos('macos'),
+  windows('windows');
 
   const CloudDevicePlatform(this.wireName);
 

@@ -42,7 +42,7 @@ void main() {
           browserRepository: FakeSkillBrowserRepository(),
           initialLocation: '/store',
           overrides: [
-            cloudIsMacOSProvider.overrideWithValue(true),
+            cloudPlatformSupportedProvider.overrideWithValue(true),
             cloudOriginDefineProvider.overrideWithValue(worker),
             storeWebOriginDefineProvider.overrideWithValue(website),
             cloudSessionStoreProvider.overrideWithValue(sessions),

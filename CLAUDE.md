@@ -243,8 +243,10 @@ SkillDeck Cloud (Personal Sync, Individual Sharing, Team Distribution, and the
 Marketplace) is accepted and built in phases (M6; ADR-0105 and its 2026-11-23
 revision, ADR-0106, ADR-0107). It runs on Cloudflare: R2 for Revision Packs,
 Workers for the API, D1, and Better Auth. Its client context is
-`skills_cloud`. Phase 1 (Personal Sync) ships on macOS first; Windows builds
-keep Cloud off until a Windows HTTP client qualifies.
+`skills_cloud`. Phase 1 (Personal Sync) ships on macOS and Windows. Windows
+uses a `dart:io` HTTP client qualified by
+`skilldeck-app/integration_test/cloud_http_qualification_test.dart`; the
+embedded Store page stays macOS-only until a Windows web view host exists.
 
 Keep these rules:
 - keep install source-agnostic;

@@ -8,7 +8,10 @@ const stagingWebsiteOrigin = 'https://staging.skilldeck.cc';
 const skillDeckWebsiteOrigin = isStagingBuild
     ? stagingWebsiteOrigin
     : 'https://skilldeck.cc';
+// Windows secure storage uses DPAPI in the application support directory.
+// The Runner's ProductName selects %APPDATA%\Feiyu Liu\SkillDeck Staging.
 const stagingSecureStorage = FlutterSecureStorage(
+  wOptions: WindowsOptions(useBackwardCompatibility: false),
   mOptions: MacOsOptions(
     accountName: 'skilldeck.staging',
     usesDataProtectionKeychain: false,
@@ -17,17 +20,24 @@ const stagingSecureStorage = FlutterSecureStorage(
 
 String? stagingHome({
   required bool staging,
+  required bool isMacOS,
   required String? bundleIdentifier,
-  required String? userHome,
+  required Map<String, String> environment,
+  p.Context? paths,
 }) {
-  if (staging != (bundleIdentifier == stagingBundleIdentifier)) {
+  paths ??= p.context;
+  if (isMacOS && staging != (bundleIdentifier == stagingBundleIdentifier)) {
     throw StateError('The staging build and macOS bundle must match.');
   }
   if (!staging) return null;
-  if (userHome == null || !p.isAbsolute(userHome)) {
+  final userHome =
+      environment[paths.style == p.Style.windows ? 'USERPROFILE' : 'HOME'];
+  if (userHome == null || !paths.isAbsolute(userHome)) {
     throw StateError('Staging requires an absolute user home.');
   }
-  return p.join(userHome, '.skilldeck-staging');
+  // Windows keeps the staging Agent home and Command Host under
+  // %USERPROFILE%\.skilldeck-staging.
+  return paths.join(userHome, '.skilldeck-staging');
 }
 
 String stagingAgentHome(

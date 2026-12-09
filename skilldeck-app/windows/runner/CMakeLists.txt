@@ -16,6 +16,13 @@ add_executable(${BINARY_NAME} WIN32
   "runner.exe.manifest"
 )
 
+if(SKILLDECK_STAGING)
+  target_compile_definitions(${BINARY_NAME} PRIVATE SKILLDECK_STAGING)
+  set_target_properties(${BINARY_NAME} PROPERTIES
+    OUTPUT_NAME "SkillDeckStaging"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/staging")
+endif()
+
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})

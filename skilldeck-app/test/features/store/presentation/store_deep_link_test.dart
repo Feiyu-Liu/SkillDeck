@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:skills_cloud/skills_cloud.dart' hide WorkspaceSkill;
 import 'package:skills_cloud/testing.dart';
 import 'package:skills_manager/app/app_router.dart';
@@ -316,21 +317,34 @@ void main() {
         f.workspace.current = testSnapshot(skills: [occupant]);
       }
       f.workspace.failures[1] = code;
-      await f.mount(tester, cold: Future.value(_free));
+      late Completer<void> completed;
+      await f.mount(
+        tester,
+        onAdding: (adding) {
+          if (!adding) completed.complete();
+        },
+      );
       await tester.runAsync(() async {
-        final downloads = await f.repository.prepareDownloads();
-        final cleaned = downloads
-            .watch(events: FileSystemEvent.delete)
-            .firstWhere(
-              (event) => event.path
-                  .split(Platform.pathSeparator)
-                  .last
-                  .startsWith('release-'),
-            );
+        completed = Completer<void>();
         tester
             .widget<AppButton>(find.widgetWithText(AppButton, _add))
             .onPressed!();
-        await cleaned.timeout(const Duration(seconds: 8));
+        await completed.future.timeout(const Duration(seconds: 8));
+        final downloads = await f.repository.prepareDownloads();
+        final deadline = Stopwatch()..start();
+        for (;;) {
+          final releases = await downloads
+              .list()
+              .where((entry) => p.basename(entry.path).startsWith('release-'))
+              .toList();
+          if (releases.isEmpty ||
+              !Platform.isWindows ||
+              deadline.elapsed >= const Duration(seconds: 1)) {
+            expect(releases, isEmpty);
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
       });
       await tester.pumpAndSettle();
       expect(find.byType(StoreDeepLinkSheet), findsOneWidget);
@@ -505,7 +519,11 @@ class _Fixture {
   var configured = true;
   var _mounted = false;
 
-  Future<void> mount(WidgetTester tester, {Future<String?>? cold}) async {
+  Future<void> mount(
+    WidgetTester tester, {
+    Future<String?>? cold,
+    ValueChanged<bool>? onAdding,
+  }) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     const channel = MethodChannel(_channel);
     messenger.setMockMethodCallHandler(channel, (_) async => await cold);
@@ -538,7 +556,9 @@ class _Fixture {
         GoRoute(
           name: AppRouteNames.installed,
           path: '/installed',
-          builder: (_, _) => const SizedBox.expand(),
+          builder: (_, _) => onAdding == null
+              ? const SizedBox.expand()
+              : StoreDeepLinkSheet(slug: 'expenses', onAdding: onAdding),
           routes: [
             GoRoute(
               name: AppRouteNames.skillDetail,

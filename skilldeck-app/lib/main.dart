@@ -77,8 +77,9 @@ Future<void> runSkillDeck(
       : null;
   final stagingRoot = stagingHome(
     staging: isStagingBuild,
+    isMacOS: Platform.isMacOS,
     bundleIdentifier: bundleIdentifier,
-    userHome: Platform.environment['HOME'],
+    environment: Platform.environment,
   );
   final validateAgentSettings = overrides?.validateAgentSettings;
   registerNativeLicenses();
@@ -183,7 +184,10 @@ Future<void> runSkillDeck(
         ...?overrides?.providers,
         if (isStagingBuild)
           cloudSessionStoreProvider.overrideWithValue(
-            const SecureCloudSessionStore(storage: stagingSecureStorage),
+            const SecureCloudSessionStore(
+              storage: stagingSecureStorage,
+              staging: true,
+            ),
           ),
         commandHostConfigurationProvider.overrideWithValue(
           CommandHostConfiguration(

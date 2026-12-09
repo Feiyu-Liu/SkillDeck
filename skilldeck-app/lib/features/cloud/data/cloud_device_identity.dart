@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
+import 'package:skills_cloud/cloud_file_io.dart';
 
 /// Installation-local seed for deriving opaque source identities.
 final class CloudDeviceIdentity {
@@ -37,7 +38,7 @@ final class CloudDeviceIdentity {
     // concurrent reads within that process.
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsBytes(seed, flush: true);
-    await temporary.rename(file.path);
+    await retryWindowsFileOperation(() => temporary.rename(file.path));
     return CloudDeviceIdentity._(seed);
   }
 

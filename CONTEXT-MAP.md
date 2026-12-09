@@ -48,8 +48,8 @@ only when it has real, modeled terms of its own.
   against server Lineage Heads. Distribution delivers immutable Releases
   through Channels whose Grants name the audience: one person (Individual
   Sharing), a Team, or the public (Marketplace). Only Personal Sync, Phase 1, is
-  buildable, on macOS first; Windows builds keep Cloud off until a Windows HTTP
-  client qualifies. The package `packages/skills_cloud/` holds only its context until
+  buildable, on macOS and Windows; Cloud stays off on a platform until its HTTP
+  client passes the Cloud HTTP qualification suite. The package `packages/skills_cloud/` holds only its context until
   implementation starts.
 
 ## Relationships

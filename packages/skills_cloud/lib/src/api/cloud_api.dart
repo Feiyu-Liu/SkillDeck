@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import '../cloud_file_io.dart';
 import '../sign_in/cloud_service_origin.dart';
 import '../sign_in/cloud_session_store.dart';
 import '../sign_in/cloud_sign_in.dart';
@@ -484,6 +485,7 @@ final class CloudApi {
     required PackDigest digest,
     required String effective,
     required String? upstream,
+    Future<void>? abortTrigger,
   }) async {
     final packUri = origin.resolve(_packPath(id, generation, digest));
     revision(effective);
@@ -496,9 +498,10 @@ final class CloudApi {
       if (length > maxPackBytes) {
         return const ApiPackTooLarge(PackSizeLimit.packed);
       }
-      final request = _FileRequest(packUri, file, abort.future)
-        ..followRedirects = false
-        ..contentLength = length;
+      final request =
+          _FileRequest(packUri, file, Future.any([abort.future, ?abortTrigger]))
+            ..followRedirects = false
+            ..contentLength = length;
       request.headers.addAll({
         'authorization': 'Bearer ${session.token}',
         'content-type': 'application/x-git-packed-objects',
@@ -524,11 +527,13 @@ final class CloudApi {
     required int generation,
     required PackDigest digest,
     required String path,
+    Future<void>? abortTrigger,
   }) => _downloadPack(
     _packPath(id, generation, digest),
     path: path,
     digest: digest,
     authenticated: true,
+    abortTrigger: abortTrigger,
   );
 
   Future<CloudApiResult<String>> _downloadPack(
@@ -537,6 +542,7 @@ final class CloudApi {
     required String path,
     required bool authenticated,
     bool store = false,
+    Future<void>? abortTrigger,
   }) async {
     final session = authenticated ? await _session() : null;
     if (authenticated && session == null) return const ApiSignInRequired();
@@ -550,7 +556,7 @@ final class CloudApi {
       final request = http.AbortableRequest(
         'GET',
         origin.resolve(endpoint),
-        abortTrigger: abort.future,
+        abortTrigger: Future.any([abort.future, ?abortTrigger]),
       )..followRedirects = false;
       if (session != null) {
         request.headers['authorization'] = 'Bearer ${session.token}';
@@ -621,7 +627,7 @@ final class CloudApi {
       try {
         await output?.close();
       } finally {
-        if (created && !complete) await file.delete();
+        if (created && !complete) await deleteCloudScratch(file);
       }
     }
   }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
 import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
@@ -54,7 +55,9 @@ void main() {
         stagingHome(
           staging: false,
           bundleIdentifier: 'com.feiyuliu.skilldeck',
-          userHome: userHome,
+          isMacOS: true,
+          environment: const {'HOME': userHome},
+          paths: p.posix,
         ),
         isNull,
       );
@@ -65,7 +68,9 @@ void main() {
             bundleIdentifier: staging
                 ? 'com.feiyuliu.skilldeck'
                 : stagingBundleIdentifier,
-            userHome: userHome,
+            isMacOS: true,
+            environment: const {'HOME': userHome},
+            paths: p.posix,
           ),
           throwsStateError,
         );
@@ -73,7 +78,9 @@ void main() {
       final scratch = stagingHome(
         staging: true,
         bundleIdentifier: stagingBundleIdentifier,
-        userHome: userHome,
+        isMacOS: true,
+        environment: const {'HOME': userHome},
+        paths: p.posix,
       );
       expect(scratch, '/Users/fixture/.skilldeck-staging');
       expect(
@@ -88,6 +95,30 @@ void main() {
       expect(stagingSecureStorage.mOptions.accountName, 'skilldeck.staging');
     },
   );
+
+  test('Windows staging requires an absolute USERPROFILE', () {
+    String? root({required bool staging, required Map<String, String> env}) =>
+        stagingHome(
+          staging: staging,
+          isMacOS: false,
+          bundleIdentifier: null,
+          environment: env,
+          paths: p.windows,
+        );
+    expect(root(staging: false, env: {}), isNull);
+    expect(
+      root(staging: true, env: const {'USERPROFILE': r'C:\Users\fixture'}),
+      r'C:\Users\fixture\.skilldeck-staging',
+    );
+    expect(
+      () => root(staging: true, env: const {'HOME': r'C:\Users\fixture'}),
+      throwsStateError,
+    );
+    expect(
+      () => root(staging: true, env: const {'USERPROFILE': 'relative'}),
+      throwsStateError,
+    );
+  });
 
   test(
     'staging Command Host can listen separately from default CLI discovery',

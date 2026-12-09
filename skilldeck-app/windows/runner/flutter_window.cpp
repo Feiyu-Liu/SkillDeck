@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -25,6 +27,12 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  cloud_lifecycle_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "skilldeck/cloud_lifecycle",
+          &flutter::StandardMethodCodec::GetInstance());
+  wake_sent_ = false;
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +48,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  cloud_lifecycle_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -66,6 +75,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       ::ExitProcess(EXIT_SUCCESS);
     }
     return 0;
+  }
+
+  if (message == WM_POWERBROADCAST) {
+    if (wparam == PBT_APMSUSPEND) {
+      wake_sent_ = false;
+    } else if ((wparam == PBT_APMRESUMEAUTOMATIC ||
+                wparam == PBT_APMRESUMESUSPEND) &&
+               cloud_lifecycle_channel_ && !wake_sent_) {
+      // Windows can report the same resume again when the user returns.
+      wake_sent_ = true;
+      cloud_lifecycle_channel_->InvokeMethod("wake", nullptr);
+    }
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

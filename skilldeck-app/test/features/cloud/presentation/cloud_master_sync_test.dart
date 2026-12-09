@@ -49,7 +49,7 @@ void main() {
       await tester.tap(_toggle);
       await tester.pumpAndSettle();
       expect(
-        find.text('Upload 1 Skill found only on this Mac'),
+        find.text('Upload 1 Skill found only on this device'),
         findsOneWidget,
       );
       expect(find.textContaining('Download 0'), findsNothing);
@@ -137,7 +137,9 @@ void main() {
       expect(item.key, const Key('settings-section-cloud'));
       expect(item.label, 'Multi-device sync');
       expect(
-        find.text('Sync Skills across your Macs with your SkillDeck account.'),
+        find.text(
+          'Sync Skills across your devices with your SkillDeck account.',
+        ),
         findsOneWidget,
       );
       final accountGroup = find.byWidgetPredicate(
@@ -196,7 +198,9 @@ void main() {
     },
   );
 
-  testWidgets('Sync All starts every Skill kept on this Mac', (tester) async {
+  testWidgets('Sync All starts every Skill kept on this device', (
+    tester,
+  ) async {
     final fixture = _Fixture();
     final first = fixture.add('first');
     final second = fixture.add('second');
@@ -212,7 +216,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2 Skills stay on this Mac.'), findsOneWidget);
+    expect(find.text('2 Skills stay on this device.'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('cloud-sync-all')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('cloud-sync-all')));

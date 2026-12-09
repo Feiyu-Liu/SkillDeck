@@ -10,7 +10,13 @@
 // together they let a second launch find an already running, possibly hidden,
 // SkillDeck window.
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+#ifdef SKILLDECK_STAGING
+constexpr const wchar_t kWindowTitle[] = L"SkillDeck Staging";
+constexpr const wchar_t kInstanceMutex[] = L"Local\\SkillDeck.Staging.SingleInstance";
+#else
 constexpr const wchar_t kWindowTitle[] = L"SkillDeck";
+constexpr const wchar_t kInstanceMutex[] = L"Local\\SkillDeck.SingleInstance";
+#endif
 
 // FlutterWindow shows its first frame natively. Suppress that one show before
 // it reaches Win32; later tray requests must be able to show the same window.
@@ -60,7 +66,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // fail to acquire the Workspace writer lock the first one holds for its
   // whole lifetime, so hand off to the running instance instead of starting.
   ::HANDLE instance_mutex =
-      ::CreateMutex(nullptr, FALSE, L"Local\\SkillDeck.SingleInstance");
+      ::CreateMutex(nullptr, FALSE, kInstanceMutex);
   if (instance_mutex != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
     HWND existing = ::FindWindow(kWindowClassName, kWindowTitle);
     // A CLI launch may race the first instance's Command Host startup.

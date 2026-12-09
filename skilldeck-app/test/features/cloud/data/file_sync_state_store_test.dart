@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_manager/features/cloud/data/cloud_device_identity.dart';
 import 'package:skills_manager/features/cloud/data/file_sync_state_store.dart';
@@ -31,6 +32,30 @@ void main() {
     deviceId: deviceId,
     onDiagnostic: diagnostics.add,
   );
+
+  test('the default Windows staging scope marker fits within MAX_PATH', () {
+    const support =
+        r'C:\Users\abcdefghijklmnopqrst\AppData\Roaming\Feiyu Liu\SkillDeck Staging';
+    expect(
+      p.windows
+          .join(support, 'cloud', 'scope', 'a' * 64, 'b' * 64, 'c' * 64)
+          .length,
+      280,
+    );
+    final marker = p.windows.join(
+      syncScopeDirectory(
+        support,
+        origin: origin,
+        deviceId: device,
+        paths: p.windows,
+      ),
+      syncScopeKey(['local'], paths: p.windows),
+      syncScopeKey([account], paths: p.windows),
+    );
+    expect(marker.length, 232);
+    expect(marker.length, lessThanOrEqualTo(259));
+    expect(syncScopeKey([account], paths: p.posix), hasLength(64));
+  });
 
   test('account scope survives unlink and purging B preserves A', () async {
     final a = store(), b = store(accountId: 'other');

@@ -35,8 +35,11 @@ final storeWebOriginDefineProvider = Provider<String>(
         ),
 );
 
-/// The Web Store needs both a configured site and Cloud for Add to SkillDeck.
+final storeWebViewSupportedProvider = Provider<bool>((ref) => Platform.isMacOS);
+
+/// The Web Store also needs Cloud for Add to SkillDeck.
 final storeWebOriginProvider = Provider<Uri?>((ref) {
+  if (!ref.watch(storeWebViewSupportedProvider)) return null;
   if (ref.watch(cloudOriginProvider) == null) return null;
   final configured = ref.watch(storeWebOriginDefineProvider);
   try {

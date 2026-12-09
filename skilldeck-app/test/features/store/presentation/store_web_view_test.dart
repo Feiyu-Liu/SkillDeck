@@ -1,14 +1,18 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:skills_manager/app/staging_build.dart';
 import 'package:skills_manager/app/app_router.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
+import 'package:skills_manager/features/skills/skills_providers.dart';
 import 'package:skills_manager/features/store/presentation/store_web_view.dart';
 import 'package:skills_manager/features/store/store_providers.dart';
 import 'package:skills_manager/shared/navigation/app_routes.dart';
 import 'package:skills_manager/shared/widgets/app_sidebar.dart';
 
 import '../../../support/fake_skill_browser_repository.dart';
+import '../../../support/fake_skills_workspace_repository.dart';
 import '../../../support/skills_manager_test_app.dart';
 
 void main() {
@@ -62,21 +66,24 @@ void main() {
     );
   });
 
-  for (final (name, store, cloud) in [
-    ('missing Store origin', '', 'https://cloud.example.test'),
+  for (final (name, store, cloud, webSupported) in [
+    ('missing Store origin', '', 'https://cloud.example.test', true),
     (
       'invalid Store origin',
       'https://store.example.test/skills',
       'https://cloud.example.test',
+      true,
     ),
-    ('missing Cloud origin', 'https://store.example.test', ''),
+    ('missing Cloud origin', 'https://store.example.test', '', true),
+    ('qualified Windows', stagingWebsiteOrigin, stagingCloudOrigin, false),
   ]) {
     testWidgets('hides the Store entry and route with $name', (tester) async {
       await tester.pumpWidget(
         skillsManagerTestApp(
           browserRepository: FakeSkillBrowserRepository(),
           overrides: [
-            cloudIsMacOSProvider.overrideWithValue(true),
+            cloudPlatformSupportedProvider.overrideWithValue(true),
+            storeWebViewSupportedProvider.overrideWithValue(webSupported),
             storeWebOriginDefineProvider.overrideWithValue(store),
             cloudOriginDefineProvider.overrideWithValue(cloud),
             cloudHttpClientProvider.overrideWithValue(null),
@@ -102,6 +109,30 @@ void main() {
     });
   }
 
+  test('qualified Windows provides Cloud and Store checks', () async {
+    final client = MockClient(
+      (_) async => throw StateError('unexpected request'),
+    );
+    final workspace = FakeSkillsWorkspaceRepository();
+    addTearDown(client.close);
+    addTearDown(workspace.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        cloudPlatformSupportedProvider.overrideWithValue(true),
+        storeWebViewSupportedProvider.overrideWithValue(false),
+        cloudOriginDefineProvider.overrideWithValue(stagingCloudOrigin),
+        storeWebOriginDefineProvider.overrideWithValue(stagingWebsiteOrigin),
+        cloudHttpClientProvider.overrideWithValue(client),
+        skillsWorkspaceRepositoryProvider.overrideWithValue(workspace),
+      ],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(cloudSignInProvider), isNotNull);
+    expect(container.read(storePublicApiProvider), isNotNull);
+    expect(container.read(storeCheckRuntimeProvider), isNotNull);
+    expect(container.read(storeWebOriginProvider), isNull);
+  });
+
   testWidgets('Store in the sidebar opens the retained web view host', (
     tester,
   ) async {
@@ -111,7 +142,8 @@ void main() {
       skillsManagerTestApp(
         browserRepository: FakeSkillBrowserRepository(),
         overrides: [
-          cloudIsMacOSProvider.overrideWithValue(true),
+          cloudPlatformSupportedProvider.overrideWithValue(true),
+          storeWebViewSupportedProvider.overrideWithValue(true),
           storeWebOriginDefineProvider.overrideWithValue(
             'https://store.example.test',
           ),

@@ -8,6 +8,7 @@ import '../api/cloud_values.dart';
 import '../api/cloud_api.dart';
 import '../api/store_values.dart' show storeId;
 import '../api/metadata_values.dart';
+import '../sign_in/cloud_device.dart';
 import 'fake_pack.dart';
 
 part 'fake_gateway_service.dart';
@@ -32,7 +33,7 @@ final class FakeCloudService {
   int maxTags = 256;
   Future<void> Function(http.Request)? beforeRequest;
   late final http.Client client;
-  final _sessions = <String, ({String account, String name})>{};
+  final _sessions = <String, ({String account, CloudDevice device})>{};
   final _accounts = <String, _Account>{};
   final _faults =
       <
@@ -95,9 +96,16 @@ final class FakeCloudService {
   }
 
   int _nextId = 0;
-  String session(String account, {String deviceName = 'Test device'}) {
+  String session(
+    String account, {
+    String deviceName = 'Test device',
+    CloudDevicePlatform platform = CloudDevicePlatform.macos,
+  }) {
     final token = 'fake-session-${_nextId++}';
-    _sessions[token] = (account: account, name: deviceName);
+    _sessions[token] = (
+      account: account,
+      device: CloudDevice(name: deviceName, platform: platform),
+    );
     return token;
   }
 
@@ -223,7 +231,7 @@ final class FakeCloudService {
 
     if (supportsMetadata &&
         (path.startsWith('/v0/tags') || path.contains('/metadata'))) {
-      return _metadataRoute(a, r, session.name, body);
+      return _metadataRoute(a, r, session.device.name, body);
     }
     if (path == '/v0/library' && r.method == 'GET') {
       final cursor = r.url.queryParameters['cursor'];
@@ -482,7 +490,10 @@ final class FakeCloudService {
     }
     final next = LineageHead.fromJson({
           ...n,
-          'device': {'name': session.name, 'platform': 'macos'},
+          'device': {
+            'name': session.device.name,
+            'platform': session.device.platform.wireName,
+          },
         }),
         g = positive(b[change ? 'expectedGeneration' : 'generation']);
     if (utf8.encode(next.declaredName).length > 256) {

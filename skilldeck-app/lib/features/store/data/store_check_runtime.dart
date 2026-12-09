@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:skills_cloud/cloud_file_io.dart';
 import 'package:skills_cloud/skills_cloud.dart';
 
 /// Owns the per-device cursor and the last observations for installed Releases.
@@ -140,7 +141,7 @@ final class StoreCheckRuntime {
         await temporary.delete();
         return outcome;
       }
-      await temporary.rename(file.path);
+      await retryWindowsFileOperation(() => temporary.rename(file.path));
     } on FileSystemException {
       try {
         await temporary.delete();

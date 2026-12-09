@@ -57,13 +57,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSettingsTitle => '多设备同步';
 
   @override
-  String get cloudSettingsSubtitle => '用 SkillDeck 账号在你的多台 Mac 之间同步 Skill。';
+  String get cloudSettingsSubtitle => '用 SkillDeck 账号在你的多台设备之间同步 Skill。';
 
   @override
   String get cloudSettingsAccount => '账号';
 
   @override
-  String get cloudThisMac => '这台 Mac';
+  String get cloudThisMac => '这台设备';
 
   @override
   String get cloudSyncedJustNow => '刚刚同步';
@@ -126,7 +126,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSignIn => '登录';
 
   @override
-  String get cloudSignedOut => '登录后，可在你的多台 Mac 之间同步 Skill。';
+  String get cloudSignedOut => '登录后，可在你的多台设备之间同步 Skill。';
 
   @override
   String get cloudSessionCheckFailed => '无法读取已保存的登录会话。';
@@ -204,7 +204,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudMetadataUnavailable => '此服务器暂不同步收藏、备注和标签，Skill 本身仍会同步。';
 
   @override
-  String get cloudNoteConflict => '备注在两台设备上都被修改了。';
+  String get cloudNoteConflict => '备注在另一台设备上也被修改了。';
 
   @override
   String get cloudNoteReview => '选择备注';
@@ -258,7 +258,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncIncomingDraft => '另一台设备更新了此 Skill。这里有草稿，所以更新还在等待。';
 
   @override
-  String get cloudSyncMergeConflict => '两台 Mac 都修改了此 Skill';
+  String get cloudSyncMergeConflict => '此 Skill 在另一台设备上也被修改了';
 
   @override
   String get cloudSyncRemovedWithDraft => '另一台设备已删除此 Skill，这里还有未发布的草稿。';
@@ -277,7 +277,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncSourceReplaced => '另一台设备把此 Skill 换成了新的来源，这台设备上的更改还没有同步。';
 
   @override
-  String get cloudSyncStorageLimit => '云端空间已满，新的更改暂不上传。其他设备的更改仍会同步到这台 Mac。';
+  String get cloudSyncStorageLimit => '云端空间已满，新的更改暂不上传。其他设备的更改仍会同步到这台设备。';
 
   @override
   String get cloudSyncStopped => '同步因这台设备上的问题而停止。这里的 Skill 不受影响。';
@@ -332,7 +332,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudIncomingBinaryFile => '二进制文件有更改。';
 
   @override
-  String get cloudConflictChooseVersion => '两台设备修改了相同的文件。请选择要保留的版本。';
+  String get cloudConflictChooseVersion => '另一台设备也修改了相同的文件。请选择要保留的版本。';
 
   @override
   String get cloudConflictReviewDraft => '请检查合并后的草稿，然后发布。';
@@ -347,7 +347,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudConflictKeepOther => '保留另一台设备的版本';
 
   @override
-  String get cloudHiddenSkills => '已在这台 Mac 上隐藏';
+  String get cloudHiddenSkills => '已在这台设备上隐藏';
 
   @override
   String get cloudHiddenUnnamedSkill => '已隐藏的 Skill';
@@ -359,8 +359,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudActivations => 'Agent 启用状态';
 
   @override
-  String get cloudActivationsHint =>
-      'Skill 在哪些 Agent 中启用。只作用于两台 Mac 都有的 Agent。';
+  String get cloudActivationsHint => 'Skill 在哪些 Agent 中启用。只同步到装有相同 Agent 的设备。';
 
   @override
   String cloudActivationOn(String skill, String agent) {
@@ -1938,7 +1937,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notificationSyncedSkillsNotActivated =>
-      '同步来的 Skill 已在这台 Mac 上。要在 Agent 中使用，请在 Skill 详情页启用。';
+      '同步来的 Skill 已在这台设备上。要在 Agent 中使用，请在 Skill 详情页启用。';
 
   @override
   String get workspaceFinalizationRetryTitle => '恢复需要处理';
@@ -3163,10 +3162,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get cloudWholeChoose => '两台 Mac 都修改了这个 Skill。选择要保留的版本，另一个版本会被丢弃。';
+  String get cloudWholeChoose => '这个 Skill 在另一台设备上也被修改了。选择要保留的版本，另一个版本会被丢弃。';
 
   @override
-  String get cloudKeepMac => '保留这台 Mac 的版本';
+  String get cloudKeepMac => '保留这台设备的版本';
 
   @override
   String cloudUseMac(Object device) {
@@ -3270,23 +3269,23 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get cloudMaster => '在这台 Mac 上同步';
+  String get cloudMaster => '在这台设备上同步';
 
   @override
-  String get cloudMasterOff => '关闭同步会删除云端数据。Skill 都保留在这台 Mac 上。';
+  String get cloudMasterOff => '关闭同步会删除云端数据。Skill 都保留在这台设备上。';
 
   @override
-  String get cloudMasterOn => '开启后，这台 Mac 会上传自己的更改，也会接收其他设备的更改。';
+  String get cloudMasterOn => '开启后，这台设备会上传自己的更改，也会接收其他设备的更改。';
 
   @override
-  String get cloudEnableTitle => '在这台 Mac 上开启同步？';
+  String get cloudEnableTitle => '在这台设备上开启同步？';
 
   @override
-  String get cloudCompare => 'SkillDeck 先比较这台 Mac 和云端的 Skill，结果如下。';
+  String get cloudCompare => 'SkillDeck 先比较这台设备和云端的 Skill，结果如下。';
 
   @override
   String cloudUploads(num count) {
-    return '上传 $count 个只在这台 Mac 上的 Skill';
+    return '上传 $count 个只在这台设备上的 Skill';
   }
 
   @override
@@ -3303,7 +3302,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudAuto => '自动同步新添加的 Skill';
 
   @override
-  String get cloudAutoHint => '关闭后，新 Skill 只保存在这台 Mac 上，可在 Skill 详情中单独开启同步。';
+  String get cloudAutoHint => '关闭后，新 Skill 只保存在这台设备上，可在 Skill 详情中单独开启同步。';
 
   @override
   String get cloudAutoCheck => '以后新添加的 Skill 也自动同步';
@@ -3326,13 +3325,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get cloudKeepHere => '这台 Mac 上的 Skill 全部保留';
+  String get cloudKeepHere => '这台设备上的 Skill 全部保留';
 
   @override
   String get cloudKeepOthers => '其他设备也会停止同步，它们本机的 Skill 同样保留';
 
   @override
-  String get cloudRemoteOff => '同步已在另一台设备上关闭，云端数据已删除。这台 Mac 上的 Skill 都已保留。';
+  String get cloudRemoteOff => '同步已在另一台设备上关闭，云端数据已删除。这台设备上的 Skill 都已保留。';
 
   @override
   String get cloudForeign => '这个 Skill 来自另一个账号，要同步到当前账号吗？';

@@ -1,4 +1,4 @@
-@OnPlatform({'windows': Timeout(Duration(minutes: 2))})
+@OnPlatform({'windows': Timeout(Duration(minutes: 5))})
 library;
 
 import 'dart:async';
@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
+import 'package:skills_cloud/cloud_file_io.dart';
 import 'package:skills_cloud/skills_cloud.dart' hide WorkspaceSkill;
 import 'package:skills_cloud/testing.dart';
 import 'package:skills_manager/features/cloud/data/cloud_device_identity.dart';
@@ -41,10 +42,19 @@ void main() {
   setUp(() async {
     temporary = await Directory.systemTemp.createTemp('cloud-adapter-');
     addTearDown(() async {
-      if (!Platform.isWindows) {
+      if (Platform.isWindows) {
+        // Revision Stores and Git fixtures contain read-only files.
+        await Process.run('attrib', [
+          '-R',
+          p.join(temporary.path, '*'),
+          '/S',
+          '/D',
+          '/L',
+        ]);
+      } else {
         await Process.run('chmod', ['-R', 'u+w', temporary.path]);
       }
-      await temporary.delete(recursive: true);
+      await retryWindowsFileOperation(() => temporary.delete(recursive: true));
     });
   });
 
@@ -100,6 +110,92 @@ void main() {
       await pass();
       expect(repository.agentInspections, 2);
       expect(repository.targetInspections, hasLength(2));
+    },
+  );
+
+  test(
+    'Windows unifies activation locations and keeps the stored path',
+    () async {
+      const installed = r'C:\Users\A\.agents\skills';
+      const equivalent = r'c:\users\a\.agents\skills\';
+      final seed = driftWidgetSnapshot().skills.single;
+      final repository = FakeSkillsWorkspaceRepository(
+        snapshot: SkillsWorkspaceSnapshot(
+          revision: 1,
+          projectRoots: const [],
+          skills: [
+            WorkspaceSkill(
+              id: seed.id,
+              slotKey: seed.slotKey,
+              declaredName: seed.declaredName,
+              displayName: seed.displayName,
+              description: seed.description,
+              source: seed.source,
+              currentRevision: seed.currentRevision,
+              activations: [
+                SkillActivationLocation(
+                  location: installed,
+                  scope: WorkspaceScope.global,
+                  mode: WorkspaceActivationMode.copy,
+                  agentIds: ['codex'],
+                ),
+              ],
+            ),
+          ],
+        ),
+        globalTargets: const [
+          WorkspaceActivationTarget(
+            agentId: 'codex',
+            displayName: 'Codex',
+            scope: WorkspaceScope.global,
+            location: equivalent,
+            detected: true,
+          ),
+          WorkspaceActivationTarget(
+            agentId: 'universal',
+            displayName: 'Universal',
+            scope: WorkspaceScope.global,
+            location: installed,
+            detected: false,
+          ),
+        ],
+      );
+      addTearDown(repository.dispose);
+      final identity = await CloudDeviceIdentity.load(temporary.path);
+      final adapter = WorkspaceSyncAdapter(
+        repository: repository,
+        deviceLabel: 'Fixture',
+        deviceIdentity: identity,
+        locationKey: p.windows.canonicalize,
+      );
+      final group = (await adapter.activationGroups(seed.id.value)).single;
+      expect(group.location, installed);
+      expect(group.agents.keys, unorderedEquals(['codex', 'universal']));
+      expect(group.enabled, isTrue);
+      expect(
+        await adapter.applyActivation(seed.id.value, group, false),
+        ActivationApplyResult.applied,
+      );
+      expect(repository.deactivations.single.locations, {installed});
+      expect(
+        await adapter.applyActivation(
+          seed.id.value,
+          WorkspaceActivationGroup(installed, {
+            'universal': 'Universal',
+          }, false),
+          true,
+        ),
+        ActivationApplyResult.applied,
+      );
+      expect(repository.activations.single.agentIds, {'codex'});
+
+      final exact = WorkspaceSyncAdapter(
+        repository: repository,
+        deviceLabel: 'Fixture',
+        deviceIdentity: identity,
+        locationKey: (location) => location,
+      );
+      expect(await exact.activationGroups(seed.id.value), hasLength(2));
     },
   );
 

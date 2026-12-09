@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:path/path.dart' as p;
 import 'package:skills_cloud/skills_cloud.dart' as cloud;
 import 'package:skills_manager/features/cloud/data/cloud_device_identity.dart';
@@ -28,10 +30,16 @@ final class WorkspaceSyncAdapter
     this.onReceived,
     this.activationMethod,
     this.agentMembers,
+    String Function(String)? locationKey,
   }) : _repository = repository,
        _deviceLabel = deviceLabel,
        _deviceIdentity = deviceIdentity,
-       _onApplying = onApplying;
+       _onApplying = onApplying,
+       _locationKey =
+           locationKey ??
+           (Platform.isWindows
+               ? p.windows.canonicalize
+               : (location) => location);
 
   final SkillsWorkspaceRepository _repository;
   final void Function(String skillId)? onReceived;
@@ -39,6 +47,7 @@ final class WorkspaceSyncAdapter
   final Set<String> Function(List<WorkspaceAgentInfo>)? agentMembers;
   final String _deviceLabel;
   final CloudDeviceIdentity _deviceIdentity;
+  final String Function(String) _locationKey;
   final void Function(String skillId, bool applying)? _onApplying;
   Future<List<WorkspaceAgentInfo>>? _agentsForPass;
   Future<List<WorkspaceActivationTarget>>? _targetsForPass;
@@ -134,15 +143,26 @@ final class WorkspaceSyncAdapter
     if (skill == null) return [];
     final active = {
       for (final activation in skill.activations)
-        if (activation.scope == WorkspaceScope.global) activation.location,
+        if (activation.scope == WorkspaceScope.global)
+          _locationKey(activation.location): activation.location,
     };
-    final groups = <String, Map<String, String>>{};
+    final groups = <String, ({String location, Map<String, String> agents})>{};
+    Map<String, String> agentsAt(String location) {
+      final key = _locationKey(location);
+      return groups
+          .putIfAbsent(
+            key,
+            () => (location: active[key] ?? location, agents: {}),
+          )
+          .agents;
+    }
+
     for (final target in targets) {
       final name = available[target.agentId];
       if (name != null &&
           target.scope == WorkspaceScope.global &&
           target.location.isNotEmpty) {
-        groups.putIfAbsent(target.location, () => {})[target.agentId] = name;
+        agentsAt(target.location)[target.agentId] = name;
       }
     }
     // The Universal convention is a shared folder rather than an installed
@@ -152,16 +172,15 @@ final class WorkspaceSyncAdapter
       if (target.agentId == universalAgentId &&
           target.scope == WorkspaceScope.global &&
           target.location.isNotEmpty) {
-        groups.putIfAbsent(target.location, () => {})[universalAgentId] =
-            target.displayName;
+        agentsAt(target.location)[universalAgentId] = target.displayName;
       }
     }
     return [
       for (final entry in groups.entries)
         cloud.WorkspaceActivationGroup(
-          entry.key,
-          entry.value,
-          active.contains(entry.key),
+          entry.value.location,
+          entry.value.agents,
+          active.containsKey(entry.key),
         ),
     ];
   }
@@ -191,10 +210,11 @@ final class WorkspaceSyncAdapter
       final targets = await (_inActivationPass
           ? (_targetsForPass ??= _inspectTargets())
           : _inspectTargets());
+      final groupKey = _locationKey(group.location);
       final reaching = [
         for (final target in targets)
           if (target.scope == WorkspaceScope.global &&
-              target.location == group.location &&
+              _locationKey(target.location) == groupKey &&
               target.agentId != universalAgentId)
             target.agentId,
       ]..sort();
