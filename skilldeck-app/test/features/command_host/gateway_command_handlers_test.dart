@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:skilldeck_cli/skilldeck_cli.dart';
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
 import 'package:skills_cloud/skills_cloud.dart';
@@ -185,7 +186,7 @@ void main() {
         .writeAsString('keep');
     final exported = await job(directory: out.path);
     final path = (exported.data['savedFiles'] as List).single as String;
-    expect(path, '${out.path}/$jobId-1-1.png');
+    expect(path, p.join(out.path, '$jobId-1-1.png'));
     expect(await File(path).readAsBytes(), bytes);
     expect(await existing.readAsString(), 'keep');
     expect(jsonEncode(exported.toOutputJson()), isNot(contains(signature)));
