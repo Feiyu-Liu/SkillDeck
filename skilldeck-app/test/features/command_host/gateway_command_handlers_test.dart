@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:skilldeck_cli/skilldeck_cli.dart';
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
 import 'package:skills_cloud/skills_cloud.dart';
@@ -130,9 +131,9 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('t76b-app-');
     addTearDown(() => directory.delete(recursive: true));
     final bytes = [137, 80, 78, 71, 13, 10, 26, 10];
-    final source = await File('${directory.path}/source.png')
+    final source = await File(p.join(directory.path, 'source.png'))
         .writeAsBytes(bytes);
-    final out = Directory('${directory.path}/renders');
+    final out = Directory(p.join(directory.path, 'renders'));
     final signedUrl = {
       'url': url,
       'contentType': 'image/png',
@@ -181,11 +182,11 @@ void main() {
     );
 
     await out.create();
-    final existing = await File('${out.path}/$jobId-1.png')
+    final existing = await File(p.join(out.path, '$jobId-1.png'))
         .writeAsString('keep');
     final exported = await job(directory: out.path);
     final path = (exported.data['savedFiles'] as List).single as String;
-    expect(path, '${out.path}/$jobId-1-1.png');
+    expect(path, p.join(out.path, '$jobId-1-1.png'));
     expect(await File(path).readAsBytes(), bytes);
     expect(await existing.readAsString(), 'keep');
     expect(jsonEncode(exported.toOutputJson()), isNot(contains(signature)));
