@@ -84,7 +84,10 @@ void main() {
       );
       expect(scratch, '/Users/fixture/.skilldeck-staging');
       expect(stagingAgentHome(scratch!), p.join(scratch, 'agents'));
-      expect(stagingAgentHome(scratch, override: userHome), userHome);
+      expect(
+        stagingAgentHome(scratch, override: userHome),
+        p.normalize(userHome),
+      );
       expect(
         () => stagingAgentHome(scratch, override: 'relative'),
         throwsStateError,
