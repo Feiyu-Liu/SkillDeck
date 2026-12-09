@@ -233,7 +233,7 @@ void main() {
   );
 
   for (final (side, label) in [
-    (WorkspaceUpdateCandidateSide.current, "Keep this Mac’s version"),
+    (WorkspaceUpdateCandidateSide.current, "Keep this device’s version"),
     (
       WorkspaceUpdateCandidateSide.incoming,
       "Use the version from Other device",

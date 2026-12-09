@@ -58,13 +58,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSettingsSubtitle =>
-      'Sync Skills across your Macs with your SkillDeck account.';
+      'Sync Skills across your devices with your SkillDeck account.';
 
   @override
   String get cloudSettingsAccount => 'Account';
 
   @override
-  String get cloudThisMac => 'This Mac';
+  String get cloudThisMac => 'This device';
 
   @override
   String get cloudSyncedJustNow => 'Synced just now';
@@ -128,7 +128,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSignIn => 'Sign in';
 
   @override
-  String get cloudSignedOut => 'Sign in to sync your Skills between your Macs.';
+  String get cloudSignedOut =>
+      'Sign in to sync your Skills between your devices.';
 
   @override
   String get cloudSessionCheckFailed => 'Could not read your saved session.';
@@ -210,7 +211,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Favorites, notes, and tags don\'t sync with this server yet. Skills still sync.';
 
   @override
-  String get cloudNoteConflict => 'This note was edited on two devices.';
+  String get cloudNoteConflict =>
+      'This note was also edited on another device.';
 
   @override
   String get cloudNoteReview => 'Choose note';
@@ -271,7 +273,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Another device updated this Skill. You have a Draft here, so the update is waiting.';
 
   @override
-  String get cloudSyncMergeConflict => 'Both Macs changed this Skill.';
+  String get cloudSyncMergeConflict =>
+      'This Skill was also changed on another device.';
 
   @override
   String get cloudSyncRemovedWithDraft =>
@@ -295,7 +298,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSyncStorageLimit =>
-      'Cloud storage is full. New changes won\'t upload; changes from your other Macs still arrive.';
+      'Cloud storage is full. New changes won\'t upload; changes from your other devices still arrive.';
 
   @override
   String get cloudSyncStopped =>
@@ -354,7 +357,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudConflictChooseVersion =>
-      'The same files were changed on two devices. Choose which version to keep.';
+      'The same files were also changed on another device. Choose which version to keep.';
 
   @override
   String get cloudConflictReviewDraft =>
@@ -370,7 +373,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudConflictKeepOther => 'Keep the other device\'s version';
 
   @override
-  String get cloudHiddenSkills => 'Hidden from this Mac';
+  String get cloudHiddenSkills => 'Hidden from this device';
 
   @override
   String get cloudHiddenUnnamedSkill => 'Hidden Skill';
@@ -383,7 +386,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudActivationsHint =>
-      'Which Agents a Skill is enabled in. Applies only to Agents available on both Macs.';
+      'Which Agents a Skill is enabled in. Syncs only to devices that have the same Agent.';
 
   @override
   String cloudActivationOn(String skill, String agent) {
@@ -2082,7 +2085,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationSyncedSkillsNotActivated =>
-      'Your synced Skills are on this Mac. To use one in an Agent, turn it on from its Skill page.';
+      'Your synced Skills are on this device. To use one in an Agent, turn it on from its Skill page.';
 
   @override
   String get workspaceFinalizationRetryTitle => 'Recovery needs attention';
@@ -3459,10 +3462,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudWholeChoose =>
-      'Both Macs changed this Skill. Choose the version to keep.';
+      'This Skill was also changed on another device. Choose the version to keep.';
 
   @override
-  String get cloudKeepMac => 'Keep this Mac’s version';
+  String get cloudKeepMac => 'Keep this device’s version';
 
   @override
   String cloudUseMac(Object device) {
@@ -3584,30 +3587,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudMaster => 'Sync on this Mac';
+  String get cloudMaster => 'Sync on this device';
 
   @override
   String get cloudMasterOff =>
-      'Turning sync off deletes cloud data. Your Skills stay on this Mac.';
+      'Turning sync off deletes cloud data. Your Skills stay on this device.';
 
   @override
   String get cloudMasterOn =>
-      'This Mac uploads your changes and receives changes from your other devices.';
+      'This device uploads your changes and receives changes from your other devices.';
 
   @override
-  String get cloudEnableTitle => 'Turn on sync on this Mac?';
+  String get cloudEnableTitle => 'Turn on sync on this device?';
 
   @override
   String get cloudCompare =>
-      'SkillDeck compares the Skills on this Mac with your cloud library.';
+      'SkillDeck compares the Skills on this device with your cloud library.';
 
   @override
   String cloudUploads(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Upload $count Skills found only on this Mac',
-      one: 'Upload 1 Skill found only on this Mac',
+      other: 'Upload $count Skills found only on this device',
+      one: 'Upload 1 Skill found only on this device',
     );
     return '$_temp0';
   }
@@ -3633,7 +3636,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudAutoHint =>
-      'When off, new Skills stay on this Mac. Turn on sync for any Skill in its details.';
+      'When off, new Skills stay on this device. Turn on sync for any Skill in its details.';
 
   @override
   String get cloudAutoCheck => 'Also sync Skills I add later';
@@ -3657,7 +3660,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudKeepHere => 'All Skills stay on this Mac';
+  String get cloudKeepHere => 'All Skills stay on this device';
 
   @override
   String get cloudKeepOthers =>
@@ -3665,7 +3668,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudRemoteOff =>
-      'Sync was turned off on another device and the cloud data was deleted. All Skills on this Mac have been kept.';
+      'Sync was turned off on another device and the cloud data was deleted. All Skills on this device have been kept.';
 
   @override
   String get cloudForeign =>
@@ -3702,7 +3705,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String cloudDeviceCount(Object count) {
-    return '$count Skills stay on this Mac.';
+    return '$count Skills stay on this device.';
   }
 
   @override

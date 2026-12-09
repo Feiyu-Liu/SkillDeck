@@ -201,7 +201,7 @@ final class CloudSyncRuntimeController
                                 .firstOrNull ==
                             'zh',
                     };
-                    return chinese ? ' (此 Mac)' : ' (this Mac)';
+                    return chinese ? ' (此设备)' : ' (this device)';
                   },
                   onSignInRequired: onSignInRequired,
                   changes: adapter.watch(),
