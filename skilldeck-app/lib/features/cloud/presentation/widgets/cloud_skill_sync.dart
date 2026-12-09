@@ -356,25 +356,35 @@ final class CloudSkillSyncTile extends ConsumerWidget {
         ),
       ],
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final statusLine = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            leading,
-            const SizedBox(width: 20),
-            Flexible(child: line),
-          ],
-        ),
-        if (below.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpacing.xs,
-            children: below,
+        leading,
+        const SizedBox(width: 20),
+        Flexible(child: line),
+      ],
+    );
+    if (below.isEmpty) {
+      return Row(children: [Flexible(child: statusLine)]);
+    }
+    // Like the source row's action above it, anything that needs attention
+    // sits at the end of the line.
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(child: statusLine),
+        const SizedBox(width: 12),
+        Flexible(
+          child: DefaultTextStyle.merge(
+            textAlign: TextAlign.end,
+            child: Column(
+              key: const Key('cloud-sync-attention'),
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: AppSpacing.xs,
+              children: below,
+            ),
           ),
-        ],
+        ),
       ],
     );
   }

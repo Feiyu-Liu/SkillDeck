@@ -7,6 +7,7 @@ import 'package:skills_cloud/skills_cloud.dart';
 import 'package:skills_cloud/testing.dart';
 import 'package:skills_manager/features/cloud/cloud_sync_providers.dart';
 import 'package:skills_manager/features/cloud/data/cloud_sync_runtime.dart';
+import 'package:skills_manager/features/cloud/presentation/widgets/cloud_note_review.dart';
 import 'package:skills_manager/features/cloud/presentation/widgets/cloud_skill_sync.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/presentation/widgets/activation_location_label.dart';
@@ -100,7 +101,35 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const Key('cloud-note-review')));
+          // The conflict and its action sit at the end of the status line,
+          // aligned with the source card's own action.
+          final review = find.byKey(const Key('cloud-note-review'));
+          expect(
+            tester.getTopRight(review).dx,
+            tester.getTopRight(find.byType(CloudSkillSyncTile)).dx,
+          );
+          expect(
+            tester.getTopLeft(review).dx,
+            greaterThan(
+              tester.getTopRight(find.byKey(const Key('cloud-sync-row'))).dx,
+            ),
+          );
+          // Its explanation reads into the button on the same line.
+          final explanation = find
+              .descendant(
+                of: find.byType(CloudNoteReviewAction),
+                matching: find.byType(Text),
+              )
+              .first;
+          expect(
+            tester.getTopRight(explanation).dx,
+            lessThan(tester.getTopLeft(review).dx),
+          );
+          expect(
+            tester.getCenter(explanation).dy,
+            moreOrLessEquals(tester.getCenter(review).dy, epsilon: 1),
+          );
+          await tester.tap(review);
           await tester.pumpAndSettle();
           final l10n = AppLocalizations.of(
             tester.element(find.byKey(const Key('cloud-note-resolution-text'))),
