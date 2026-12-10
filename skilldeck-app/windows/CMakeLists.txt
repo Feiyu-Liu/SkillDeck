@@ -50,14 +50,22 @@ set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
 # Flutter forwards DART_DEFINES as a comma-separated list of base64 values.
-# U0tJTExERUNLX0VOVj1zdGFnaW5n is SKILLDECK_ENV=staging.
-include("${FLUTTER_MANAGED_DIR}/ephemeral/generated_config.cmake")
-set(SKILLDECK_STAGING OFF)
-foreach(setting IN LISTS FLUTTER_TOOL_ENVIRONMENT)
-  if(setting MATCHES "^DART_DEFINES=([^,]*,)*U0tJTExERUNLX0VOVj1zdGFnaW5n(,|$)")
-    set(SKILLDECK_STAGING ON)
-  endif()
-endforeach()
+# U0tJTExERUNLX0VOVj1zdGFnaW5n is SKILLDECK_ENV=staging. The generated config
+# publishes its version variables with PARENT_SCOPE, so it is read inside a
+# function: included at the top level it warns that there is no parent scope.
+# FLUTTER_ROOT is passed back for the CLI build below.
+function(skilldeck_detect_staging result)
+  include("${FLUTTER_MANAGED_DIR}/ephemeral/generated_config.cmake")
+  set(staging OFF)
+  foreach(setting IN LISTS FLUTTER_TOOL_ENVIRONMENT)
+    if(setting MATCHES "^DART_DEFINES=([^,]*,)*U0tJTExERUNLX0VOVj1zdGFnaW5n(,|$)")
+      set(staging ON)
+    endif()
+  endforeach()
+  set(${result} ${staging} PARENT_SCOPE)
+  set(FLUTTER_ROOT "${FLUTTER_ROOT}" PARENT_SCOPE)
+endfunction()
+skilldeck_detect_staging(SKILLDECK_STAGING)
 
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")

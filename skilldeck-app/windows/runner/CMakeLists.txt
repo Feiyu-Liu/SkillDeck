@@ -18,9 +18,11 @@ add_executable(${BINARY_NAME} WIN32
 
 if(SKILLDECK_STAGING)
   target_compile_definitions(${BINARY_NAME} PRIVATE SKILLDECK_STAGING)
+  # Only the Release executable, which the installer packages, gets its own
+  # name and folder. Debug and Profile keep the path `flutter run` launches.
   set_target_properties(${BINARY_NAME} PROPERTIES
-    OUTPUT_NAME "SkillDeckStaging"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/staging")
+    OUTPUT_NAME_RELEASE "SkillDeckStaging"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_CURRENT_BINARY_DIR}/staging/Release")
 endif()
 
 # Apply the standard set of build settings. This can be removed for applications
