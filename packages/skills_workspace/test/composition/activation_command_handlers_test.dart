@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:path/path.dart' as path;
 import 'package:skills_workspace/src/api/composite_command_dispatcher.dart';
 import 'package:skills_workspace/src/api/requests.dart';
 import 'package:skills_workspace/src/api/result.dart';
+import 'package:skills_workspace/src/api/skills_operation_controller.dart';
 import 'package:skills_workspace/src/application/activation/activation_models.dart';
 import 'package:skills_workspace/src/application/activation/activation_mutation_models.dart';
 import 'package:skills_workspace/src/application/activation/activation_mutation_planner.dart';
@@ -294,6 +297,239 @@ void main() {
     expect(fixture.operations.log.events, isEmpty);
   });
 
+  for (final kind in [
+    WorkspaceOperationKind.activate,
+    WorkspaceOperationKind.deactivate,
+  ]) {
+    test(
+      '$kind replans after a concurrent commit and keeps task progress',
+      () async {
+        final activating = kind == WorkspaceOperationKind.activate;
+        final activation = _activation();
+        final before = activating ? <SkillActivation>[] : [activation];
+        final after = activating ? [activation] : <SkillActivation>[];
+        fixture = await _Fixture.create(
+          _snapshot(activations: before),
+          persistedActivations: [
+            if (!activating) _persisted(activation, _activationId),
+          ],
+        );
+        final firstRelease = Completer<void>();
+        final control = fixture.operations.controlPlane;
+        fixture.operations.log.afterEvent = (event) {
+          if (event == 'lock.acquire' &&
+              control.repositoryRevision.value == 0) {
+            control.repositoryRevision = RepositoryRevision(1);
+          }
+          if (event == 'lock.release' && !firstRelease.isCompleted) {
+            firstRelease.complete();
+          }
+          if (event == 'control.commit') {
+            fixture.reader.value = _snapshot(revision: 2, activations: after);
+          }
+        };
+        final controller = SkillsOperationController<Object?>(
+          operationId: OperationId(_operationId),
+          kind: kind,
+        );
+        final progress = controller.operation.progress
+            .map((event) => event.phase)
+            .toList();
+        final execution = fixture.execute<Object?>(
+          kind,
+          activating
+              ? _activateRequest()
+              : DeactivateRequest(
+                  managedSkillIds: {_skillId},
+                  locations: {activation.location},
+                ),
+          controller: controller,
+        );
+        await firstRelease.future;
+        fixture.reader.value = _snapshot(revision: 1, activations: before);
+        await fixture.snapshots.reload();
+        await controller.finish(await execution);
+
+        final result = await controller.operation.completed;
+        final report = switch (result.valueOrNull) {
+          ActivationCompleted(:final report) => report,
+          final MutationReport report => report,
+          _ => fail('Expected an activation mutation report.'),
+        };
+        expect(report.snapshot.revision, RepositoryRevision(2));
+        expect(report.snapshot.managedSkills.single.activations, after);
+        expect(
+          fixture.operations.log.events.where(
+            (event) => event == 'lock.acquire',
+          ),
+          hasLength(2),
+        );
+        expect(
+          fixture.operations.log.events.where(
+            (event) => event == 'control.prepared',
+          ),
+          hasLength(1),
+        );
+        expect(fixture.plans.assemblies, 1);
+        if (activating) expect(fixture.occupancy.inspectedPaths, hasLength(2));
+        expect(await progress, [
+          OperationProgressPhase.inspecting,
+          OperationProgressPhase.preparing,
+          OperationProgressPhase.preparing,
+          OperationProgressPhase.committing,
+          OperationProgressPhase.finalizing,
+        ]);
+      },
+    );
+  }
+
+  test('three stale Activate attempts return the last staleSnapshot', () async {
+    fixture = await _Fixture.create(_snapshot());
+    final control = fixture.operations.controlPlane;
+    fixture.operations.log.afterEvent = (event) {
+      if (event == 'lock.acquire') {
+        control.repositoryRevision = control.repositoryRevision.next();
+      }
+      if (event == 'lock.release') {
+        fixture.reader.value = _snapshot(
+          revision: control.repositoryRevision.value,
+        );
+        unawaited(fixture.snapshots.reload());
+      }
+    };
+
+    final result = await fixture.execute<ActivationAttempt>(
+      WorkspaceOperationKind.activate,
+      _activateRequest(),
+    );
+
+    expect(result.failureOrNull?.code, SkillsErrorCode.staleSnapshot);
+    expect(result.failureOrNull?.context['actualRepositoryRevision'], 3);
+    expect(fixture.occupancy.inspectedPaths, hasLength(3));
+    expect(fixture.plans.assemblies, 0);
+    expect(fixture.operations.log.events, isNot(contains('control.prepared')));
+  });
+
+  test(
+    'Activate returns staleSnapshot if publication does not catch up',
+    () async {
+      fixture = await _Fixture.create(_snapshot());
+      fixture.operations.controlPlane.repositoryRevision = RepositoryRevision(
+        1,
+      );
+
+      final result = await fixture.execute<ActivationAttempt>(
+        WorkspaceOperationKind.activate,
+        _activateRequest(),
+      );
+
+      expect(result.failureOrNull?.code, SkillsErrorCode.staleSnapshot);
+      expect(fixture.occupancy.inspectedPaths, hasLength(1));
+      expect(fixture.plans.assemblies, 0);
+    },
+  );
+
+  test(
+    'cancelling Activate while awaiting publication stops the retry',
+    () async {
+      fixture = await _Fixture.create(_snapshot());
+      final firstRelease = Completer<void>();
+      fixture.operations.log.afterEvent = (event) {
+        if (event == 'lock.acquire') {
+          fixture.operations.controlPlane.repositoryRevision =
+              RepositoryRevision(1);
+        }
+        if (event == 'lock.release') firstRelease.complete();
+      };
+      final controller = SkillsOperationController<ActivationAttempt>(
+        operationId: OperationId(_operationId),
+        kind: WorkspaceOperationKind.activate,
+      );
+      final execution = fixture.execute<ActivationAttempt>(
+        WorkspaceOperationKind.activate,
+        _activateRequest(),
+        controller: controller,
+      );
+      await firstRelease.future;
+      // Let the rejection reach the retry's publication wait.
+      await Future<void>(() {});
+      await controller.operation.cancel();
+      await controller.finish(await execution);
+      final result = await controller.operation.completed;
+
+      expect(result.failureOrNull?.code, SkillsErrorCode.operationCancelled);
+      expect(fixture.occupancy.inspectedPaths, hasLength(1));
+      expect(fixture.operations.log.events, [
+        'lock.acquire',
+        'control.read',
+        'lock.release',
+      ]);
+    },
+  );
+
+  test(
+    'takeover confirmation does not retry a stale writer revision',
+    () async {
+      fixture = await _Fixture.create(_snapshot());
+      fixture.setOccupancy(fingerprint: 'directory:reviewed');
+      final attempt = await fixture.execute<ActivationAttempt>(
+        WorkspaceOperationKind.activate,
+        _activateRequest(),
+      );
+      final draft = (attempt.valueOrNull as ActivationTakeoverRequired).draft;
+      fixture.operations.log.afterEvent = (event) {
+        if (event == 'lock.acquire') {
+          fixture.operations.controlPlane.repositoryRevision =
+              RepositoryRevision(1);
+        }
+        if (event == 'lock.release') {
+          fixture.reader.value = _snapshot(revision: 1);
+          unawaited(fixture.snapshots.reload());
+        }
+      };
+
+      final result = await fixture.execute<MutationReport>(
+        WorkspaceOperationKind.confirmActivationTakeover,
+        ConfirmActivationTakeoverRequest(draft: draft),
+      );
+
+      expect(result.failureOrNull?.code, SkillsErrorCode.staleSnapshot);
+      expect(
+        result.failureOrNull?.context['reason'],
+        'staleRepositoryRevision',
+      );
+      expect(fixture.occupancy.inspectedPaths, hasLength(2));
+      expect(fixture.operations.log.events, [
+        'lock.acquire',
+        'control.read',
+        'lock.release',
+      ]);
+    },
+  );
+
+  test('Activate does not retry a stale external precondition', () async {
+    fixture = await _Fixture.create(_snapshot());
+    fixture.operations.failures.externalPreconditionFailures.add(
+      'recovery.apply:apply-1',
+    );
+
+    final result = await fixture.execute<ActivationAttempt>(
+      WorkspaceOperationKind.activate,
+      _activateRequest(),
+    );
+
+    expect(result.failureOrNull?.code, SkillsErrorCode.staleSnapshot);
+    expect(
+      result.failureOrNull?.context['reason'],
+      'externalPreconditionChanged',
+    );
+    expect(fixture.occupancy.inspectedPaths, hasLength(1));
+    expect(
+      fixture.operations.log.events,
+      contains('control.rollback-complete'),
+    );
+  });
+
   test('pre-commit apply failure rolls back and stays a failure', () async {
     fixture = await _Fixture.create(_snapshot());
     fixture.reader.value = _snapshot(
@@ -437,13 +673,18 @@ final class _Fixture {
     WorkspaceOperationKind kind,
     Object request, {
     CancellationToken? cancellationToken,
+    SkillsOperationController<T>? controller,
   }) => dispatcher.execute<T>(
     operationId: OperationId(_operationId),
     kind: kind,
     request: request,
-    cancellationToken: cancellationToken ?? CancellationToken.none(),
+    cancellationToken:
+        controller?.cancellationToken ??
+        cancellationToken ??
+        CancellationToken.none(),
     markBusinessCommitted: () {},
-    reportProgress: (phase, {currentItem, completed = 0, total}) {},
+    reportProgress:
+        controller?.emit ?? (phase, {currentItem, completed = 0, total}) {},
   );
 
   Future<void> close() => snapshots.close();

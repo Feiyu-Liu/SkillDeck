@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../api/composite_command_dispatcher.dart';
 import '../api/requests.dart';
 import '../api/result.dart';
@@ -7,6 +9,7 @@ import '../application/activation/activation_mutation_planner.dart';
 import '../application/activation/activation_occupancy_inspector.dart';
 import '../application/activation/activation_result.dart';
 import '../application/operations/operation_coordinator.dart';
+import '../application/operations/operation_models.dart';
 import '../application/operations/operation_plan_assembler.dart';
 import '../application/ports/activation_mutation_ports.dart';
 import '../application/runtime/workspace_snapshot_publisher.dart';
@@ -23,11 +26,10 @@ List<SkillsCommandHandler> buildActivationCommandHandlers({
   required ActivationMutationPlanner activationMutations,
   required ActivationOperationPlanPort plans,
 }) => <SkillsCommandHandler>[
-  TypedSkillsCommandHandler<ActivateRequest, ActivationAttempt>(
+  _retryingActivationHandler<ActivateRequest, ActivationAttempt>(
     kind: WorkspaceOperationKind.activate,
-    handle: (request, context) async {
-      context.reportProgress(OperationProgressPhase.inspecting);
-      final snapshot = snapshots.current;
+    snapshots: snapshots,
+    handle: (request, context, snapshot) async {
       final inspected = await occupancyInspector().inspect(
         snapshot: snapshot,
         managedSkillIds: request.managedSkillIds,
@@ -140,11 +142,10 @@ List<SkillsCommandHandler> buildActivationCommandHandlers({
       return result;
     },
   ),
-  TypedSkillsCommandHandler<DeactivateRequest, MutationReport>(
+  _retryingActivationHandler<DeactivateRequest, MutationReport>(
     kind: WorkspaceOperationKind.deactivate,
-    handle: (request, context) async {
-      context.reportProgress(OperationProgressPhase.inspecting);
-      final snapshot = snapshots.current;
+    snapshots: snapshots,
+    handle: (request, context, snapshot) async {
       final persisted = await _readActivationMetadata<MutationReport>(
         activationMetadata,
         request.managedSkillIds,
@@ -170,6 +171,67 @@ List<SkillsCommandHandler> buildActivationCommandHandlers({
     },
   ),
 ];
+
+SkillsCommandHandler _retryingActivationHandler<TRequest extends Object, T>({
+  required WorkspaceOperationKind kind,
+  required WorkspaceSnapshotPublisher snapshots,
+  required Future<SkillsResult<T>> Function(
+    TRequest request,
+    SkillsCommandContext context,
+    RepositorySnapshot snapshot,
+  )
+  handle,
+}) => TypedSkillsCommandHandler<TRequest, T>(
+  kind: kind,
+  handle: (request, context) async {
+    const maxAttempts = 3;
+    final cancellation = context.cancellationToken;
+    context.reportProgress(OperationProgressPhase.inspecting);
+    for (var attempt = 1; ; attempt += 1) {
+      if (cancellation.isCancelled) {
+        return SkillsFailure<T>(code: SkillsErrorCode.operationCancelled);
+      }
+      final result = await handle(request, context, snapshots.current);
+      // Only this pre-journal rejection is safe to replay with the same ID.
+      final revision = switch (result) {
+        SkillsFailure<T>(
+          code: SkillsErrorCode.staleSnapshot,
+          context: {
+            'reason': final reason,
+            'actualRepositoryRevision': int actual,
+          },
+        )
+            when reason == OperationAbortReason.staleRepositoryRevision.name =>
+          actual,
+        _ => null,
+      };
+      if (revision == null) return result;
+      if (cancellation.isCancelled) {
+        return SkillsFailure<T>(code: SkillsErrorCode.operationCancelled);
+      }
+      if (attempt == maxAttempts) return result;
+
+      if (snapshots.current.revision.value >= revision) continue;
+
+      // The writer releases its lease before publishing the committed state.
+      final updates = StreamIterator(
+        snapshots.snapshots.where(
+          (snapshot) => snapshot.revision.value >= revision,
+        ),
+      );
+      final bool published;
+      try {
+        published = await Future.any<bool>([
+          updates.moveNext(),
+          cancellation.whenCancelled.then((_) => false),
+        ]).timeout(const Duration(milliseconds: 500), onTimeout: () => false);
+      } finally {
+        await updates.cancel();
+      }
+      if (!published && !cancellation.isCancelled) return result;
+    }
+  },
+);
 
 Future<SkillsResult<ActivationAttempt>> _applyActivation({
   required WorkspaceOperationKind kind,
