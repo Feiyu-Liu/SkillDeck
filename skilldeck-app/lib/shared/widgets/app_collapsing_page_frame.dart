@@ -67,6 +67,11 @@ class AppCollapsingPageFrame extends StatelessWidget {
   @visibleForTesting
   static Abi Function() processAbi = Abi.current;
 
+  /// Hosts where the blur shader renders artifacts, so the header keeps only
+  /// its veil: Intel Macs, and Windows, where Impeller's OpenGL ES backend
+  /// draws vertical stripes across the page.
+  static const _veilOnlyAbis = {Abi.macosX64, Abi.windowsX64, Abi.windowsArm64};
+
   /// Vertical white veil composited over the blurred region.
   ///
   /// Blur alone only removes detail; it leaves contrast intact, so blurred
@@ -117,7 +122,7 @@ class AppCollapsingPageFrame extends StatelessWidget {
     return Stack(
       alignment: Alignment.bottomCenter,
       children: [
-        if (blurEnabled && processAbi() != Abi.macosX64)
+        if (blurEnabled && !_veilOnlyAbis.contains(processAbi()))
           MyTopProgressiveBlur(
             key: blurKey,
             blurExtent: blurExtent,
