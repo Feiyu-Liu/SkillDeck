@@ -34,30 +34,30 @@ void main() {
     ),
   );
 
-  testWidgets('macOS x64 keeps the header veil with blur enabled', (
-    tester,
-  ) async {
-    AppCollapsingPageFrame.processAbi = () => Abi.macosX64;
-    AppCollapsingPageFrame.blurEnabled = true;
-    addTearDown(() {
-      AppCollapsingPageFrame.processAbi = Abi.current;
-      AppCollapsingPageFrame.blurEnabled = false;
+  for (final abi in [Abi.macosX64, Abi.windowsX64, Abi.windowsArm64]) {
+    testWidgets('$abi keeps the header veil with blur enabled', (tester) async {
+      AppCollapsingPageFrame.processAbi = () => abi;
+      AppCollapsingPageFrame.blurEnabled = true;
+      addTearDown(() {
+        AppCollapsingPageFrame.processAbi = Abi.current;
+        AppCollapsingPageFrame.blurEnabled = false;
+      });
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await pumpFrame(tester, controller: controller, titleSelectable: false);
+      expect(find.byType(MyTopProgressiveBlur), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).gradient is LinearGradient,
+        ),
+        findsWidgets,
+      );
+      expect(find.byKey(const Key('title')), findsOneWidget);
     });
-    final controller = ScrollController();
-    addTearDown(controller.dispose);
-    await pumpFrame(tester, controller: controller, titleSelectable: false);
-    expect(find.byType(MyTopProgressiveBlur), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).gradient is LinearGradient,
-      ),
-      findsWidgets,
-    );
-    expect(find.byKey(const Key('title')), findsOneWidget);
-  });
+  }
 
   testWidgets('selectable title copies the dragged text', (tester) async {
     tester.view.devicePixelRatio = 1;
