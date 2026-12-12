@@ -2412,6 +2412,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsProjectRootsGroup => '项目目录';
 
   @override
+  String get settingsPrivacyGroup => '隐私';
+
+  @override
+  String get settingsAnalyticsTitle => '发送匿名使用统计';
+
+  @override
+  String get settingsAnalyticsDescription =>
+      '发送匿名事件，例如启动和安装结果，不包含 Skill 名称、Skill 内容或文件路径。关闭后立即生效。';
+
+  @override
+  String get settingsAnalyticsSaveFailed => '未能保存这项选择，在 SkillDeck 退出前仍然有效。';
+
+  @override
   String get settingsLanguageDescription => '选择“跟随系统”时，使用系统语言。';
 
   @override
