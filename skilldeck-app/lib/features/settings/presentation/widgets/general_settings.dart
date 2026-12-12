@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:skills_manager/features/settings/models/app_settings.dart';
+import 'package:skills_manager/features/settings/presentation/view_models/analytics_preference.dart';
+import 'package:skills_manager/features/settings/presentation/widgets/privacy_settings.dart';
 import 'package:skills_manager/features/settings/settings_providers.dart';
 import 'package:skills_manager/features/settings/presentation/widgets/settings_layout.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
@@ -15,7 +17,8 @@ import 'package:skills_manager/l10n/l10n.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 import 'package:skills_manager/shared/widgets/app_cupertino_controls.dart';
 
-/// Interface language, the global activation method, and project roots.
+/// Interface language, the global activation method, project roots, and,
+/// when the build can send them, anonymous usage statistics.
 class GeneralSettings extends ConsumerWidget {
   const GeneralSettings({required this.showSectionHeader, super.key});
 
@@ -98,6 +101,10 @@ class GeneralSettings extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.xl),
         const _ProjectRootsGroup(),
+        if (ref.watch(analyticsAvailableProvider)) ...[
+          const SizedBox(height: AppSpacing.xl),
+          const PrivacySettingsGroup(),
+        ],
       ],
     );
   }
