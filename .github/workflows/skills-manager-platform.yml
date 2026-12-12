@@ -24,6 +24,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      # connectivity_plus needs NWPath.isUltraConstrained from the macOS 26 SDK.
+      - name: Select Xcode 26.3
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+          xcrun --sdk macosx --show-sdk-path
       - uses: ./.github/actions/setup-ci
       # Local ad-hoc identity only. No developer certificates or release signing.
       - name: Configure macOS debug test identity
