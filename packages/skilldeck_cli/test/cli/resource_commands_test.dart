@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
 import 'package:skilldeck_cli/src/cli/command_line.dart';
 import 'package:skilldeck_cli/src/cli/runner.dart';
@@ -70,6 +71,24 @@ void main() {
     },
   );
 
+  test('resource.add sends a normalized Windows path to the host', () {
+    final parsed = parseSkilldeckCommandLine(
+      [
+        'resource',
+        'add',
+        'assets/logo.png',
+        '--kind',
+        'logo',
+        '--name',
+        'Logo',
+      ],
+      resourcesEnabled: true,
+      cwd: r'C:\My Work',
+      isWindows: true,
+    );
+    expect(parsed.requestArguments['path'], r'C:\My Work\assets\logo.png');
+  });
+
   test(
     'parses filters, absolute paths, text files and font metadata',
     () async {
@@ -84,13 +103,13 @@ void main() {
       expect(
         parse(['add', 'logo.png', '--kind', 'logo', '--name', 'Logo'])
             .requestArguments['path'],
-        File('${temp.path}/logo.png').absolute.path,
+        p.join(temp.path, 'logo.png'),
       );
       expect(parse(['get', 'name', '--out', '.']).requestArguments, {
         'ref': 'name',
         'out': temp.path,
       });
-      await File('${temp.path}/text').writeAsString('First\nSecond');
+      await File(p.join(temp.path, 'text')).writeAsString('First\nSecond');
       expect(
         parse([
           'add',
@@ -155,7 +174,7 @@ void main() {
         List.filled(16 * 1024 + 1, 65),
         [0xff],
       ]) {
-        await File('${temp.path}/text').writeAsBytes(bytes);
+        await File(p.join(temp.path, 'text')).writeAsBytes(bytes);
         final result = await run([
           'add',
           '--kind',

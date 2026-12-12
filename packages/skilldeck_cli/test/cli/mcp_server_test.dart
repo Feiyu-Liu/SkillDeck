@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
 import 'package:skilldeck_cli/src/cli/runner.dart';
 import 'package:skilldeck_cli/src/client/app_launcher.dart';
@@ -9,19 +10,26 @@ import 'package:skilldeck_cli/src/client/command_host_client.dart';
 import 'package:test/test.dart';
 
 void main() {
-  for (final (failure, signedIn) in [
-    (null, false),
-    (null, true),
-    (ClientFailureCode.appNotInstalled, false),
-    (ClientFailureCode.unauthorized, false),
+  for (final (failure, catalog) in [
+    (null, _Catalog.notOk),
+    (null, _Catalog.available),
+    (ClientFailureCode.appNotInstalled, null),
+    (ClientFailureCode.unauthorized, null),
+    (ClientFailureCode.appUnavailable, null),
+    (null, _Catalog.malformed),
   ]) {
+    final signedIn = catalog == _Catalog.available;
+    final discoveryOnly =
+        failure == ClientFailureCode.appUnavailable ||
+        catalog == _Catalog.malformed;
     test(
-      'MCP lifecycle and sanitized tool result ($failure, signed in: $signedIn)',
+      'MCP discovery${discoveryOnly ? '' : ' and sanitized tool result'} (${failure ?? catalog})',
       () async {
         final input = StreamController<List<int>>();
         final out = StringBuffer(), err = StringBuffer();
         var connects = 0;
-        final host = _Host(signedIn: signedIn);
+        final host = _Host(catalog);
+        var launchAttempts = 0;
         var launches = 0;
         final running = runSkilldeck(
           ['mcp'],
@@ -33,7 +41,11 @@ void main() {
           input: input.stream,
           appLauncher: AppLauncher(
             runDirectory: '/unused',
-            operatingSystem: 'macos',
+            operatingSystem: 'windows',
+            withLock: (_) async {
+              launchAttempts++;
+              throw const ClientFailure(ClientFailureCode.appUnavailable);
+            },
             startProcess: (_, _, {required mode, required timeout}) async {
               launches++;
               return 0;
@@ -87,6 +99,11 @@ void main() {
           if (signedIn) ...['job_status', 'fixture_echo', 'fixture_job'],
         ]);
         expect(tools.first['annotations']['readOnlyHint'], isTrue);
+        expect(connects, 1);
+        expect(launchAttempts, 0);
+        expect(host.requests.map((r) => r.command), [
+          if (failure == null) 'tool.list',
+        ]);
         expect(
           launches,
           0,
@@ -94,6 +111,12 @@ void main() {
         );
         send({'jsonrpc': '2.0', 'id': 3, 'method': 'ping'});
         expect((await response(3))['result'], {});
+        if (discoveryOnly) {
+          await input.close();
+          expect(await running.timeout(const Duration(seconds: 3)), 0);
+          expect(err.toString(), isEmpty);
+          return;
+        }
         send({
           'jsonrpc': '2.0',
           'id': 4,
@@ -193,7 +216,7 @@ void main() {
         if (failure == null && !signedIn) {
           final temp = await Directory.systemTemp.createTemp('mcp-resource-');
           addTearDown(() => temp.delete(recursive: true));
-          final image = await File('${temp.path}/logo.png')
+          final image = await File(p.join(temp.path, 'logo.png'))
               .writeAsBytes([1, 2, 3]);
           host.resourcePath = image.path;
           for (final (id, ref, blocks) in [
@@ -293,9 +316,11 @@ const _schema = {
   },
 };
 
+enum _Catalog { notOk, available, malformed }
+
 final class _Host implements CommandHostConnection {
-  _Host({required this.signedIn});
-  final bool signedIn;
+  _Host(this.catalog);
+  final _Catalog? catalog;
   final requests = <CommandRequest>[];
   bool closed = false;
   String? resourcePath;
@@ -339,7 +364,14 @@ final class _Host implements CommandHostConnection {
       );
     }
     if (request.command == 'tool.list') {
-      if (!signedIn) {
+      if (catalog == _Catalog.malformed) {
+        return CommandResult(
+          ok: true,
+          command: request.command,
+          data: {'tools': 'invalid'},
+        );
+      }
+      if (catalog == _Catalog.notOk) {
         return CommandResult.failure(request.command, 'signInRequired', 'fake');
       }
       return CommandResult(
