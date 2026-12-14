@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
 import 'package:skilldeck_cli/src/cli/command_line.dart';
 import 'package:skilldeck_cli/src/cli/runner.dart';
@@ -10,15 +11,20 @@ import 'package:test/test.dart';
 
 void main() {
   const args = ['tool', 'fixture_echo'];
-  SkilldeckCommandLine parse(List<String> args, {String cwd = '/work'}) =>
-      parseSkilldeckCommandLine(args, cwd: cwd, isWindows: false);
+  SkilldeckCommandLine parse(List<String> args, {String? cwd}) =>
+      parseSkilldeckCommandLine(
+        args,
+        cwd: cwd ?? (Platform.isWindows ? r'C:\work' : '/work'),
+        isWindows: Platform.isWindows,
+      );
 
   test(
     'parses list, an inline call, and a quote from a relative file',
     () async {
       final temp = await Directory.systemTemp.createTemp('gateway-input-');
       addTearDown(() => temp.delete(recursive: true));
-      await File('${temp.path}/input.json').writeAsString('{"text":"hello"}');
+      await File(p.join(temp.path, 'input.json'))
+          .writeAsString('{"text":"hello"}');
       final list = parse(['tool', 'list', '--json']);
       expect(list.command, 'tool.list');
       expect(list.requestArguments, isEmpty);
@@ -67,13 +73,16 @@ void main() {
 
   Future<({int exit, String out, String err})> run(
     List<String> args,
-    CommandResult Function(CommandRequest) reply,
-  ) async {
+    CommandResult Function(CommandRequest) reply, {
+    bool isWindows = false,
+    String? cwd,
+  }) async {
     final out = StringBuffer(), err = StringBuffer();
     final exit = await runSkilldeck(
       args,
-      environment: {'HOME': '/unused'},
-      isWindows: false,
+      environment: {'HOME': '/unused', 'USERPROFILE': r'C:\unused'},
+      isWindows: isWindows,
+      cwd: cwd,
       out: out,
       err: err,
       appLauncher: AppLauncher(
@@ -113,39 +122,92 @@ void main() {
     expect(jsonDecode(json.out), {'result': 'hello', 'credits': 3});
   });
 
-  test('resolves upload and output paths and enforces 16 KiB', () async {
+  test('resolves absolute and cwd-relative uploads and output paths', () async {
     final temp = await Directory.systemTemp.createTemp('jobs-');
     addTearDown(() => temp.delete(recursive: true));
-    await File('${temp.path}/photo.png').writeAsString('fixture');
+    final inputs = await Directory(p.join(temp.path, 'my photos')).create();
+    final photo = await File(p.join(inputs.path, 'photo 1.png'))
+        .writeAsString('fixture');
+    final mask = await File(p.join(inputs.path, 'mask.png'))
+        .writeAsString('mask');
     final parsed = parse([
       'tool',
       'fixture_job',
       '--input',
       '{}',
       '--file',
-      'uploadId=photo.png',
+      'uploadId=${p.join('my photos', 'photo 1.png')}',
+      '--file',
+      'maskId=${mask.path}',
       '--wait',
       '600',
       '--out',
-      'renders',
+      p.join('my renders', 'final'),
     ], cwd: temp.path);
     expect(parsed.gatewayWait, const Duration(seconds: 600));
-    expect(parsed.gatewayOut, '${temp.path}/renders');
+    expect(parsed.gatewayOut, p.join(temp.path, 'my renders', 'final'));
     expect(parsed.requestArguments['files'], {
-      'uploadId': '${temp.path}/photo.png',
+      'uploadId': photo.path,
+      'maskId': mask.path,
     });
     expect(parse([...args, '--input', '{}']).gatewayWait, isNull);
     expect(
       parse(['tool', 'job', 'example', '--out', 'renders']).requestArguments,
-      {'jobId': 'example', 'out': '/work/renders'},
+      {
+        'jobId': 'example',
+        'out': Platform.isWindows ? r'C:\work\renders' : '/work/renders',
+      },
     );
+  });
+
+  test('enforces 16 KiB on inline input without spawning a process', () {
     final atLimit = '{"text":"${'x' * (16 * 1024 - '{"text":""}'.length)}"}';
     expect(parse([...args, '--input', atLimit]).command, 'tool.call');
     expect(
       () => parse([...args, '--input', '$atLimit ']),
       throwsFormatException,
     );
-  }, skip: Platform.isWindows);
+  });
+
+  test('Windows job --out preserves App-assigned collision suffixes', () async {
+    const directory = r'D:\My Work\final renders';
+    for (final out in [directory, r'..\final renders']) {
+      final requests = <CommandRequest>[];
+      final result = await run(
+        ['tool', 'job', 'job_fixture', '--out', out],
+        (request) {
+          requests.add(request);
+          return CommandResult(
+            ok: true,
+            command: request.command,
+            data: {
+              'jobId': 'job_fixture',
+              'status': 'succeeded',
+              'savedFiles': [
+                r'D:\My Work\final renders\job_fixture-1-1.png',
+                r'D:\My Work\final renders\job_fixture-2-2.png',
+              ],
+            },
+          );
+        },
+        isWindows: true,
+        cwd: r'D:\My Work\inputs',
+      );
+      expect(requests.single.command, 'tool.job');
+      expect(requests.single.arguments, {
+        'jobId': 'job_fixture',
+        'out': directory,
+      });
+      expect(result.exit, 0);
+      expect(result.err, isEmpty);
+      expect(
+        result.out,
+        'job_fixture succeeded\n'
+        '$directory\\job_fixture-1-1.png\n'
+        '$directory\\job_fixture-2-2.png\n',
+      );
+    }
+  });
 
   test(
     'job submission returns immediately unless --wait is supplied',
