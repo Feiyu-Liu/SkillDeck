@@ -31,10 +31,15 @@ Replace-Once windows\runner\main.cpp 'L"SkillDeck"' 'L"SkillDeck Lifecycle Test"
 Replace-Once ..\packages\skilldeck_cli\lib\src\protocol\discovery.dart "'.skilldeck'" "'.skilldeck-lifecycle-test'"
 $iss = 'windows\packaging\inno\lifecycle.iss'
 Copy-Item windows\packaging\inno\skilldeck.iss $iss
-Replace-Once $iss '#define AppName "SkillDeck"' '#define AppName "SkillDeck Lifecycle Test"'
-Replace-Once $iss '4B88C1CF-8933-4C84-BDCE-1980AA1C73A4' '75BB3E41-929B-4532-A264-B4EF236CFE71'
-Replace-Once $iss "Programs\SkillDeck`n" "Programs\SkillDeckLifecycleTest`n"
-(Get-Content -Raw $iss).Replace('.skilldeck\bin','.skilldeck-lifecycle-test\bin') | Set-Content $iss
+# Frozen at merge base 0e223c8e; the workflow checkout is shallow.
+$legacy = 'windows\packaging\inno\legacy.iss'
+Copy-Item ..\tool\windows\fixtures\legacy.iss $legacy
+foreach ($scriptFile in $iss,$legacy) {
+  Replace-Once $scriptFile '#define AppName "SkillDeck"' '#define AppName "SkillDeck Lifecycle Test"'
+  Replace-Once $scriptFile '4B88C1CF-8933-4C84-BDCE-1980AA1C73A4' '75BB3E41-929B-4532-A264-B4EF236CFE71'
+  Replace-Once $scriptFile "Programs\SkillDeck`n" "Programs\SkillDeckLifecycleTest`n"
+  (Get-Content -Raw $scriptFile).Replace('.skilldeck\bin','.skilldeck-lifecycle-test\bin') | Set-Content $scriptFile
+}
 
 # Initiate the foreground check only during verify_update, never during tray tests.
 $init = 'unawaited(ref.read(appUpdateCoordinatorProvider)?.initialize());'
@@ -60,6 +65,9 @@ try {
     $info = (Get-Item "$bundle\SkillDeck.exe").VersionInfo
     if ($info.ProductName -ne 'SkillDeck Lifecycle Test' -or $info.FileVersion -ne "0.0.$n.$n") {
       throw "Unexpected build identity or version: $($info.FileVersion)"
+    }
+    if ($n -eq 1) {
+      & $iscc "/DSourceDir=$bundle" "/DOutputDir=$installers" /Flegacy /DAppVersion=0.0.1.1 $legacy | Tee-Object "$logs\iscc-legacy.log"
     }
     & $iscc "/DSourceDir=$bundle" "/DOutputDir=$installers" "/DAppVersion=0.0.$n.$n" $iss | Tee-Object "$logs\iscc-$n.log"
   }
