@@ -83,7 +83,7 @@ foreach ($case in 'window','tray','menu','session','restart') {
   }
   pwsh -NoProfile -File "$PSScriptRoot\verify_lifecycle.ps1" -Root $PWD -Scenario $case
   $result = Get-Content -Raw "$logs\$case.result.json" | ConvertFrom-Json
-  "- $case : $($result.status); tooltip: $($result.initialTooltip)" >> $env:GITHUB_STEP_SUMMARY
+  "- $case : $($result.status) $($result.reason); tooltip: $($result.initialTooltip)" >> $env:GITHUB_STEP_SUMMARY
   if ($LASTEXITCODE -ne 0) { $failed = $true }
 }
 

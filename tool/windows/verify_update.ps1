@@ -140,6 +140,10 @@ try {
     }
     if ($process.HasExited) { break }
     $button = [UpdateWin32]::AcceptButton($process.Id)
+    # Loopback downloads can finish between samples with the same button label.
+    if ($clicks -eq 1 -and ([UpdateWin32]::Describe($process.Id) -match 'Ready to install')) {
+      $lastLabel = ''
+    }
     if ($null -eq $button -or $button.label -notmatch 'Download|Install|\u4e0b\u8f7d|\u5b89\u88c5') {
       # The same Install label returns after the disabled download phase.
       $lastLabel = ''

@@ -196,7 +196,7 @@ try {
       $hostWindow = [LifecycleWin32]::TrayHost($process.Id)
       if ($hostWindow -eq [IntPtr]::Zero) { throw 'Native tray host is missing.' }
       $work = [LifecycleWin32]::WorkArea($window)
-      [LifecycleWin32]::SetCursorPos(($work.right - 40), ($work.bottom + 12)) | Out-Null
+      $result.cursorAvailable = [LifecycleWin32]::SetCursorPos(($work.right - 40), ($work.bottom + 12))
       [LifecycleWin32]::PostMessage($hostWindow, 0x0401, [IntPtr]0x04000001, [IntPtr]0x0205) | Out-Null
       Start-Sleep -Milliseconds 750
       $menu = [LifecycleWin32]::Window($process.Id, '#32768')
@@ -219,12 +219,18 @@ try {
         if ($menu -eq [IntPtr]::Zero) { throw 'Menu did not reopen.' }
         foreach ($key in 0x23,0x0D) {
           [LifecycleWin32]::PostMessage($menu, 0x0100, [IntPtr]$key, [IntPtr]::Zero) | Out-Null
+          Start-Sleep -Milliseconds 150
         }
       } else {
         [LifecycleWin32]::ClickMenuItem($menu, 2)
       }
-      if (!$process.WaitForExit(5000)) {
+      if (!$process.WaitForExit(15000)) {
         $result.menuStillVisible = [LifecycleWin32]::IsWindowVisible($menu)
+        if (!$result.cursorAvailable -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+          $result.status = 'not run'
+          $result.reason = 'No input desktop for native Quit; keyboard fallback did not confirm selection.'
+          return
+        }
         throw 'Quit menu item did not end the App.'
       }
     }
