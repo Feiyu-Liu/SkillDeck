@@ -1,1 +1,5 @@
 packages/skills_workspace/native/third_party/libgit2/** whitespace=-blank-at-eof,-space-before-tab,-trailing-space
+
+# Match Drift's generated output on Windows checkouts.
+packages/skills_resources/lib/src/resource_database.g.dart text eol=lf
+packages/skills_resources/drift_schemas/drift_schema_v*.json text eol=lf
