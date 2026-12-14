@@ -46,7 +46,14 @@ void main() {
     setUp(() async {
       root = await Directory.systemTemp.createTemp('t112-');
       addTearDown(() async {
-        if (!Platform.isWindows) {
+        if (Platform.isWindows) {
+          await Process.run('attrib', [
+            '-R',
+            p.join(root.path, '*'),
+            '/S',
+            '/D',
+          ]);
+        } else {
           await Process.run('chmod', ['-R', 'u+w', root.path]);
         }
         await root.delete(recursive: true);
