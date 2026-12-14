@@ -327,9 +327,11 @@ void main() {
   test(
     'global automatic falls back to copy when links are unavailable',
     () async {
+      final capability = FakeSymbolicLinkCapability();
       final resolver = _resolver(
         <AgentDefinition>[_definition('agent', '/global')],
         detectedIds: <String>{'agent'},
+        capability: capability,
       );
 
       final result = await resolver.resolve(
@@ -339,6 +341,9 @@ void main() {
       );
 
       expect(result.valueOrNull!.targets.single.mode, ActivationMode.copy);
+      expect(capability.inspectedLocations, [
+        result.valueOrNull!.targets.single.location,
+      ]);
     },
   );
 

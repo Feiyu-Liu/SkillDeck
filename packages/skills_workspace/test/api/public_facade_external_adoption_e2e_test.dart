@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as path;
 import 'package:skills_workspace/skills_workspace.dart';
+import 'package:skills_workspace/src/platform/filesystem/windows_filesystem_primitives.dart';
 import 'package:test/test.dart';
 
 const _nfdFileName = 'café.md';
@@ -266,6 +267,104 @@ void main() {
     timeout: Platform.isWindows
         ? const Timeout(Duration(minutes: 4))
         : const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'Windows adopts a read-only junction source and removes only managed copies',
+    () async {
+      final fixture = await _ExternalAdoptionFixture.create();
+      addTearDown(fixture.dispose);
+      final reviewed = fixture.skillPath('a');
+      // Adoption replaces the reviewed location. Keep its referent independent.
+      final source = await Directory(
+        reviewed,
+      ).rename(path.join(fixture.temporaryRoot.path, 'external'));
+      await Directory(path.join(source.path, '.git')).delete(recursive: true);
+      await _createDirectoryAlias(reviewed, source.path);
+      const attrs = WindowsFilesystemPrimitives();
+      final bytes = {
+        for (final name in ['SKILL.md', 'body.md'])
+          name: await File(path.join(source.path, name)).readAsBytes(),
+      };
+      final paths = [
+        source.path,
+        for (final name in bytes.keys) path.join(source.path, name),
+      ];
+      addTearDown(() async {
+        for (final entry in paths) {
+          if (await FileSystemEntity.type(entry) !=
+              FileSystemEntityType.notFound) {
+            await attrs.applyReadOnly(entry, false);
+          }
+        }
+      });
+      for (final entry in paths) {
+        await attrs.applyReadOnly(entry, true);
+        expect(await attrs.captureReadOnly(entry), isTrue);
+      }
+      Future<void> checkSource() async {
+        expect(await source.list().length, bytes.length);
+        for (final entry in paths) {
+          expect(await attrs.captureReadOnly(entry), isTrue);
+        }
+        for (final entry in bytes.entries) {
+          expect(
+            await File(path.join(source.path, entry.key)).readAsBytes(),
+            entry.value,
+          );
+        }
+      }
+
+      final repository = fixture.createRepository();
+      await _expectSuccess(repository.open());
+      final discovery = await _expectSuccess(
+        repository.discoverExternalSkills(
+          const DiscoverExternalSkillsRequest(scanAllKnownLocations: true),
+        ),
+      );
+      final adoption = await _expectSuccess(
+        repository.adopt(
+          AdoptRequest(
+            selection: ExternalAdoptionSelection.fromConflict(
+              discovery.conflicts.single,
+              reviewed,
+            ),
+            activationMode: RequestedActivationMode.copy,
+          ),
+        ),
+      );
+      final copy = path.join(
+        fixture.workspaceRoot.path,
+        'repository-copies',
+        _slotKey,
+      );
+      for (final entry in bytes.entries) {
+        expect(
+          await File(path.join(copy, entry.key)).readAsBytes(),
+          entry.value,
+        );
+      }
+      await checkSource();
+      await _expectSuccess(
+        repository.remove(
+          RemoveRequest(
+            managedSkillIds: {adoption.affectedSkillIds.single},
+            intent: DestructiveIntent(
+              reviewedRevision: repository.snapshot.revision,
+            ),
+          ),
+        ),
+      );
+      expect(
+        await FileSystemEntity.type(copy, followLinks: false),
+        FileSystemEntityType.notFound,
+      );
+      await checkSource();
+    },
+    skip: Platform.isWindows
+        ? false
+        : 'Requires Windows ReadOnly attributes and junctions',
+    timeout: const Timeout(Duration(minutes: 4)),
   );
 
   test('adopts legacy Antigravity into its corrected canonical root', () async {

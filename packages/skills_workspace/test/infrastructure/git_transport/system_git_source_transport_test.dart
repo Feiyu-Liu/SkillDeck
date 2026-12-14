@@ -10,6 +10,73 @@ import 'package:skills_workspace/src/infrastructure/git_transport/system_git_sou
 import 'package:test/test.dart';
 
 void main() {
+  for (final missing in [false, true]) {
+    test(
+      missing
+          ? 'Windows missing Git on PATH returns unavailable'
+          : 'Windows system Git fetches a file remote',
+      () async {
+        final root = await Directory.systemTemp.createTemp('git-remote-');
+        addTearDown(() => root.delete(recursive: true));
+        final hooks = await Directory(path.join(root.path, 'empty')).create();
+        final remote = path.join(root.path, 'remote.git');
+        var expected = 'unavailable';
+        if (!missing) {
+          final source = await Directory(
+            path.join(root.path, 'source'),
+          ).create();
+          await _initializeRepository(source.path);
+          await File(
+            path.join(source.path, 'SKILL.md'),
+          ).writeAsString('fixture');
+          await _git(source.path, ['add', 'SKILL.md']);
+          await _git(source.path, ['commit', '-m', 'fixture']);
+          expected = await _gitOutput(source.path, ['rev-parse', 'HEAD']);
+          await _git(root.path, [
+            'clone',
+            '--bare',
+            '--no-local',
+            source.path,
+            remote,
+          ]);
+        }
+        // The parser accepts SSH locators, not file URLs. Git itself rewrites
+        // the locator, with all transports except file disabled.
+        const locator = 'ssh://fixture.invalid/source.git';
+        final result = await Process.run(
+          Platform.resolvedExecutable,
+          [
+            '--disable-dart-dev',
+            '--packages=.dart_tool/package_config.json',
+            'test/fixtures/windows_git_fetch.dart',
+            locator,
+            path.join(root.path, 'fetch.git'),
+            hooks.path,
+          ],
+          includeParentEnvironment: false,
+          environment: {
+            for (final key in ['SystemRoot', 'TEMP', 'TMP', 'ComSpec'])
+              if (Platform.environment[key] != null)
+                key: Platform.environment[key]!,
+            'PATH': missing ? hooks.path : Platform.environment['PATH']!,
+            'GIT_ALLOW_PROTOCOL': 'file',
+            'GIT_CONFIG_NOSYSTEM': '1',
+            'GIT_CONFIG_GLOBAL': path.join(root.path, 'unused'),
+            'GIT_CONFIG_COUNT': '1',
+            'GIT_CONFIG_KEY_0': 'url.${Uri.file(remote)}.insteadOf',
+            'GIT_CONFIG_VALUE_0': locator,
+          },
+        );
+        expect(result.exitCode, 0);
+        expect(result.stdout, expected);
+      },
+      skip: Platform.isWindows
+          ? false
+          : 'Requires Windows executable lookup and Git for Windows',
+      timeout: const Timeout(Duration(minutes: 1)),
+    );
+  }
+
   test(
     'fetches a bare source and exports recursive blobs without checkout',
     () async {

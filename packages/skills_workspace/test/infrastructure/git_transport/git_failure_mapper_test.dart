@@ -61,6 +61,24 @@ void main() {
     expect(failure.diagnostic, 'bad revision\n[truncated]');
   });
 
+  test(
+    'maps the Windows missing-git diagnostic as an ordinary command failure',
+    () {
+      final failure = mapGitProcessFailure<void>(
+        const GitProcessOutcome.exited(
+          exitCode: 1,
+          stderr:
+              "'git' is not recognized as an internal or external command, "
+              'operable program or batch file.',
+        ),
+        operation: 'fetch',
+      );
+
+      expect(failure.code, GitTransportFailureCode.commandFailed);
+      expect(failure.context['developerTools'], isNull);
+    },
+  );
+
   test('separates a missing host toolchain from a bad source address', () {
     final failure = mapGitProcessFailure<void>(
       const GitProcessOutcome.exited(
