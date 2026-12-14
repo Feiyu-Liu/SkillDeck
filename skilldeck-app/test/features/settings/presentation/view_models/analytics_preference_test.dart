@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:skills_manager/features/settings/data/app_settings_store.dart';
 import 'package:skills_manager/features/settings/presentation/view_models/analytics_preference.dart';
 import 'package:skills_manager/shared/analytics/app_analytics.dart';
 
@@ -37,6 +39,58 @@ void main() {
     await preferences.setString(key, 'invalid');
     expect(await AnalyticsPreferenceStore().read(), isFalse);
     expect(await preferences.getString(key), 'invalid');
+  });
+
+  group('legacy Settings opt-out', () {
+    const key = AnalyticsPreferenceStore.preferenceKey;
+    Future<void> legacy(Object? analyticsEnabled) =>
+        SharedPreferencesAsync().setString(
+          SharedPreferencesAppSettingsStore.preferenceKey,
+          jsonEncode({
+            'version': 1,
+            'localePreference': 'system',
+            'analyticsEnabled': ?analyticsEnabled,
+          }),
+        );
+
+    test('an old opt-out is kept off and moved to the new key', () async {
+      await legacy(false);
+      expect(await AnalyticsPreferenceStore().read(), isFalse);
+      expect(await SharedPreferencesAsync().getBool(key), isFalse);
+      expect(await AnalyticsPreferenceStore().read(), isFalse);
+    });
+
+    test('an old opt-in or no old field keeps the default', () async {
+      for (final value in [true, null]) {
+        await SharedPreferencesAsync().clear();
+        await legacy(value);
+        expect(await AnalyticsPreferenceStore().read(), isTrue);
+        expect(await SharedPreferencesAsync().getBool(key), isNull);
+      }
+    });
+
+    test('the new key wins over the old field', () async {
+      await legacy(false);
+      await SharedPreferencesAsync().setBool(key, true);
+      expect(await AnalyticsPreferenceStore().read(), isTrue);
+    });
+
+    test('malformed old settings count as no opt-out', () async {
+      await SharedPreferencesAsync().setString(
+        SharedPreferencesAppSettingsStore.preferenceKey,
+        '{not json',
+      );
+      expect(await AnalyticsPreferenceStore().read(), isTrue);
+    });
+
+    test('a failed migration write still reads off', () async {
+      await legacy(false);
+      final store = AnalyticsPreferenceStore(
+        preferences: _OffWriteFailsPreferences(),
+      );
+      expect(await store.read(), isFalse);
+      expect(await SharedPreferencesAsync().getBool(key), isNull);
+    });
   });
 
   test('only available launches with preference on allow appStarted', () {
@@ -152,5 +206,12 @@ final class _FailingPreferences extends SharedPreferencesAsync {
   Future<void> setBool(String key, bool value) async {
     if (!value) throw StateError('sensitive');
     await super.setBool(key, value);
+  }
+}
+
+final class _OffWriteFailsPreferences extends SharedPreferencesAsync {
+  @override
+  Future<void> setBool(String key, bool value) async {
+    throw StateError('write failed');
   }
 }
