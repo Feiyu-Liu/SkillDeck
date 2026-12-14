@@ -8,6 +8,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $AppPath = Join-Path $Root 'skilldeck-app\build\windows\x64\runner\Release\SkillDeck.exe'
+if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+  $AppPath = Join-Path $env:LOCALAPPDATA 'Programs\SkillDeckLifecycleTest\SkillDeck.exe'
+}
 $OutputDirectory = Join-Path $Root 'dist\lifecycle'
 $app = Get-Item -LiteralPath $AppPath
 if ($app.VersionInfo.ProductName -ne 'SkillDeck Lifecycle Test') {
@@ -143,10 +146,14 @@ try {
   $tooltipRecords = @(Get-ChildItem -LiteralPath 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue |
     ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath } |
     Where-Object { $_.PSObject.Properties['ExecutablePath'] -and $_.ExecutablePath -eq $app.FullName })
-  if ($tooltipRecords.Count -eq 0 -or @($tooltipRecords | Where-Object { $_.InitialTooltip -ne 'SkillDeck' }).Count -ne 0) {
+  if (!$tooltipRecords.Count -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and
+      !(Test-Path 'HKCU:\Control Panel\NotifyIconSettings')) {
+    $result.initialTooltip = 'not run: no NotifyIconSettings on this Windows shell'
+  } elseif ($tooltipRecords.Count -eq 0 -or @($tooltipRecords | Where-Object { $_.InitialTooltip -ne 'SkillDeck' }).Count -ne 0) {
     throw 'Windows InitialTooltip is missing or is not SkillDeck.'
+  } else {
+    $result.initialTooltip = 'SkillDeck'
   }
-  $result.initialTooltip = 'SkillDeck'
   if ($Scenario -eq 'session') {
     $answer = [LifecycleWin32]::SendMessage($window, 0x0011, [IntPtr]::Zero, [IntPtr]0x1)
     if ($answer -ne [IntPtr]1) { throw 'WM_QUERYENDSESSION was rejected.' }

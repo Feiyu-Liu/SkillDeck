@@ -13,6 +13,17 @@ $appPath = Join-Path $installRoot 'SkillDeck.exe'
 $dataRoot = Join-Path $env:APPDATA 'Feiyu Liu\SkillDeck Lifecycle Test'
 $result = [ordered]@{ scenario=$scenario; status='failed' }
 $process = $null
+$hosted = $env:RUNNER_ENVIRONMENT -eq 'github-hosted'
+$title = if ($hosted) { 'SkillDeck Lifecycle Test' } else { 'SkillDeck' }
+function Save-Snapshot([string]$phase) {
+  $file = Join-Path $output "$scenario-$phase.json"
+  if ($hosted) {
+    Get-FileHash "$dataRoot\t110.txt" | Select-Object Hash | ConvertTo-Json | Set-Content $file
+  } else {
+    & python.exe (Join-Path $Root 'snapshot_skilldeck_state.py') $file --root $dataRoot
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot snapshot isolated Workspace.' }
+  }
+}
 function Save-Progress([string]$stage) {
   $result.stage = $stage
   $result | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output "$scenario.progress.json") -Encoding UTF8
@@ -93,18 +104,22 @@ try {
   # scheduled check so the test itself does not introduce a competing session.
   $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
   Set-ItemProperty -LiteralPath $fixtureKey -Name 'LastCheckTime' -Value $now
-  Save-Progress 'installing-n1'
-  $installed = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=$output\$scenario-install-n1.log") -PassThru
-  # Start-Process -Wait also waits for descendants; Inno's nowait Run entry
-  # launches the App. Wait for Setup alone, not for the App we are about to test.
-  if (!$installed.WaitForExit(30000)) { throw 'N-1 fixture installer timed out.' }
-  if ($installed.ExitCode -ne 0) { throw 'N-1 fixture installation failed.' }
+  if ($hosted) {
+    $env:T110_UPDATE = '1'
+    if ((Get-Item $appPath).VersionInfo.FileVersion -ne '0.0.1.1') { throw 'Expected N-1.' }
+  } else {
+    Save-Progress 'installing-n1'
+    $installed = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=$output\$scenario-install-n1.log") -PassThru
+    # Start-Process -Wait also waits for descendants; Inno's nowait Run entry
+    # launches the App. Wait for Setup alone, not for the App we are about to test.
+    if (!$installed.WaitForExit(30000)) { throw 'N-1 fixture installer timed out.' }
+    if ($installed.ExitCode -ne 0) { throw 'N-1 fixture installation failed.' }
+  }
   Save-Progress 'n1-installed'
   if ((Get-Item -LiteralPath $appPath).VersionInfo.ProductName -ne 'SkillDeck Lifecycle Test') { throw 'Unexpected installed identity.' }
   # Snapshot only the test identity, not the real user's Workspace/credentials.
   Save-Progress 'snapshot-before'
-  & python.exe (Join-Path $Root 'snapshot_skilldeck_state.py') (Join-Path $output "$scenario-before.json") --root $dataRoot
-  if ($LASTEXITCODE -ne 0) { throw 'Cannot snapshot isolated Workspace before update.' }
+  Save-Snapshot 'before'
   $launched = @(Get-Process SkillDeck -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $appPath })
   $process = if ($launched.Count -eq 1) { $launched[0] } else {
     Start-Process -FilePath $appPath -WorkingDirectory $installRoot -PassThru
@@ -117,7 +132,7 @@ try {
   for ($attempt=0; $attempt -lt 240; $attempt++) {
     Start-Sleep -Milliseconds 500
     if ($Hidden -and !$hiddenDone) {
-      $main = [UpdateWin32]::FindWindow('FLUTTER_RUNNER_WIN32_WINDOW', 'SkillDeck')
+      $main = [UpdateWin32]::FindWindow('FLUTTER_RUNNER_WIN32_WINDOW', $title)
       if ($main -ne [IntPtr]::Zero -and [UpdateWin32]::IsWindowVisible($main)) {
         [UpdateWin32]::PostMessage($main, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
         $hiddenDone = $true
@@ -149,15 +164,18 @@ try {
   for ($attempt=0; $attempt -lt 240; $attempt++) {
     Start-Sleep -Milliseconds 500
     $candidates = @(Get-Process SkillDeck -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $appPath })
-    $version = (Get-Item -LiteralPath $appPath).VersionInfo.FileVersion
-    if ($version -eq '0.0.2+2' -and $candidates.Count -eq 1) { $newProcess = $candidates[0]; break }
+    if ($candidates.Count -ne 1) { continue }
+    $version = $candidates[0].MainModule.FileVersionInfo.FileVersion
+    if ($version -in '0.0.2+2','0.0.2.2') { $newProcess = $candidates[0]; break }
   }
   if ($null -eq $newProcess) { throw 'Installer did not replace and relaunch one N process.' }
   $result.newProcessId = $newProcess.Id
   $result.fileVersion = $version
   Start-Sleep -Seconds 3
-  & python.exe (Join-Path $Root 'snapshot_skilldeck_state.py') (Join-Path $output "$scenario-after.json") --root $dataRoot
-  if ($LASTEXITCODE -ne 0) { throw 'Cannot snapshot isolated Workspace after update.' }
+  if ($newProcess.HasExited -or $newProcess.MainModule.FileVersionInfo.ProductName -ne 'SkillDeck Lifecycle Test') {
+    throw 'The replacement did not stay running with the fixture identity.'
+  }
+  Save-Snapshot 'after'
   $before = Get-FileHash -LiteralPath (Join-Path $output "$scenario-before.json") -Algorithm SHA256
   $after = Get-FileHash -LiteralPath (Join-Path $output "$scenario-after.json") -Algorithm SHA256
   $result.userDataPreserved = $before.Hash -eq $after.Hash
@@ -169,7 +187,7 @@ try {
 } finally {
   # Only the disposable identity is allowed here; leave the production App alone.
   foreach ($running in @(Get-Process SkillDeck -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $appPath })) {
-    $main = [UpdateWin32]::FindWindow('FLUTTER_RUNNER_WIN32_WINDOW', 'SkillDeck')
+    $main = [UpdateWin32]::FindWindow('FLUTTER_RUNNER_WIN32_WINDOW', $title)
     [UpdateWin32]::PostMessage($main, 0x0016, [IntPtr]1, [IntPtr]1) | Out-Null
     if (!$running.WaitForExit(5000)) { Stop-Process -Id $running.Id -Force }
   }

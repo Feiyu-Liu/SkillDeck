@@ -28,6 +28,10 @@ def main():
          "-signature", str(signature_file)],
         input=digest, check=True,
     )
+    write_feed(installer, signature)
+
+
+def write_feed(installer, signature):
     ns = "http://www.andymatuschak.org/xml-namespaces/sparkle"
     ET.register_namespace("sparkle", ns)
     feed = ET.Element("rss", version="2.0")
