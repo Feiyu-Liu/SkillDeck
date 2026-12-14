@@ -7,6 +7,83 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 void main() {
+  for (final kind in ['symlink', 'junction']) {
+    test(
+      'Windows install requests takeover for a dangling $kind',
+      () async {
+        final f = await _FacadeFixture.create();
+        addTearDown(f.dispose);
+        await f.activationRoot.create(recursive: true);
+        final outside = await Directory(
+          path.join(f.temporaryRoot.path, 'outside'),
+        ).create();
+        final keep = await File(
+          path.join(outside.path, 'keep'),
+        ).writeAsString('untouched');
+        final target = await Directory(
+          path.join(outside.path, 'gone'),
+        ).create();
+        final link = Link(f.activationSkillPath);
+        final created = await Process.run('cmd.exe', [
+          '/d',
+          '/c',
+          'mklink',
+          kind == 'junction' ? '/J' : '/D',
+          link.path,
+          target.path,
+        ]);
+        expect(created.exitCode, 0);
+        addTearDown(() async {
+          if (await FileSystemEntity.isLink(link.path)) await link.delete();
+        });
+        expect(
+          await Directory(link.path).resolveSymbolicLinks(),
+          await target.resolveSymbolicLinks(),
+        );
+        await target.delete();
+        expect(await FileSystemEntity.isLink(link.path), isTrue);
+        final original = await link.target();
+        final repository = f.createRepository();
+        await _expectSuccess(repository.open());
+        final attempt = await _expectSuccess(
+          repository.install(
+            InstallRequest(
+              source: f.primarySource,
+              activationSelection: ActivationSelection.explicit([
+                ActivationTarget(
+                  agentId: _agentId,
+                  scope: ActivationScope.global,
+                ),
+              ]),
+              activationMode: RequestedActivationMode.copy,
+            ),
+          ),
+        );
+        final draft = (attempt as InstallTakeoverRequired).draft;
+        expect(
+          draft.targets.single.kind,
+          ActivationTargetOccupancyKind.brokenSymbolicLink,
+        );
+        expect(await link.target(), original);
+        expect(repository.snapshot.managedSkills, isEmpty);
+        await _expectSuccess(
+          repository.confirmInstallTakeover(
+            ConfirmInstallTakeoverRequest(draft: draft),
+          ),
+        );
+        expect(
+          await FileSystemEntity.type(link.path, followLinks: false),
+          FileSystemEntityType.directory,
+        );
+        await f.expectActivationFile('notes.md', _baseNotes);
+        expect(await outside.list().map((e) => e.path).toList(), [keep.path]);
+        expect(await keep.readAsString(), 'untouched');
+      },
+      skip: Platform.isWindows ? false : 'Requires Windows mklink',
+      timeout: _validationScenarioTimeout,
+    );
+  }
+
   test(
     'Install takeover preserves an occupied link until stale-safe confirmation',
     () async {
