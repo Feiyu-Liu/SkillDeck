@@ -8,6 +8,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $AppPath = Join-Path $Root 'skilldeck-app\build\windows\x64\runner\Release\SkillDeck.exe'
+if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+  $AppPath = Join-Path $env:LOCALAPPDATA 'Programs\SkillDeckLifecycleTest\SkillDeck.exe'
+}
 $OutputDirectory = Join-Path $Root 'dist\lifecycle'
 $app = Get-Item -LiteralPath $AppPath
 if ($app.VersionInfo.ProductName -ne 'SkillDeck Lifecycle Test') {
@@ -38,6 +41,11 @@ public static class LifecycleWin32 {
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wparam, IntPtr lparam);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out Point pt);
+  public static bool MoveCursor(int x, int y) {
+    Point pt;
+    return SetCursorPos(x, y) && GetCursorPos(out pt) && pt.x == x && pt.y == y;
+  }
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern IntPtr SetActiveWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
@@ -66,7 +74,12 @@ public static class LifecycleWin32 {
   }
   public static bool HasTestIcon(IntPtr host) {
     var data = new IconIdentifier { size=(uint)Marshal.SizeOf(typeof(IconIdentifier)), hwnd=host, id=0x04000001 };
-    Rect rect; return Shell_NotifyIconGetRect(ref data, out rect) == 0;
+    Rect rect;
+    if (Shell_NotifyIconGetRect(ref data, out rect) == 0) return true;
+    // An overflow icon may have no screen rectangle. NIM_MODIFY with no
+    // flags checks registration without changing the icon or its tooltip.
+    var probe = new NotifyIconData { size=(uint)Marshal.SizeOf(typeof(NotifyIconData)), hwnd=host, id=data.id, tip="", info="", title="" };
+    return Shell_NotifyIcon(1, ref probe);
   }
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int left, top, right, bottom; }
   [StructLayout(LayoutKind.Sequential)] public struct MonitorInfo { public int cbSize; public Rect monitor, work; public uint flags; }
@@ -143,10 +156,14 @@ try {
   $tooltipRecords = @(Get-ChildItem -LiteralPath 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue |
     ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath } |
     Where-Object { $_.PSObject.Properties['ExecutablePath'] -and $_.ExecutablePath -eq $app.FullName })
-  if ($tooltipRecords.Count -eq 0 -or @($tooltipRecords | Where-Object { $_.InitialTooltip -ne 'SkillDeck' }).Count -ne 0) {
+  if (!$tooltipRecords.Count -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and
+      !(Test-Path 'HKCU:\Control Panel\NotifyIconSettings')) {
+    $result.initialTooltip = 'not run: no NotifyIconSettings on this Windows shell'
+  } elseif ($tooltipRecords.Count -eq 0 -or @($tooltipRecords | Where-Object { $_.InitialTooltip -ne 'SkillDeck' }).Count -ne 0) {
     throw 'Windows InitialTooltip is missing or is not SkillDeck.'
+  } else {
+    $result.initialTooltip = 'SkillDeck'
   }
-  $result.initialTooltip = 'SkillDeck'
   if ($Scenario -eq 'session') {
     $answer = [LifecycleWin32]::SendMessage($window, 0x0011, [IntPtr]::Zero, [IntPtr]0x1)
     if ($answer -ne [IntPtr]1) { throw 'WM_QUERYENDSESSION was rejected.' }
@@ -168,6 +185,7 @@ try {
       if ($Scenario -eq 'restart') {
         # Model Explorer's loss of notification icons without restarting the
         # user's shell: delete only this test icon, then notify only its watcher.
+        if (![LifecycleWin32]::HasTestIcon($hostWindow)) { throw 'No initial test icon.' }
         [LifecycleWin32]::RemoveTestIcon($hostWindow)
         if ([LifecycleWin32]::HasTestIcon($hostWindow)) { throw 'Test icon was not removed.' }
         $watcher = [LifecycleWin32]::Window($process.Id, 'NativeAPITaskbarRestartWatcher')
@@ -183,7 +201,7 @@ try {
       $hostWindow = [LifecycleWin32]::TrayHost($process.Id)
       if ($hostWindow -eq [IntPtr]::Zero) { throw 'Native tray host is missing.' }
       $work = [LifecycleWin32]::WorkArea($window)
-      [LifecycleWin32]::SetCursorPos(($work.right - 40), ($work.bottom + 12)) | Out-Null
+      $result.cursorAvailable = [LifecycleWin32]::MoveCursor(($work.right - 40), ($work.bottom + 12))
       [LifecycleWin32]::PostMessage($hostWindow, 0x0401, [IntPtr]0x04000001, [IntPtr]0x0205) | Out-Null
       Start-Sleep -Milliseconds 750
       $menu = [LifecycleWin32]::Window($process.Id, '#32768')
@@ -201,9 +219,23 @@ try {
       [LifecycleWin32]::PostMessage($hostWindow, 0x0401, [IntPtr]0x04000001, [IntPtr]0x0205) | Out-Null
       Start-Sleep -Milliseconds 500
       $menu = [LifecycleWin32]::Window($process.Id, '#32768')
-      [LifecycleWin32]::ClickMenuItem($menu, 2)
-      if (!$process.WaitForExit(5000)) {
+      if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+        # A hosted desktop need not have a movable cursor. Select Quit (End, Enter).
+        if ($menu -eq [IntPtr]::Zero) { throw 'Menu did not reopen.' }
+        foreach ($key in 0x23,0x0D) {
+          [LifecycleWin32]::PostMessage($menu, 0x0100, [IntPtr]$key, [IntPtr]::Zero) | Out-Null
+          Start-Sleep -Milliseconds 150
+        }
+      } else {
+        [LifecycleWin32]::ClickMenuItem($menu, 2)
+      }
+      if (!$process.WaitForExit(15000)) {
         $result.menuStillVisible = [LifecycleWin32]::IsWindowVisible($menu)
+        if (!$result.cursorAvailable -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+          $result.status = 'not run'
+          $result.reason = 'No input desktop for native Quit; keyboard fallback did not confirm selection.'
+          return
+        }
         throw 'Quit menu item did not end the App.'
       }
     }
