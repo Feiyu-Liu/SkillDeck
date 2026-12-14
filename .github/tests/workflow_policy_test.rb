@@ -7,6 +7,8 @@ require 'minitest/autorun'
 class WorkflowPolicyTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   HOSTED = %w[ubuntu-24.04 macos-15 windows-2022].freeze
+  # Manual verification only: no PR or main trigger, and no inputs to steer it.
+  MANUAL_ONLY = %w[windows-lifecycle.yml].freeze
 
   def workflows
     Dir[File.join(ROOT, 'workflows', '*.yml')].to_h do |path|
@@ -19,10 +21,14 @@ class WorkflowPolicyTest < Minitest::Test
   end
 
   def test_entrypoints_are_read_only_pr_and_main_verification
-    assert_equal 8, workflows.size
+    assert_equal 9, workflows.size
     workflows.each do |name, workflow|
       assert_equal({'contents' => 'read'}, workflow.fetch('permissions'), name)
       events = triggers(workflow)
+      if MANUAL_ONLY.include?(name)
+        assert_equal({'workflow_dispatch' => nil}, events, name)
+        next
+      end
       assert_empty(events.keys - %w[pull_request push workflow_dispatch workflow_call], name)
       next if events.key?('workflow_call')
 
