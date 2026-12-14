@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:test/test.dart';
 
+import '../support/process/direct_dart_process.dart';
+
 void main() {
   test(
     'explicit agent home excludes ambient native and shared home overrides',
@@ -21,7 +23,10 @@ void main() {
       );
       final result = await Process.run(
         Platform.resolvedExecutable,
-        ['run', 'test/fixtures/agent_home_isolation_probe.dart', root.path],
+        directDartScriptArguments(
+          'test/fixtures/agent_home_isolation_probe.dart',
+          [root.path],
+        ),
         environment: {
           for (final key in [
             'GROK_HOME',

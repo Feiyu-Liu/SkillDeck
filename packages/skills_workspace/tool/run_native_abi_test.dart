@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'native_build_policy.dart';
@@ -227,16 +228,28 @@ Future<NativeBuildArchitecture> _hostArchitecture() async {
 }
 
 File _defaultArtifact(Directory packageRoot) {
-  final fileName = Platform.isMacOS
-      ? 'libskills_workspace_native.dylib'
-      : Platform.isWindows
-      ? 'skills_workspace_native.dll'
-      : Platform.isLinux
-      ? 'libskills_workspace_native.so'
-      : _unsupportedPlatform();
-  return File(
-    '${packageRoot.path}${Platform.pathSeparator}.dart_tool'
-    '${Platform.pathSeparator}lib${Platform.pathSeparator}$fileName',
+  // Dart 3.14 stages JIT libraries in a per-invocation temporary directory.
+  final file = File.fromUri(
+    packageRoot.uri.resolve('.dart_tool/native_assets.yaml'),
+  );
+  final mapping =
+      jsonDecode(
+            file
+                .readAsLinesSync()
+                .where((line) => !line.startsWith('#'))
+                .join('\n'),
+          )
+          as Map<String, Object?>;
+  final targets = mapping['native-assets']! as Map<String, Object?>;
+  final host = targets.values.single! as Map<String, Object?>;
+  const id =
+      'package:skills_workspace/src/native/generated/skills_workspace_bindings_generated.dart';
+  if (host[id] case ['absolute', final String location]) {
+    return File(location);
+  }
+  _fail(
+    'Missing absolute Workspace library in dartdev Native Assets mapping.',
+    66,
   );
 }
 

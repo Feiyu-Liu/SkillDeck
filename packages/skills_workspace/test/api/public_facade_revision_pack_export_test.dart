@@ -162,14 +162,20 @@ void main() {
       '${heads.effective.value}^',
     ])).trim();
     expect(ancestor, isNot(heads.upstream?.value));
-    await File(
+    final object = File(
       path.join(
         store,
         'objects',
         ancestor.substring(0, 2),
         ancestor.substring(2),
       ),
-    ).delete();
+    );
+    // Windows refuses to delete read-only loose Git objects.
+    if (Platform.isWindows) {
+      final result = await Process.run('attrib', ['-R', object.path]);
+      expect(result.exitCode, 0, reason: 'Make the ancestor fixture writable');
+    }
+    await object.delete();
     await File(request.destinationPath).delete();
 
     await driftFailure(
