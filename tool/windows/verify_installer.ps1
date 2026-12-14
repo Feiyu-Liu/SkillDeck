@@ -2,6 +2,9 @@ $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required.' }
 $logs = "$PWD\dist\lifecycle"
 $setup = "$PWD\dist\installers\skilldeck-0.0.1.1-windows-x64-setup.exe"
+$legacy = "$PWD\dist\installers\legacy.exe"
+$update = "$PWD\dist\installers\skilldeck-0.0.2.2-windows-x64-setup.exe"
+$literal = '%USERPROFILE%\.skilldeck-lifecycle-test\bin'
 $dir = "$env:LOCALAPPDATA\Programs\SkillDeckLifecycleTest"
 $app = "$dir\SkillDeck.exe"
 $name = 'SkillDeck Lifecycle Test'
@@ -20,13 +23,7 @@ function Count-Entry {
 function Record($check, $ok, $evidence) {
   $status = if ($ok) { 'passed' } else { 'failed' }
   $detail = ''
-  if (!$ok) {
-    if ($check -eq 'uninstall-owned-path' -and $evidence.after -eq 1) {
-      $detail = 'known defect: installer-added entry remains'
-    } else {
-      $script:failed = $true
-    }
-  }
+  if (!$ok) { $script:failed = $true }
   @{check=$check; status=$status; detail=$detail; evidence=$evidence} |
     ConvertTo-Json -Depth 4 | Set-Content "$logs\$check.result.json"
   "- $check : $status $detail" >> $env:GITHUB_STEP_SUMMARY
@@ -38,10 +35,11 @@ function Run-Setup($exe, $phase) {
   if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw "$phase failed" }
 }
 
-function Install($phase) {
-  Run-Setup $setup $phase
+function Install($phase, $installer = $setup, $version = '0.0.1.1') {
+  if ((Get-Item $installer).VersionInfo.FileDescription -notlike "$name*") { throw 'Wrong installer identity.' }
+  Run-Setup $installer $phase
   $info = (Get-Item $app).VersionInfo
-  if ($info.ProductName -ne $name -or $info.FileVersion -ne '0.0.1.1') { throw 'Wrong fixture installed.' }
+  if ($info.ProductName -ne $name -or $info.FileVersion -ne $version) { throw 'Wrong fixture installed.' }
   # Inno may start a nowait child. The scenarios each require a fresh launch.
   Get-Process SkillDeck -ErrorAction SilentlyContinue | Where-Object Path -eq $app | ForEach-Object {
     $_.Kill()
@@ -51,7 +49,7 @@ function Install($phase) {
   $checks = @{
     directory = (Test-Path $app)
     shortcut = ($target -eq $app)
-    registry = ((Get-ItemPropertyValue $reg DisplayVersion) -eq '0.0.1.1')
+    registry = ((Get-ItemPropertyValue $reg DisplayVersion) -eq $version)
     pathCount = Count-Entry
   }
   Record $phase ($checks.directory -and $checks.shortcut -and $checks.registry -and $checks.pathCount -eq 1) $checks
@@ -70,6 +68,7 @@ if ((Get-Item $setup).VersionInfo.FileDescription -notlike "$name*" -or
   throw 'Expected a clean runner and isolated installer.'
 }
 Install 'install'
+$installed = Count-Entry
 New-Item -ItemType Directory -Force $data | Out-Null
 't110' | Set-Content "$data\t110.txt"
 $marker = (Get-FileHash "$data\t110.txt").Hash
@@ -105,7 +104,10 @@ $upgrade = @{
 Record 'upgrade' ($upgrade.feed -and $upgrade.download -and $upgrade.version -eq '0.0.2.2' -and $upgrade.pathCount -eq 1) $upgrade
 Uninstall 'uninstall'
 $count = Count-Entry
-Record 'uninstall-owned-path' ($count -eq 0) @{before=0; installed=$upgrade.pathCount; after=$count}
+$restored = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq $original
+Record 'uninstall-owned-path' ($count -eq 0 -and $restored) @{
+  before=0; installed=$installed; upgraded=$upgrade.pathCount; after=$count; restored=$restored
+}
 # No [UninstallDelete] for the profile or the CLI copy: record names, never file contents.
 $kept = @{
   marker = ((Get-FileHash "$data\t110.txt" -ErrorAction SilentlyContinue).Hash -eq $marker)
@@ -114,11 +116,51 @@ $kept = @{
 }
 Record 'retained-data' ($kept.marker -and $kept.cli) $kept
 
-# Independent pre-existing expanded PATH case, even after an owned-entry failure.
-Set-ItemProperty 'HKCU:\Environment' Path "$original;$cli" -Type ExpandString
-if ((Count-Entry) -ne 1) { throw 'Cannot seed test entry.' }
-Install 'install-preexisting'
-Uninstall 'uninstall-preexisting'
+foreach ($case in 'preexisting','literal') {
+  $entry = if ($case -eq 'literal') { $literal } else { $cli }
+  $seed = "$original;$entry"
+  Set-ItemProperty 'HKCU:\Environment' Path $seed -Type ExpandString
+  if ((Count-Entry) -ne 1) { throw 'Cannot seed test entry.' }
+  Install "install-$case"
+  $installed = Count-Entry
+  Install "upgrade-$case" $update '0.0.2.2'
+  $upgraded = Count-Entry
+  $owned = Get-ItemPropertyValue $reg OwnsCliPath
+  Uninstall "uninstall-$case"
+  $count = Count-Entry
+  $same = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq $seed
+  Record "preserve-$case-path" ($same -and $count -eq 1 -and $owned -eq 0) @{
+    before=1; installed=$installed; upgraded=$upgraded; after=$count; unchanged=$same; owned=$owned
+  }
+}
+
+Set-ItemProperty 'HKCU:\Environment' Path $original -Type ExpandString
+Install 'install-legacy' $legacy
+$installed = Count-Entry
+$unmarked = $null -eq (Get-Item $reg).GetValue('OwnsCliPath')
+Install 'upgrade-legacy' $update '0.0.2.2'
+$upgraded = Count-Entry
+$owned = Get-ItemPropertyValue $reg OwnsCliPath
+Uninstall 'uninstall-legacy'
 $count = Count-Entry
-Record 'preserve-preexisting-path' ($count -eq 1) @{before=1; after=$count}
+$restored = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq $original
+Record 'legacy-upgrade-path' ($unmarked -and $owned -eq 1 -and $restored -and $count -eq 0) @{
+  before=0; installed=$installed; upgraded=$upgraded; after=$count; unmarked=$unmarked; owned=$owned; restored=$restored
+}
+
+Remove-ItemProperty 'HKCU:\Environment' Path -ErrorAction SilentlyContinue
+if ($user.GetValueNames() -contains 'Path') { throw 'Cannot remove test PATH.' }
+Install 'install-absent'
+$installed = Count-Entry
+Uninstall 'uninstall-absent'
+$absent = $user.GetValueNames() -notcontains 'Path'
+Record 'absent-path' $absent @{before=0; installed=$installed; after=(Count-Entry); absent=$absent}
+
+Install 'install-mixed'
+Set-ItemProperty 'HKCU:\Environment' Path "C:\First;$literal;;$cli;$($literal.ToUpperInvariant());C:\Last" -Type ExpandString
+Uninstall 'uninstall-mixed'
+$same = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq "C:\First;;$cli;C:\Last"
+$expand = $user.GetValueKind('Path') -eq 'ExpandString'
+Record 'mixed-path' ($same -and $expand) @{orderAndEntries=$same; expandString=$expand; after=(Count-Entry)}
+Set-ItemProperty 'HKCU:\Environment' Path $original -Type ExpandString
 if ($failed) { throw 'Unexpected lifecycle failure. See windows-lifecycle artifact.' }

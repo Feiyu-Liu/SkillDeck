@@ -67,33 +67,95 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
-#ifndef STAGING
-[Registry]
-; The App keeps the skilldeck CLI at %USERPROFILE%\.skilldeck\bin (ADR-0111).
-; Add it to the user PATH once; no administrator rights are needed.
-Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};%USERPROFILE%\.skilldeck\bin"; Check: NeedsSkillDeckCliPath
-
-#endif
-
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait postinstall
 
 #ifndef STAGING
 [Code]
-function NeedsSkillDeckCliPath(): Boolean;
+const
+  CliPath = '%USERPROFILE%\.skilldeck\bin';
+  Ownership = 'OwnsCliPath';
+
 var
-  Current: string;
+  Upgrading: Boolean;
+  WasMarked: Boolean;
+  WasOwned: Cardinal;
+
+function UninstallKey: String;
 begin
-  if not RegQueryStringValue(HKCU, 'Environment', 'Path', Current) then
+  Result := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' +
+    ExpandConstant('{#SetupSetting("AppId")}') + '_is1';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Current, Entries, Expanded: String;
+  Owned: Cardinal;
+begin
+  if CurStep = ssInstall then
   begin
-    Result := True;
-    exit;
+    Upgrading := RegValueExists(HKCU, UninstallKey, 'UninstallString');
+    WasMarked := RegQueryDWordValue(HKCU, UninstallKey, Ownership, WasOwned);
+  end
+  else if CurStep = ssPostInstall then
+  begin
+    if not RegQueryStringValue(HKCU, 'Environment', 'Path', Current) then
+    begin
+      if RegValueExists(HKCU, 'Environment', 'Path') then exit;
+      Current := '';
+    end;
+    Entries := ';' + Current + ';';
+    Expanded := ExpandConstant('{%USERPROFILE}') + '\.skilldeck\bin';
+    Owned := 0;
+    if (Pos(';' + Uppercase(CliPath) + ';', Uppercase(Entries)) = 0) and
+       (Pos(';' + Uppercase(Expanded) + ';', Uppercase(Entries)) = 0) then
+    begin
+      if Current <> '' then Current := Current + ';';
+      if not RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Current + CliPath) then
+        RaiseException(SysErrorMessage(DLLGetLastError));
+      Owned := 1;
+    end
+    else if WasMarked then
+      Owned := WasOwned
+    // Legacy installers tracked no ownership; on upgrade assume the exact literal was installer-owned.
+    else if Upgrading and (Pos(';' + CliPath + ';', Entries) <> 0) then
+      Owned := 1;
+    if not RegWriteDWordValue(HKCU, UninstallKey, Ownership, Owned) then
+      RaiseException(SysErrorMessage(DLLGetLastError));
   end;
-  { Match either the literal or the expanded form, case-insensitively. }
-  Result :=
-    (Pos(';' + Uppercase('%USERPROFILE%\.skilldeck\bin') + ';',
-      ';' + Uppercase(Current) + ';') = 0) and
-    (Pos(';' + Uppercase(ExpandConstant('{%USERPROFILE}') + '\.skilldeck\bin') + ';',
-      ';' + Uppercase(Current) + ';') = 0);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Owned: Cardinal;
+  Current, Remaining, Entry: String;
+  Separator: Integer;
+  Kept: Boolean;
+begin
+  { Inno removes the AppId key and broadcasts ChangesEnvironment after this step. }
+  if CurUninstallStep <> usUninstall then exit;
+  if not RegQueryDWordValue(HKCU, UninstallKey, Ownership, Owned) then exit;
+  if Owned <> 1 then exit;
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', Current) then exit;
+
+  Remaining := Current + ';';
+  Kept := False;
+  Current := '';
+  while Remaining <> '' do
+  begin
+    Separator := Pos(';', Remaining);
+    Entry := Copy(Remaining, 1, Separator - 1);
+    Delete(Remaining, 1, Separator);
+    if CompareText(Entry, CliPath) <> 0 then
+    begin
+      if Kept then Current := Current + ';';
+      Current := Current + Entry;
+      Kept := True;
+    end;
+  end;
+  if Current = '' then
+    RegDeleteValue(HKCU, 'Environment', 'Path')
+  else
+    RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Current);
 end;
 #endif
