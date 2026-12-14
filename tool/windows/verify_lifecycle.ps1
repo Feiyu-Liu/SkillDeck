@@ -41,6 +41,11 @@ public static class LifecycleWin32 {
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wparam, IntPtr lparam);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out Point pt);
+  public static bool MoveCursor(int x, int y) {
+    Point pt;
+    return SetCursorPos(x, y) && GetCursorPos(out pt) && pt.x == x && pt.y == y;
+  }
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern IntPtr SetActiveWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
@@ -196,7 +201,7 @@ try {
       $hostWindow = [LifecycleWin32]::TrayHost($process.Id)
       if ($hostWindow -eq [IntPtr]::Zero) { throw 'Native tray host is missing.' }
       $work = [LifecycleWin32]::WorkArea($window)
-      $result.cursorAvailable = [LifecycleWin32]::SetCursorPos(($work.right - 40), ($work.bottom + 12))
+      $result.cursorAvailable = [LifecycleWin32]::MoveCursor(($work.right - 40), ($work.bottom + 12))
       [LifecycleWin32]::PostMessage($hostWindow, 0x0401, [IntPtr]0x04000001, [IntPtr]0x0205) | Out-Null
       Start-Sleep -Milliseconds 750
       $menu = [LifecycleWin32]::Window($process.Id, '#32768')

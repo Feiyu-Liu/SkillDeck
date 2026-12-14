@@ -33,7 +33,8 @@ function Record($check, $ok, $evidence) {
 }
 
 function Run-Setup($exe, $phase) {
-  $p = Start-Process $exe -ArgumentList "/VERYSILENT /SP- /SUPPRESSMSGBOXES /NORESTART /LOG=""$logs\$phase.log""" -PassThru
+  # Uninstall continues in a temporary child. Only installation can launch the App.
+  $p = Start-Process $exe -ArgumentList "/VERYSILENT /SP- /SUPPRESSMSGBOXES /NORESTART /LOG=""$logs\$phase.log""" -PassThru -Wait:($phase -like 'uninstall*')
   if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw "$phase failed" }
 }
 
