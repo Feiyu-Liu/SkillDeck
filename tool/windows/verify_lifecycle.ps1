@@ -69,7 +69,12 @@ public static class LifecycleWin32 {
   }
   public static bool HasTestIcon(IntPtr host) {
     var data = new IconIdentifier { size=(uint)Marshal.SizeOf(typeof(IconIdentifier)), hwnd=host, id=0x04000001 };
-    Rect rect; return Shell_NotifyIconGetRect(ref data, out rect) == 0;
+    Rect rect;
+    if (Shell_NotifyIconGetRect(ref data, out rect) == 0) return true;
+    // An overflow icon may have no screen rectangle. NIM_MODIFY with no
+    // flags checks registration without changing the icon or its tooltip.
+    var probe = new NotifyIconData { size=(uint)Marshal.SizeOf(typeof(NotifyIconData)), hwnd=host, id=data.id, tip="", info="", title="" };
+    return Shell_NotifyIcon(1, ref probe);
   }
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int left, top, right, bottom; }
   [StructLayout(LayoutKind.Sequential)] public struct MonitorInfo { public int cbSize; public Rect monitor, work; public uint flags; }
@@ -175,6 +180,7 @@ try {
       if ($Scenario -eq 'restart') {
         # Model Explorer's loss of notification icons without restarting the
         # user's shell: delete only this test icon, then notify only its watcher.
+        if (![LifecycleWin32]::HasTestIcon($hostWindow)) { throw 'No initial test icon.' }
         [LifecycleWin32]::RemoveTestIcon($hostWindow)
         if ([LifecycleWin32]::HasTestIcon($hostWindow)) { throw 'Test icon was not removed.' }
         $watcher = [LifecycleWin32]::Window($process.Id, 'NativeAPITaskbarRestartWatcher')
@@ -208,7 +214,15 @@ try {
       [LifecycleWin32]::PostMessage($hostWindow, 0x0401, [IntPtr]0x04000001, [IntPtr]0x0205) | Out-Null
       Start-Sleep -Milliseconds 500
       $menu = [LifecycleWin32]::Window($process.Id, '#32768')
-      [LifecycleWin32]::ClickMenuItem($menu, 2)
+      if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+        # A hosted desktop need not have a movable cursor. Select Quit (End, Enter).
+        if ($menu -eq [IntPtr]::Zero) { throw 'Menu did not reopen.' }
+        foreach ($key in 0x23,0x0D) {
+          [LifecycleWin32]::PostMessage($menu, 0x0100, [IntPtr]$key, [IntPtr]::Zero) | Out-Null
+        }
+      } else {
+        [LifecycleWin32]::ClickMenuItem($menu, 2)
+      }
       if (!$process.WaitForExit(5000)) {
         $result.menuStillVisible = [LifecycleWin32]::IsWindowVisible($menu)
         throw 'Quit menu item did not end the App.'

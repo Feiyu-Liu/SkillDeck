@@ -53,7 +53,9 @@ try {
   flutter config --enable-windows-desktop
   flutter pub get --enforce-lockfile
   foreach ($n in 1,2) {
-    flutter build windows --release --no-pub --build-name="0.0.$n" --build-number=$n --dart-define=SKILLDECK_UPDATE_FEED_URL=http://127.0.0.1:5013/appcast.xml
+    flutter build windows --release --no-pub --build-name="0.0.$n" --build-number=$n `
+      "--dart-define=SKILLDECK_VERSION=0.0.$n" "--dart-define=SKILLDECK_BUILD_VERSION=0.0.$n+$n" `
+      --dart-define=SKILLDECK_UPDATE_FEED_URL=http://127.0.0.1:5013/appcast.xml
     $bundle = "$PWD\build\windows\x64\runner\Release"
     $info = (Get-Item "$bundle\SkillDeck.exe").VersionInfo
     if ($info.ProductName -ne 'SkillDeck Lifecycle Test' -or $info.FileVersion -ne "0.0.$n.$n") {
