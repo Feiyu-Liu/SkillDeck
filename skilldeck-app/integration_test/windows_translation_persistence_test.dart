@@ -90,7 +90,7 @@ void main() {
                 'index': 0,
                 'delta': done
                     ? <String, String>{}
-                    : {'role': 'assistant', 'content': 'Bonjour'},
+                    : {'role': 'assistant', 'content': '# Bonjour'},
                 'finish_reason': done ? 'stop' : null,
               },
             ],
