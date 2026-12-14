@@ -10,6 +10,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:skills_manager/features/resources/resource_providers.dart';
 import 'package:skills_manager/features/settings/presentation/view_models/appearance_mode.dart';
+import 'package:skills_manager/features/settings/presentation/view_models/analytics_preference.dart';
 import 'package:skills_manager/app/skills_manager_app.dart';
 import 'package:skills_manager/app/app_router.dart';
 import 'package:skills_manager/app/skilldeck_launch_overrides.dart';
@@ -101,6 +102,8 @@ Future<void> runSkillDeck(
   // after `runApp`, once Flutter has a frame. See `_showMacOsWindow`.
   final appearanceModeStore = AppearanceModeStore();
   final initialAppearanceMode = await appearanceModeStore.read();
+  final analyticsPreferenceStore = AnalyticsPreferenceStore();
+  final initialAnalyticsPreference = await analyticsPreferenceStore.read();
   Future<void>? macOsWindowConfigured;
   if (Platform.isMacOS) {
     final configured = Completer<void>();
@@ -162,13 +165,22 @@ Future<void> runSkillDeck(
       beforeQuit: () => stopCommandHost(),
     );
   }
+  const analyticsConfiguration = MatomoAnalyticsConfiguration.fromEnvironment();
+  final analyticsState = initialAnalyticsState(
+    isStaging: isStagingBuild,
+    launchOverride: overrides?.analyticsEnabled,
+    hasMatomoConfiguration: analyticsConfiguration.isValid,
+    preferenceEnabled: initialAnalyticsPreference,
+  );
   final analytics = await MatomoAppAnalytics.create(
-    configuration: const MatomoAnalyticsConfiguration.fromEnvironment(),
+    configuration: analyticsConfiguration,
     platform: _platform,
-    enabled: !isStagingBuild && (overrides?.analyticsEnabled ?? true),
+    enabled: analyticsState.enabled,
     diagnostics: diagnostics,
   );
-  analytics.track(const AppAnalyticsEvent.appStarted());
+  if (analyticsState.enabled) {
+    analytics.track(const AppAnalyticsEvent.appStarted());
+  }
   final failureReporter = AppFailureReporter(diagnostics);
   final agentHomePath = stagingRoot == null
       ? overrides?.agentHomePath
@@ -211,6 +223,13 @@ Future<void> runSkillDeck(
           ref.onDispose(analytics.dispose);
           return analytics;
         }),
+        analyticsPreferenceStoreProvider.overrideWithValue(
+          analyticsPreferenceStore,
+        ),
+        initialAnalyticsPreferenceProvider.overrideWithValue(
+          initialAnalyticsPreference,
+        ),
+        analyticsAvailableProvider.overrideWithValue(analyticsState.available),
         appSettingsStoreProvider.overrideWithValue(appSettingsStore),
         resourceSupportDirectoryProvider.overrideWithValue(supportDirectory),
         translationScopePreferenceStoreProvider.overrideWithValue(

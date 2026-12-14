@@ -40,6 +40,7 @@ final class MatomoAppAnalytics implements AppAnalytics {
   final String _appVersion;
   final AppDiagnostics _diagnostics;
   bool _enabled;
+  int _generation = 0;
 
   static Future<AppAnalytics> create({
     required MatomoAnalyticsConfiguration configuration,
@@ -109,6 +110,7 @@ final class MatomoAppAnalytics implements AppAnalytics {
 
   @override
   Future<void> setEnabled(bool enabled) async {
+    final generation = ++_generation;
     if (!enabled) {
       _enabled = false;
       _tracker.dropActions();
@@ -124,8 +126,9 @@ final class MatomoAppAnalytics implements AppAnalytics {
     }
     try {
       await _tracker.setOptOut(optOut: false);
-      _enabled = true;
+      if (generation == _generation) _enabled = true;
     } on Object {
+      if (generation != _generation) return;
       _enabled = false;
       _diagnostics.info(
         'analytics.preference.sync_failed',

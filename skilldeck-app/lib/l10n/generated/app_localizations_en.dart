@@ -2601,6 +2601,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsProjectRootsGroup => 'Project Folders';
 
   @override
+  String get settingsPrivacyGroup => 'Privacy';
+
+  @override
+  String get settingsAnalyticsTitle => 'Share Anonymous Usage Statistics';
+
+  @override
+  String get settingsAnalyticsDescription =>
+      'Sends anonymous events, such as app launches and install results. Never includes Skill names, Skill content or file paths. Turning this off takes effect immediately.';
+
+  @override
+  String get settingsAnalyticsSaveFailed =>
+      'Couldn\'t save this choice. It applies until SkillDeck quits.';
+
+  @override
   String get settingsLanguageDescription =>
       'Follow System uses the language of your system.';
 

@@ -4485,6 +4485,30 @@ abstract class AppLocalizations {
   /// **'Project Folders'**
   String get settingsProjectRootsGroup;
 
+  /// No description provided for @settingsPrivacyGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get settingsPrivacyGroup;
+
+  /// No description provided for @settingsAnalyticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Anonymous Usage Statistics'**
+  String get settingsAnalyticsTitle;
+
+  /// No description provided for @settingsAnalyticsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends anonymous events, such as app launches and install results. Never includes Skill names, Skill content or file paths. Turning this off takes effect immediately.'**
+  String get settingsAnalyticsDescription;
+
+  /// No description provided for @settingsAnalyticsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save this choice. It applies until SkillDeck quits.'**
+  String get settingsAnalyticsSaveFailed;
+
   /// No description provided for @settingsLanguageDescription.
   ///
   /// In en, this message translates to:
