@@ -32,14 +32,12 @@ File _createHelperPackageConfig() {
   final nativeRootArguments = Platform.executableArguments.where(
     (argument) => argument.startsWith(prefix),
   );
-  if (nativeRootArguments.isEmpty) return packageConfig;
-  final nativeRoot = Directory(
-    nativeRootArguments.first.substring(prefix.length),
-  );
+  // Windows can omit the shutdown flag. In that case use dartdev's
+  // absolute paths, but still isolate the child from later mapping changes.
+  final nativeRoot = nativeRootArguments.firstOrNull?.substring(prefix.length);
   final assets = File(
     path.join(packageConfig.parent.path, 'native_assets.yaml'),
   );
-  if (!assets.existsSync()) return packageConfig;
   final mapping =
       jsonDecode(
             assets
@@ -54,16 +52,15 @@ File _createHelperPackageConfig() {
     for (final asset in entries.values) {
       final location = asset as List<Object?>;
       if (location.length != 2 || location[0] != 'absolute') continue;
+      final mapped = location[1]! as String;
       final library = File(
-        path.join(
-          nativeRoot.path,
-          'lib',
-          path.basename(location[1]! as String),
-        ),
+        nativeRoot == null
+            ? mapped
+            : path.join(nativeRoot, 'lib', path.basename(mapped)),
       );
       if (!library.existsSync()) {
         throw StateError(
-          'The parent Native Asset required by a test helper is missing.',
+          'Missing parent Native Asset in ${nativeRoot == null ? "dartdev mapping" : "VM temporary directory"}.',
         );
       }
       location[1] = library.absolute.path;
