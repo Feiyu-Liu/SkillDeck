@@ -1,5 +1,7 @@
 name: Windows installer lifecycle
 on:
+  push:
+    branches: [ci/t110-windows-lifecycle]
   workflow_dispatch:
 permissions:
   contents: read
