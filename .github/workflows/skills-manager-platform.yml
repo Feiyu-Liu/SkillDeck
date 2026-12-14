@@ -79,6 +79,17 @@ jobs:
           for test_name in "${cases[@]}"; do
             flutter test --no-pub -d macos integration_test/skills_manager_desktop_e2e_test.dart --name "$test_name" --timeout 5m --reporter expanded
           done
+      - name: Windows Store CLI install and App update
+        if: inputs.tier == 'merge' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:SKILLDECK_STORE_TEST_CLI = Join-Path $env:RUNNER_TEMP 'skilldeck.exe'
+          dart compile exe --packages=.dart_tool/package_config.json ../packages/skilldeck_cli/bin/skilldeck.dart -o $env:SKILLDECK_STORE_TEST_CLI
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test --no-pub test/features/command_host/store_install_worker_test.dart --timeout 5m --reporter expanded
+      - name: Windows translation persistence
+        if: inputs.tier == 'merge' && runner.os == 'Windows'
+        run: flutter test --no-pub -d windows integration_test/windows_translation_persistence_test.dart --timeout 5m --reporter expanded
       - name: Windows desktop E2E
         if: inputs.tier == 'merge' && runner.os == 'Windows'
         run: flutter test --no-pub -d windows integration_test/skills_manager_desktop_e2e_test.dart --timeout 5m --reporter expanded
