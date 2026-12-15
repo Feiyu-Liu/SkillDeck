@@ -66,6 +66,9 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
+#ifndef STAGING
+Name: "clipath"; Description: "Add the skilldeck command to PATH (recommended)"; GroupDescription: "Command line:"
+#endif
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait postinstall
@@ -87,6 +90,62 @@ begin
     ExpandConstant('{#SetupSetting("AppId")}') + '_is1';
 end;
 
+procedure InitializeWizard;
+var
+  Explanation: TNewStaticText;
+begin
+  Explanation := TNewStaticText.Create(WizardForm);
+  with Explanation do
+  begin
+    Parent := WizardForm.SelectTasksPage;
+    AutoSize := False;
+    WordWrap := True;
+    Left := WizardForm.TasksList.Left;
+    Width := WizardForm.TasksList.Width;
+    Caption := 'Adds ' + CliPath + ' to the PATH of your Windows account ' +
+      'only, so terminals and AI agents can run skilldeck. It is added at the ' +
+      'end, so any other program named skilldeck keeps priority. Open a new ' +
+      'terminal after setup. Uninstalling SkillDeck removes the entry if ' +
+      'setup added it.';
+    AdjustHeight;
+    Top := WizardForm.TasksList.Top + WizardForm.TasksList.Height - Height;
+    WizardForm.TasksList.Height := Top - WizardForm.TasksList.Top - ScaleY(8);
+  end;
+end;
+
+procedure RemoveOwnedCliPath;
+var
+  Current, Remaining, Entry: String;
+  Separator: Integer;
+  Kept: Boolean;
+begin
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', Current) then exit;
+
+  if Pos(';' + Uppercase(CliPath) + ';', ';' + Uppercase(Current) + ';') = 0 then exit;
+  Remaining := Current + ';';
+  Kept := False;
+  Current := '';
+  while Remaining <> '' do
+  begin
+    Separator := Pos(';', Remaining);
+    Entry := Copy(Remaining, 1, Separator - 1);
+    Delete(Remaining, 1, Separator);
+    if CompareText(Entry, CliPath) <> 0 then
+    begin
+      if Kept then Current := Current + ';';
+      Current := Current + Entry;
+      Kept := True;
+    end;
+  end;
+  if Current = '' then
+  begin
+    if not RegDeleteValue(HKCU, 'Environment', 'Path') then
+      RaiseException(SysErrorMessage(DLLGetLastError));
+  end
+  else if not RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Current) then
+    RaiseException(SysErrorMessage(DLLGetLastError));
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Current, Entries, Expanded: String;
@@ -99,6 +158,13 @@ begin
   end
   else if CurStep = ssPostInstall then
   begin
+    if not WizardIsTaskSelected('clipath') then
+    begin
+      if Upgrading and WasMarked and (WasOwned = 1) then RemoveOwnedCliPath;
+      if not RegWriteDWordValue(HKCU, UninstallKey, Ownership, 0) then
+        RaiseException(SysErrorMessage(DLLGetLastError));
+      exit;
+    end;
     if not RegQueryStringValue(HKCU, 'Environment', 'Path', Current) then
     begin
       if RegValueExists(HKCU, 'Environment', 'Path') then exit;
@@ -128,34 +194,10 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Owned: Cardinal;
-  Current, Remaining, Entry: String;
-  Separator: Integer;
-  Kept: Boolean;
 begin
   { Inno removes the AppId key and broadcasts ChangesEnvironment after this step. }
   if CurUninstallStep <> usUninstall then exit;
   if not RegQueryDWordValue(HKCU, UninstallKey, Ownership, Owned) then exit;
-  if Owned <> 1 then exit;
-  if not RegQueryStringValue(HKCU, 'Environment', 'Path', Current) then exit;
-
-  Remaining := Current + ';';
-  Kept := False;
-  Current := '';
-  while Remaining <> '' do
-  begin
-    Separator := Pos(';', Remaining);
-    Entry := Copy(Remaining, 1, Separator - 1);
-    Delete(Remaining, 1, Separator);
-    if CompareText(Entry, CliPath) <> 0 then
-    begin
-      if Kept then Current := Current + ';';
-      Current := Current + Entry;
-      Kept := True;
-    end;
-  end;
-  if Current = '' then
-    RegDeleteValue(HKCU, 'Environment', 'Path')
-  else
-    RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Current);
+  if Owned = 1 then RemoveOwnedCliPath;
 end;
 #endif

@@ -29,15 +29,15 @@ function Record($check, $ok, $evidence) {
   "- $check : $status $detail" >> $env:GITHUB_STEP_SUMMARY
 }
 
-function Run-Setup($exe, $phase) {
+function Run-Setup($exe, $phase, $tasks = '') {
   # Uninstall continues in a temporary child. Only installation can launch the App.
-  $p = Start-Process $exe -ArgumentList "/VERYSILENT /SP- /SUPPRESSMSGBOXES /NORESTART /LOG=""$logs\$phase.log""" -PassThru -Wait:($phase -like 'uninstall*')
+  $p = Start-Process $exe -ArgumentList "/VERYSILENT $tasks /SP- /SUPPRESSMSGBOXES /NORESTART /LOG=""$logs\$phase.log""" -PassThru -Wait:($phase -like 'uninstall*')
   if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw "$phase failed" }
 }
 
-function Install($phase, $installer = $setup, $version = '0.0.1.1') {
+function Install($phase, $installer = $setup, $version = '0.0.1.1', $tasks = '', $expectedCount = 1) {
   if ((Get-Item $installer).VersionInfo.FileDescription -notlike "$name*") { throw 'Wrong installer identity.' }
-  Run-Setup $installer $phase
+  Run-Setup $installer $phase $tasks
   $info = (Get-Item $app).VersionInfo
   if ($info.ProductName -ne $name -or $info.FileVersion -ne $version) { throw 'Wrong fixture installed.' }
   # Inno may start a nowait child. The scenarios each require a fresh launch.
@@ -52,7 +52,7 @@ function Install($phase, $installer = $setup, $version = '0.0.1.1') {
     registry = ((Get-ItemPropertyValue $reg DisplayVersion) -eq $version)
     pathCount = Count-Entry
   }
-  Record $phase ($checks.directory -and $checks.shortcut -and $checks.registry -and $checks.pathCount -eq 1) $checks
+  Record $phase ($checks.directory -and $checks.shortcut -and $checks.registry -and $checks.pathCount -eq $expectedCount) $checks
 }
 
 function Uninstall($phase) {
@@ -87,26 +87,34 @@ foreach ($case in 'window','tray','menu','session','restart') {
   if ($LASTEXITCODE -ne 0) { $failed = $true }
 }
 
-$server = Start-Process python.exe -ArgumentList '-u -m http.server 5013 --bind 127.0.0.1 --directory dist\installers' -PassThru -RedirectStandardError "$logs\feed.log"
-try {
-  pwsh -NoProfile -File "$PSScriptRoot\verify_update.ps1" -Root $PWD
-  if ($LASTEXITCODE -ne 0) { throw 'Self-update failed; see update-visible.result.json' }
-} finally {
-  if (!$server.HasExited) { $server.Kill(); $server.WaitForExit() }
+function Test-SelfUpdate($phase, $scenario, $expected) {
+  $before = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+  $server = Start-Process python.exe -ArgumentList '-u -m http.server 5013 --bind 127.0.0.1 --directory dist\installers' -PassThru -RedirectStandardError "$logs\$phase-feed.log"
+  try {
+    pwsh -NoProfile -File "$PSScriptRoot\verify_update.ps1" -Root $PWD -Scenario $scenario
+    if ($LASTEXITCODE -ne 0) { throw "Self-update failed for $phase" }
+  } finally {
+    if (!$server.HasExited) { $server.Kill(); $server.WaitForExit() }
+  }
+  $requests = Get-Content -Raw "$logs\$phase-feed.log"
+  $upgrade = @{
+    feed = ($requests -match 'GET /appcast\.xml HTTP/[\d.]+" 200')
+    download = ($requests -match 'GET /skilldeck-0\.0\.2\.2-windows-x64-setup\.exe HTTP/[\d.]+" 200')
+    version = (Get-ItemPropertyValue $reg DisplayVersion)
+    owned = Get-ItemPropertyValue $reg OwnsCliPath
+    unchanged = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq $before
+    pathCount = Count-Entry
+  }
+  Record $phase ($upgrade.feed -and $upgrade.download -and $upgrade.version -eq '0.0.2.2' -and $upgrade.unchanged -and $upgrade.pathCount -eq $expected -and $upgrade.owned -eq $expected) $upgrade
 }
-$requests = Get-Content -Raw "$logs\feed.log"
-$upgrade = @{
-  feed = ($requests -match 'GET /appcast\.xml HTTP/[\d.]+" 200')
-  download = ($requests -match 'GET /skilldeck-0\.0\.2\.2-windows-x64-setup\.exe HTTP/[\d.]+" 200')
-  version = (Get-ItemPropertyValue $reg DisplayVersion)
-  pathCount = Count-Entry
-}
-Record 'upgrade' ($upgrade.feed -and $upgrade.download -and $upgrade.version -eq '0.0.2.2' -and $upgrade.pathCount -eq 1) $upgrade
+
+Test-SelfUpdate 'upgrade' 'update-visible' 1
+$upgraded = Count-Entry
 Uninstall 'uninstall'
 $count = Count-Entry
 $restored = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq $original
 Record 'uninstall-owned-path' ($count -eq 0 -and $restored) @{
-  before=0; installed=$installed; upgraded=$upgrade.pathCount; after=$count; restored=$restored
+  before=0; installed=$installed; upgraded=$upgraded; after=$count; restored=$restored
 }
 # No [UninstallDelete] for the profile or the CLI copy: record names, never file contents.
 $kept = @{
@@ -126,11 +134,14 @@ foreach ($case in 'preexisting','literal') {
   Install "upgrade-$case" $update '0.0.2.2'
   $upgraded = Count-Entry
   $owned = Get-ItemPropertyValue $reg OwnsCliPath
+  Install "opt-out-$case" $update '0.0.2.2' '/MERGETASKS="!clipath"'
+  $preserved = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq $seed
+  $stillUnowned = (Get-ItemPropertyValue $reg OwnsCliPath) -eq 0
   Uninstall "uninstall-$case"
   $count = Count-Entry
   $same = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq $seed
-  Record "preserve-$case-path" ($same -and $count -eq 1 -and $owned -eq 0) @{
-    before=1; installed=$installed; upgraded=$upgraded; after=$count; unchanged=$same; owned=$owned
+  Record "preserve-$case-path" ($preserved -and $stillUnowned -and $same -and $count -eq 1 -and $owned -eq 0) @{
+    before=1; installed=$installed; upgraded=$upgraded; after=$count; unchanged=$same; owned=$owned; preservedOnOptOut=$preserved; stillUnowned=$stillUnowned
   }
 }
 
@@ -162,5 +173,32 @@ Uninstall 'uninstall-mixed'
 $same = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq "C:\First;;$cli;C:\Last"
 $expand = $user.GetValueKind('Path') -eq 'ExpandString'
 Record 'mixed-path' ($same -and $expand) @{orderAndEntries=$same; expandString=$expand; after=(Count-Entry)}
+Set-ItemProperty 'HKCU:\Environment' Path $original -Type ExpandString
+
+$optOut = '/MERGETASKS="!clipath"'
+Install 'install-unticked' -tasks $optOut -expectedCount 0
+$same = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq $original
+$owned = Get-ItemPropertyValue $reg OwnsCliPath
+Record 'fresh-unticked-path' ($same -and $owned -eq 0 -and (Count-Entry) -eq 0) @{
+  unchanged=$same; owned=$owned; after=(Count-Entry)
+}
+Test-SelfUpdate 'update-unticked-path' 'update-unticked' 0
+Uninstall 'uninstall-unticked'
+
+Install 'install-ticked'
+Set-ItemProperty 'HKCU:\Environment' Path "C:\First;$literal;;C:\Last" -Type ExpandString
+Install 'reinstall-unticked' -tasks $optOut -expectedCount 0
+$same = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq 'C:\First;;C:\Last'
+$owned = Get-ItemPropertyValue $reg OwnsCliPath
+Record 'remove-on-opt-out-path' ($same -and $owned -eq 0 -and (Count-Entry) -eq 0) @{
+  othersIntact=$same; owned=$owned; after=(Count-Entry)
+}
+Install 'reinstall-ticked' -tasks '/TASKS="clipath"'
+$same = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq "C:\First;;C:\Last;$literal"
+$owned = Get-ItemPropertyValue $reg OwnsCliPath
+Record 'restore-on-opt-in-path' ($same -and $owned -eq 1 -and (Count-Entry) -eq 1) @{
+  appendedOnce=$same; owned=$owned; after=(Count-Entry)
+}
+Uninstall 'uninstall-reticked'
 Set-ItemProperty 'HKCU:\Environment' Path $original -Type ExpandString
 if ($failed) { throw 'Unexpected lifecycle failure. See windows-lifecycle artifact.' }
