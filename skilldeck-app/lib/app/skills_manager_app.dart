@@ -190,7 +190,8 @@ class _SkillsManagerAppState extends ConsumerState<SkillsManagerApp>
                       AppNotificationHost(
                         child: child ?? const SizedBox.shrink(),
                       ),
-                      if (Platform.isMacOS) const StoreDeepLinkHost(),
+                      if (Platform.isMacOS || Platform.isWindows)
+                        const StoreDeepLinkHost(),
                       const _CloudSyncNoticeBanner(),
                       const CloudNewDeviceNotice(),
                       if (finalization.canRetry)

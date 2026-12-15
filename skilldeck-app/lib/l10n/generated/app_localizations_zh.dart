@@ -33,6 +33,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navUpdates => '更新';
 
   @override
+  String get navStoreBrowser => '商店（在浏览器中打开）';
+
+  @override
   String get navStore => '商店';
 
   @override

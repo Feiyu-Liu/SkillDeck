@@ -104,6 +104,9 @@ class _SkillsManagerShellState extends ConsumerState<SkillsManagerShell> {
   @override
   Widget build(BuildContext context) {
     listenForCommandLineApprovals(ref);
+    final storeOrigin = ref.watch(storeWebOriginProvider);
+    final browserStore =
+        !ref.watch(storeWebViewSupportedProvider) && storeOrigin != null;
     final updateCoordinator = ref.watch(appUpdateCoordinatorProvider);
     final settingsState = ref.watch(appSettingsViewModelProvider);
     final settingsLoaded = settingsState.status != AppSettingsStatus.loading;
@@ -131,13 +134,24 @@ class _SkillsManagerShellState extends ConsumerState<SkillsManagerShell> {
           sidebarBuilder: (context, width, progress) => AppSidebar(
             width: width,
             progress: progress,
-            showStore: ref.watch(storeWebOriginProvider) != null,
+            showStore: storeOrigin != null,
+            storeOpensInBrowser: browserStore,
             selected: NavSection.values[widget.navigationShell.currentIndex],
-            onSelected: (section) => widget.navigationShell.goBranch(
-              section.index,
-              initialLocation:
-                  section.index == widget.navigationShell.currentIndex,
-            ),
+            onSelected: (section) {
+              if (section == NavSection.store && browserStore) {
+                unawaited(
+                  ref.read(openStoreBrowserProvider)(
+                    storeOrigin.resolve('/skills'),
+                  ),
+                );
+                return;
+              }
+              widget.navigationShell.goBranch(
+                section.index,
+                initialLocation:
+                    section.index == widget.navigationShell.currentIndex,
+              );
+            },
             updatePromptBuilder: updateCoordinator == null
                 ? null
                 : (rail) => SelfUpdateSidebarButton(rail: rail),
@@ -180,7 +194,16 @@ class _SkillsManagerShellState extends ConsumerState<SkillsManagerShell> {
                   color: AppPalette.of(context).surface,
                   child: Stack(
                     children: [
-                      Positioned.fill(child: widget.navigationShell),
+                      // Contain the nested Navigator's semantics barrier so the
+                      // browser action remains accessible beside it.
+                      Positioned.fill(
+                        child: browserStore
+                            ? Semantics(
+                                container: true,
+                                child: widget.navigationShell,
+                              )
+                            : widget.navigationShell,
+                      ),
                       const Positioned.fill(
                         child: CommandLineActivityOverlay(),
                       ),

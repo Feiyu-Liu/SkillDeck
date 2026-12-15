@@ -31,6 +31,20 @@ Replace-Once windows\runner\main.cpp 'L"SkillDeck"' 'L"SkillDeck Lifecycle Test"
 Replace-Once ..\packages\skilldeck_cli\lib\src\protocol\discovery.dart "'.skilldeck'" "'.skilldeck-lifecycle-test'"
 $iss = 'windows\packaging\inno\lifecycle.iss'
 Copy-Item windows\packaging\inno\skilldeck.iss $iss
+# Only the disposable Lifecycle Test archive handles the test protocol.
+Replace-Once $iss '#define StoreScheme "skilldeck"' '#define StoreScheme "skilldeck-lifecycle-test"'
+Replace-Once windows\runner\flutter_window.cpp '"skilldeck://"' '"skilldeck-lifecycle-test://"'
+$hostFile = 'lib\features\store\presentation\store_deep_link.dart'
+Replace-Once $hostFile "'skilldeck';" "'skilldeck-lifecycle-test';"
+Replace-Once $hostFile "import 'dart:async';" "import 'dart:async';`nimport 'dart:io';"
+Replace-Once $hostFile '    _events++;' @'
+    if (slug == 'test-cold' || slug == 'test-warm') {
+      final receipt = File('${Platform.environment['LOCALAPPDATA']}\\$slug.tmp');
+      receipt.writeAsStringSync('$pid');
+      receipt.renameSync('${receipt.path}.received');
+    }
+    _events++;
+'@
 # Frozen at merge base 0e223c8e; the workflow checkout is shallow.
 $legacy = 'windows\packaging\inno\legacy.iss'
 Copy-Item ..\tool\windows\fixtures\legacy.iss $legacy

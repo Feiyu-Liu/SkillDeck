@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,7 +76,8 @@ void main() {
       true,
     ),
     ('missing Cloud origin', 'https://store.example.test', '', true),
-    ('qualified Windows', stagingWebsiteOrigin, stagingCloudOrigin, false),
+    ('missing Windows Store origin', '', stagingCloudOrigin, false),
+    ('missing Windows Cloud origin', stagingWebsiteOrigin, '', false),
   ]) {
     testWidgets('hides the Store entry and route with $name', (tester) async {
       await tester.pumpWidget(
@@ -84,6 +86,7 @@ void main() {
           overrides: [
             cloudPlatformSupportedProvider.overrideWithValue(true),
             storeWebViewSupportedProvider.overrideWithValue(webSupported),
+            storeBrowserSupportedProvider.overrideWithValue(!webSupported),
             storeWebOriginDefineProvider.overrideWithValue(store),
             cloudOriginDefineProvider.overrideWithValue(cloud),
             cloudHttpClientProvider.overrideWithValue(null),
@@ -120,6 +123,7 @@ void main() {
       overrides: [
         cloudPlatformSupportedProvider.overrideWithValue(true),
         storeWebViewSupportedProvider.overrideWithValue(false),
+        storeBrowserSupportedProvider.overrideWithValue(true),
         cloudOriginDefineProvider.overrideWithValue(stagingCloudOrigin),
         storeWebOriginDefineProvider.overrideWithValue(stagingWebsiteOrigin),
         cloudHttpClientProvider.overrideWithValue(client),
@@ -130,9 +134,71 @@ void main() {
     expect(container.read(cloudSignInProvider), isNotNull);
     expect(container.read(storePublicApiProvider), isNotNull);
     expect(container.read(storeCheckRuntimeProvider), isNotNull);
-    expect(container.read(storeWebOriginProvider), isNull);
+    expect(
+      container.read(storeWebOriginProvider),
+      Uri.parse(stagingWebsiteOrigin),
+    );
   });
 
+  for (final (language, hint) in [
+    ('en', 'Store (opens in your browser)'),
+    ('zh', '商店（在浏览器中打开）'),
+  ]) {
+    testWidgets(
+      'Windows opens Store externally and keeps the selected section ($language)',
+      (tester) async {
+        final opened = <Uri>[];
+        await tester.pumpWidget(
+          skillsManagerTestApp(
+            locale: Locale(language),
+            browserRepository: FakeSkillBrowserRepository(),
+            overrides: [
+              cloudPlatformSupportedProvider.overrideWithValue(true),
+              storeWebViewSupportedProvider.overrideWithValue(false),
+              storeBrowserSupportedProvider.overrideWithValue(true),
+              storeWebOriginDefineProvider.overrideWithValue(
+                stagingWebsiteOrigin,
+              ),
+              cloudOriginDefineProvider.overrideWithValue(stagingCloudOrigin),
+              cloudHttpClientProvider.overrideWithValue(null),
+              openStoreBrowserProvider.overrideWithValue(
+                (url) async => opened.add(url),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('nav-item-favorites')));
+        await tester.pumpAndSettle();
+        final sidebar = find.byType(AppSidebar);
+        final router = ProviderScope.containerOf(tester.element(sidebar))
+            .read(skillsRouterProvider);
+        expect(
+          router.configuration
+              .findMatch(Uri.parse(AppRoutePaths.store))
+              .isError,
+          isTrue,
+        );
+        final item = find.byKey(const Key('nav-item-store'));
+        expect(find.bySemanticsLabel(hint), findsOneWidget);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer();
+        await mouse.moveTo(tester.getCenter(item));
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.text(hint), findsOneWidget);
+        await mouse.removePointer();
+        await tester.tap(item);
+        await tester.pumpAndSettle();
+        expect(opened, [Uri.parse('$stagingWebsiteOrigin/skills')]);
+        expect(
+          tester.widget<AppSidebar>(sidebar).selected,
+          NavSection.favorites,
+        );
+        expect(find.byType(StoreWebViewHost), findsNothing);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
+    );
+  }
   testWidgets('Store in the sidebar opens the retained web view host', (
     tester,
   ) async {

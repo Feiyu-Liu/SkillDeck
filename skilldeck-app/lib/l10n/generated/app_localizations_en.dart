@@ -33,6 +33,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navUpdates => 'Updates';
 
   @override
+  String get navStoreBrowser => 'Store (opens in your browser)';
+
+  @override
   String get navStore => 'Store';
 
   @override

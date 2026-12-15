@@ -11,6 +11,27 @@ FlutterWindow::FlutterWindow(const flutter::DartProject& project)
 
 FlutterWindow::~FlutterWindow() {}
 
+// Transport limits only. Dart decides whether the link identifies a Skill.
+constexpr size_t kMaxLinkBytes = 2048 * 4;
+
+bool FlutterWindow::IsStoreLinkArgument(const std::string& argument) {
+  if (argument.size() > kMaxLinkBytes || argument.rfind("skilldeck://", 0) != 0 ||
+      argument.find('\0') != std::string::npos) {
+    return false;
+  }
+  const int length = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+      argument.data(), static_cast<int>(argument.size()), nullptr, 0);
+  return length > 0 && length <= 2048;
+}
+
+void FlutterWindow::ReceiveStoreLink(const std::string& link) {
+  if (listening_) {
+    store_links_->InvokeMethod("open", std::make_unique<flutter::EncodableValue>(link));
+  } else {
+    pending_link_ = link;
+  }
+}
+
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
     return false;
@@ -32,6 +53,22 @@ bool FlutterWindow::OnCreate() {
           flutter_controller_->engine()->messenger(),
           "skilldeck/cloud_lifecycle",
           &flutter::StandardMethodCodec::GetInstance());
+  store_links_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "skilldeck/store_links",
+      &flutter::StandardMethodCodec::GetInstance());
+  store_links_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "listen") {
+      result->NotImplemented();
+      return;
+    }
+    listening_ = true;
+    if (pending_link_.empty()) {
+      result->Success();
+    } else {
+      result->Success(flutter::EncodableValue(pending_link_));
+      pending_link_.clear();
+    }
+  });
   wake_sent_ = false;
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
@@ -48,6 +85,11 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  listening_ = false;
+  if (store_links_) {
+    store_links_->SetMethodCallHandler(nullptr);
+    store_links_.reset();
+  }
   cloud_lifecycle_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -75,6 +117,19 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       ::ExitProcess(EXIT_SUCCESS);
     }
     return 0;
+  }
+
+  if (message == WM_COPYDATA) {
+    const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (data && data->dwData == kStoreLinkMessage) {
+      if (!data->lpData || !data->cbData || data->cbData > kMaxLinkBytes) {
+        return FALSE;
+      }
+      const std::string link(static_cast<const char*>(data->lpData), data->cbData);
+      if (!IsStoreLinkArgument(link)) return FALSE;
+      ReceiveStoreLink(link);
+      return TRUE;
+    }
   }
 
   if (message == WM_POWERBROADCAST) {

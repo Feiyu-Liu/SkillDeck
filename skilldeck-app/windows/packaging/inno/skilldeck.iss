@@ -74,6 +74,13 @@ Name: "clipath"; Description: "Add the skilldeck command to PATH (recommended)";
 Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait postinstall
 
 #ifndef STAGING
+#define StoreScheme "skilldeck"
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\{#StoreScheme}"; ValueType: string; ValueName: ""; ValueData: "URL:SkillDeck"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\{#StoreScheme}"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\{#StoreScheme}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKCU; Subkey: "Software\Classes\{#StoreScheme}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
+
 [Code]
 const
   CliPath = '%USERPROFILE%\.skilldeck\bin';
