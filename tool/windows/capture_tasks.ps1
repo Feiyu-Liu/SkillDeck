@@ -5,6 +5,7 @@ $setup = Get-Item 'dist\installers\skilldeck-0.0.1.1-windows-x64-setup.exe'
 if ($setup.VersionInfo.FileDescription -notlike 'SkillDeck Lifecycle Test*') { throw 'Wrong installer identity.' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type -Name Wizard -Namespace Lifecycle -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr window, int message, int wParam, int lParam);
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
 '@
 $loader = Start-Process $setup.FullName -ArgumentList '/SP-' -PassThru
@@ -15,14 +16,14 @@ try {
   $window = [System.Windows.Automation.AutomationElement]::FromHandle($wizard.MainWindowHandle)
   $scope = [System.Windows.Automation.TreeScope]::Descendants
   $name = [System.Windows.Automation.AutomationElement]::NameProperty
-  $next = [System.Windows.Automation.PropertyCondition]::new($name, 'Next >')
+  $next = [System.Windows.Automation.PropertyCondition]::new($name, 'Next')
   $tasks = [System.Windows.Automation.PropertyCondition]::new($name, 'Select Additional Tasks')
   # Only advance past directory and Start Menu selection. Never click Install.
   foreach ($page in 1,2) {
     if ($window.FindFirst($scope, $tasks)) { break }
     $button = $window.FindFirst($scope, $next)
-    if (!$button) { break }
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    if (!$button) { throw 'Next button unavailable.' }
+    [Lifecycle.Wizard]::SendMessage($button.Current.NativeWindowHandle, 0x00F5, 0, 0) | Out-Null
   }
   $bounds = $window.Current.BoundingRectangle
   $image = [System.Drawing.Bitmap]::new([int]$bounds.Width, [int]$bounds.Height)
