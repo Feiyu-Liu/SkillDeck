@@ -1,11 +1,12 @@
 param(
   [Parameter(Mandatory=$true)][string]$Root,
-  [switch]$Hidden
+  [switch]$Hidden,
+  [ValidateSet('update-visible', 'update-unticked', 'update-hidden')][string]$Scenario = 'update-visible'
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $output = Join-Path $Root 'dist\lifecycle'
-$scenario = if ($Hidden) { 'update-hidden' } else { 'update-visible' }
+if ($Hidden) { $scenario = 'update-hidden' }
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 $installer = Join-Path $Root 'dist\installers\skilldeck-0.0.1.1-windows-x64-setup.exe'
 $installRoot = Join-Path $env:LOCALAPPDATA 'Programs\SkillDeckLifecycleTest'

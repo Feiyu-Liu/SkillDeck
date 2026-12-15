@@ -17,6 +17,18 @@ jobs:
       - name: Build isolated installers and sign loopback feed
         timeout-minutes: 15
         run: ./tool/windows/build_lifecycle.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-lifecycle-installers
+          path: |
+            dist/installers/skilldeck-0.0.1.1-windows-x64-setup.exe
+            dist/installers/skilldeck-0.0.2.2-windows-x64-setup.exe
+          if-no-files-found: error
+      - name: Capture Lifecycle Test tasks page if available
+        shell: powershell
+        timeout-minutes: 1
+        continue-on-error: true
+        run: ./tool/windows/capture_tasks.ps1
       - name: Verify install, lifecycle, self-update and removal
         timeout-minutes: 12
         run: ./tool/windows/verify_installer.ps1
