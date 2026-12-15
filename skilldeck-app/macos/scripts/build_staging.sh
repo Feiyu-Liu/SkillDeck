@@ -26,4 +26,11 @@ if [[ -n "${SKILLDECK_STAGING_AGENT_HOME:-}" ]]; then
   }
   defines+=("--dart-define=SKILLDECK_STAGING_AGENT_HOME=$SKILLDECK_STAGING_AGENT_HOME")
 fi
+if [[ -n "${SKILLDECK_STAGING_APP_DATA:-}" ]]; then
+  [[ "$SKILLDECK_STAGING_APP_DATA" == /* ]] || {
+    echo 'SKILLDECK_STAGING_APP_DATA must be absolute.' >&2
+    exit 1
+  }
+  defines+=("--dart-define=SKILLDECK_STAGING_APP_DATA=$SKILLDECK_STAGING_APP_DATA")
+fi
 fvm flutter build macos --release --no-pub "${defines[@]}"

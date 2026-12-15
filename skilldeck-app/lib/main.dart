@@ -126,7 +126,9 @@ Future<void> runSkillDeck(
       ? await getApplicationSupportDirectory()
       : await Directory(supportPath).create(recursive: true);
   final appDataRoot = Directory(
-    overrides?.appDataPath ?? p.join(supportDirectory.path, 'agent_skills'),
+    overrides?.appDataPath ??
+        (isStagingBuild ? stagingAppDataOverride() : null) ??
+        p.join(supportDirectory.path, 'agent_skills'),
   );
   final repositoryRoot =
       overrides?.workspacePath ?? p.join(appDataRoot.path, 'workspace');
