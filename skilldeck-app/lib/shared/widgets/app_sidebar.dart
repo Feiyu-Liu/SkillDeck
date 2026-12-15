@@ -2,7 +2,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:skills_manager/l10n/l10n.dart';
-import 'package:skills_manager/shared/widgets/app_tooltip.dart';
 import 'package:skills_manager/shared/theme/app_theme.dart';
 
 enum NavSection { installed, favorites, updates, settings, store }
@@ -209,8 +208,34 @@ class _NavItem extends StatelessWidget {
         child: button,
       );
     }
-    if (tooltip != null) {
-      button = AppTooltip(message: tooltip, child: button);
+    if (tooltip case final message?) {
+      // AppTooltip is constrained to the space left of the button's right
+      // edge. Use the overlay width so the full hint fits on the icon rail.
+      button = RawTooltip(
+        semanticsTooltip: null,
+        hoverDelay: const Duration(milliseconds: 500),
+        animationStyle: AnimationStyle.noAnimation,
+        ignorePointer: true,
+        positionDelegate: (info) => Offset(
+          info.target.dx - info.targetSize.width / 2,
+          info.target.dy + info.targetSize.height / 2 + AppSpacing.sm,
+        ),
+        tooltipBuilder: (context, _) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: AppCorners.smooth(
+            color: AppPalette.of(context).tooltipBackground,
+            radius: 6,
+          ),
+          child: Text(
+            message,
+            style: AppTypography.of(context).caption.copyWith(
+              color: AppPalette.of(context).tooltipForeground,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        child: button,
+      );
     }
     return Semantics(
       container: true,

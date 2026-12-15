@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:skills_manager/app/staging_build.dart';
+import 'package:skills_manager/features/settings/models/app_settings.dart';
 import 'package:skills_manager/app/app_router.dart';
 import 'package:skills_manager/features/cloud/cloud_providers.dart';
 import 'package:skills_manager/features/skills/skills_providers.dart';
@@ -151,6 +152,7 @@ void main() {
         await tester.pumpWidget(
           skillsManagerTestApp(
             locale: Locale(language),
+            initialSettings: AppSettings(sidebarCollapsed: language == 'zh'),
             browserRepository: FakeSkillBrowserRepository(),
             overrides: [
               cloudPlatformSupportedProvider.overrideWithValue(true),
@@ -186,6 +188,10 @@ void main() {
         await mouse.moveTo(tester.getCenter(item));
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.text(hint), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text(hint)).dy,
+          greaterThan(tester.getBottomLeft(item).dy),
+        );
         await mouse.removePointer();
         await tester.tap(item);
         await tester.pumpAndSettle();
