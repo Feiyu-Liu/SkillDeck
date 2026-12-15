@@ -6,6 +6,7 @@
   "navWrite": "编写",
   "navTest": "测试",
   "navUpdates": "更新",
+  "navStoreBrowser": "商店（在浏览器中打开）",
   "navStore": "商店",
   "storeWebUnavailable": "暂时无法打开商店。",
   "storeWebRetry": "重试",

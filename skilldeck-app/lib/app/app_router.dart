@@ -41,7 +41,9 @@ final skillsRootObserverProvider = Provider<SkillsRootObserver>((ref) {
 });
 
 final skillsRouterProvider = Provider<GoRouter>((ref) {
-  final showStore = ref.watch(storeWebOriginProvider) != null;
+  final showStore =
+      ref.watch(storeWebViewSupportedProvider) &&
+      ref.watch(storeWebOriginProvider) != null;
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     observers: [ref.watch(skillsRootObserverProvider)],

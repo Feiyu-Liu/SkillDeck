@@ -59,6 +59,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       std::find(command_line_arguments.begin(), command_line_arguments.end(),
                 "--skilldeck-background") != command_line_arguments.end();
 
+  std::string store_link;
+  if (!background) {
+    const auto link = std::find_if(command_line_arguments.begin(),
+                                   command_line_arguments.end(),
+                                   FlutterWindow::IsStoreLinkArgument);
+    if (link != command_line_arguments.end()) store_link = *link;
+  }
+
   // Admit a single instance per session.
   //
   // The window can now be hidden rather than closed, so "the user launches
@@ -69,10 +77,21 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       ::CreateMutex(nullptr, FALSE, kInstanceMutex);
   if (instance_mutex != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
     HWND existing = ::FindWindow(kWindowClassName, kWindowTitle);
-    // A CLI launch may race the first instance's Command Host startup.
+    // Only link launches wait for a first instance still creating its window.
+    for (int i = 0; !existing && !store_link.empty() && i < 30; ++i) {
+      ::Sleep(100);
+      existing = ::FindWindow(kWindowClassName, kWindowTitle);
+    }
     if (existing != nullptr && !background) {
       ::ShowWindow(existing, ::IsIconic(existing) ? SW_RESTORE : SW_SHOW);
       ::SetForegroundWindow(existing);
+      if (!store_link.empty()) {
+        COPYDATASTRUCT data{FlutterWindow::kStoreLinkMessage,
+                            static_cast<DWORD>(store_link.size()), store_link.data()};
+        ::SendMessageTimeout(existing, WM_COPYDATA, 0,
+                             reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG,
+                             3000, nullptr);
+      }
     }
     ::CloseHandle(instance_mutex);
     ::CoUninitialize();
@@ -84,6 +103,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   LaunchWindow window(project, background);
+  if (!store_link.empty()) window.ReceiveStoreLink(store_link);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(kWindowTitle, origin, size)) {

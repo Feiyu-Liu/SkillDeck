@@ -6,6 +6,7 @@
 #include <flutter/method_channel.h>
 
 #include <memory>
+#include <string>
 
 #include "win32_window.h"
 
@@ -15,6 +16,10 @@ class FlutterWindow : public Win32Window {
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
+
+  static constexpr ULONG_PTR kStoreLinkMessage = 0x53444C4B;
+  static bool IsStoreLinkArgument(const std::string& argument);
+  void ReceiveStoreLink(const std::string& link);
 
  protected:
   // Win32Window:
@@ -31,6 +36,9 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       cloud_lifecycle_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> store_links_;
+  std::string pending_link_;
+  bool listening_ = false;
   bool wake_sent_ = false;
 };
 

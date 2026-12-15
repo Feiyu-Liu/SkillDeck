@@ -6,6 +6,7 @@
   "navWrite": "Write",
   "navTest": "Test",
   "navUpdates": "Updates",
+  "navStoreBrowser": "Store (opens in your browser)",
   "navStore": "Store",
   "storeWebUnavailable": "The Store can't be reached right now.",
   "storeWebRetry": "Retry",
