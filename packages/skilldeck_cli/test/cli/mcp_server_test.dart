@@ -34,6 +34,7 @@ void main() {
         final running = runSkilldeck(
           ['mcp'],
           resourcesEnabled: failure == null && !signedIn,
+          gatewayEnabled: true,
           environment: {'HOME': '/unused'},
           isWindows: false,
           out: out,

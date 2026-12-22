@@ -105,7 +105,7 @@ const _resourceTag = {
 
 final commandCatalog = <String, Map<String, Object?>>{
   'mcp': {
-    'description': 'Serve SkillDeck Library and gateway tools over MCP stdio.',
+    'description': 'Serve the SkillDeck Library over MCP stdio.',
     'arguments': <Object?>[],
     'flags': <String, Object?>{},
   },
@@ -591,15 +591,18 @@ const knownErrorCodes = <String>[
 Map<String, Object?> helpCatalog([
   String? command,
   bool resourcesEnabled = resourceLibraryEnabled,
+  bool gatewayEnabled = gatewayToolsEnabled,
 ]) {
-  if (command != null && !commandCatalog.containsKey(command)) {
+  if (command != null && !commandCatalog.containsKey(command) ||
+      !gatewayEnabled && command == 'tool') {
     throw const FormatException();
   }
   return {
     'commands': command == null
         ? {
             for (final entry in commandCatalog.entries)
-              if (resourcesEnabled || entry.key != 'resource')
+              if ((resourcesEnabled || entry.key != 'resource') &&
+                  (gatewayEnabled || entry.key != 'tool'))
                 entry.key: entry.value,
           }
         : {command: commandCatalog[command]},
@@ -625,7 +628,7 @@ Map<String, Object?> helpCatalog([
     'exitCodes': exitCodeCatalog,
     'errorCodes': {
       ...knownErrorCodes,
-      ...gatewayFailureMessages.keys,
+      if (gatewayEnabled) ...gatewayFailureMessages.keys,
       ...resourceFailureMessages.keys,
     }.toList(),
   };
@@ -634,8 +637,10 @@ Map<String, Object?> helpCatalog([
 String helpText([
   String? command,
   bool resourcesEnabled = resourceLibraryEnabled,
+  bool gatewayEnabled = gatewayToolsEnabled,
 ]) {
-  final catalog = helpCatalog(command, resourcesEnabled)['commands'] as Map;
+  final catalog =
+      helpCatalog(command, resourcesEnabled, gatewayEnabled)['commands'] as Map;
   List<String> describe(String name, Map spec) => [
     '$name: ${spec['description']}',
     for (final argument in (spec['arguments'] as List).cast<Map>())
