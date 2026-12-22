@@ -91,6 +91,7 @@ public static class LifecycleWin32 {
     var info = new MonitorInfo { cbSize=Marshal.SizeOf(typeof(MonitorInfo)) };
     GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info); return info.work;
   }
+  [DllImport("user32.dll")] public static extern uint GetMenuState(IntPtr menu, uint item, uint flags);
   public static void ClickMenuItem(IntPtr popup, uint index) {
     var menu = SendMessage(popup, 0x01E1, IntPtr.Zero, IntPtr.Zero);
     Rect rect;
@@ -140,6 +141,7 @@ public static class LifecycleWin32 {
 $process = $null
 $result = [ordered]@{ scenario=$Scenario; status='failed'; product=$app.VersionInfo.ProductName }
 try {
+  if ($Scenario -eq 'menu') { $env:T118_MENU = '1' }
   $process = Start-Process -FilePath $app.FullName -WorkingDirectory $app.DirectoryName -PassThru `
     -RedirectStandardOutput (Join-Path $OutputDirectory "$Scenario.stdout.log") `
     -RedirectStandardError (Join-Path $OutputDirectory "$Scenario.stderr.log")
@@ -225,6 +227,10 @@ try {
         foreach ($key in 0x23,0x0D) {
           [LifecycleWin32]::PostMessage($menu, 0x0100, [IntPtr]$key, [IntPtr]::Zero) | Out-Null
           Start-Sleep -Milliseconds 150
+          if ($key -eq 0x23) {
+            $handle = [LifecycleWin32]::SendMessage($menu, 0x01E1, [IntPtr]::Zero, [IntPtr]::Zero)
+            $result.quitState = [LifecycleWin32]::GetMenuState($handle, 2, 0x400)
+          }
         }
       } else {
         [LifecycleWin32]::ClickMenuItem($menu, 2)
@@ -249,6 +255,10 @@ try {
 } catch {
   $result.error = $_.Exception.Message
 } finally {
+  if ($Scenario -eq 'menu') {
+    $result.steps = @(Get-Content (Join-Path $app.DirectoryName 't118.txt') -ErrorAction SilentlyContinue)
+    $result.windowShown = [LifecycleWin32]::IsWindowVisible($window)
+  }
   if ($null -ne $process -and !$process.HasExited) {
     $window = [LifecycleWin32]::Window($process.Id)
     [LifecycleWin32]::PostMessage($window, 0x0016, [IntPtr]1, [IntPtr]0x1) | Out-Null

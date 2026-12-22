@@ -417,9 +417,12 @@ Future<AsyncCallback> _attachWindowsTray(
   Future<void>? quitting;
   Future<void> quit() => quitting ??= Future<void>(() async {
     try {
+      traceQuit('beforeQuit');
       await beforeQuit();
+      traceQuit('host done');
       await tray.detach().timeout(const Duration(seconds: 2));
     } finally {
+      traceQuit('exit');
       // Removal of the notification icon is best-effort. Neither a failed
       // Shell call nor a hidden window may leave the installer waiting.
       exit(0);
