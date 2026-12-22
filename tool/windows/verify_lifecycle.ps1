@@ -46,13 +46,11 @@ public static class LifecycleWin32 {
     Point pt;
     return SetCursorPos(x, y) && GetCursorPos(out pt) && pt.x == x && pt.y == y;
   }
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
-  [DllImport("user32.dll")] public static extern IntPtr SetActiveWindow(IntPtr hwnd);
-  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
-  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point point);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetMenuString(IntPtr menu, uint item, StringBuilder text, int size, uint flags);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern bool GetMenuItemRect(IntPtr window, IntPtr menu, uint index, out Rect rect);
   [StructLayout(LayoutKind.Sequential)] public struct Point { public int x, y; }
-  [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr window, ref Point point);
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern uint RegisterWindowMessage(string name);
@@ -91,27 +89,24 @@ public static class LifecycleWin32 {
     var info = new MonitorInfo { cbSize=Marshal.SizeOf(typeof(MonitorInfo)) };
     GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info); return info.work;
   }
-  public static void ClickMenuItem(IntPtr popup, uint index) {
-    var menu = SendMessage(popup, 0x01E1, IntPtr.Zero, IntPtr.Zero);
+  public static string ClickQuit(IntPtr popup) {
+    const uint index = 2, MF_BYPOSITION = 0x400;
+    var menu = SendMessage(popup, 0x01E1, IntPtr.Zero, IntPtr.Zero); // MN_GETHMENU
+    var label = new StringBuilder(128);
     Rect rect;
-    if (menu == IntPtr.Zero || !GetMenuItemRect(IntPtr.Zero, menu, index, out rect)) {
-      throw new Exception("Cannot locate the native menu item.");
+    if (menu == IntPtr.Zero || GetMenuString(menu, index, label, label.Capacity, MF_BYPOSITION) == 0 ||
+        (label.ToString() != "Quit SkillDeck" && label.ToString() != "\u9000\u51fa SkillDeck") ||
+        !GetMenuItemRect(IntPtr.Zero, menu, index, out rect)) {
+      throw new Exception("Cannot locate the native Quit item.");
     }
-    uint pid; uint target = GetWindowThreadProcessId(popup, out pid);
-    uint current = GetCurrentThreadId();
-    bool attached = target != current && AttachThreadInput(current, target, true);
-    try {
-      SetForegroundWindow(popup); SetActiveWindow(popup);
-      var point = new Point { x=(rect.left+rect.right)/2, y=(rect.top+rect.bottom)/2 };
-      SetCursorPos(point.x, point.y);
-      System.Threading.Thread.Sleep(150);
-      ScreenToClient(popup, ref point);
-      var coords = new IntPtr((point.y << 16) | (point.x & 0xffff));
-      SendMessage(popup, 0x0200, IntPtr.Zero, coords);
-      PostMessage(popup, 0x0201, new IntPtr(1), coords);
-      System.Threading.Thread.Sleep(100);
-      PostMessage(popup, 0x0202, IntPtr.Zero, coords);
-    } finally { if (attached) AttachThreadInput(current, target, false); }
+    var point = new Point { x=(rect.left+rect.right)/2, y=(rect.top+rect.bottom)/2 };
+    if (!MoveCursor(point.x, point.y) || WindowFromPoint(point) != popup) {
+      throw new Exception("Cursor is not over the test App's Quit item.");
+    }
+    // Feed the modal menu loop real input. Posted End/Enter can dismiss without selecting.
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); // LEFTDOWN
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); // LEFTUP
+    return label.ToString();
   }
   public static IntPtr Window(uint processId, string className="FLUTTER_RUNNER_WIN32_WINDOW") {
     IntPtr result = IntPtr.Zero;
@@ -219,25 +214,16 @@ try {
       [LifecycleWin32]::PostMessage($hostWindow, 0x0401, [IntPtr]0x04000001, [IntPtr]0x0205) | Out-Null
       Start-Sleep -Milliseconds 500
       $menu = [LifecycleWin32]::Window($process.Id, '#32768')
-      if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
-        # A hosted desktop need not have a movable cursor. Select Quit (End, Enter).
-        if ($menu -eq [IntPtr]::Zero) { throw 'Menu did not reopen.' }
-        foreach ($key in 0x23,0x0D) {
-          [LifecycleWin32]::PostMessage($menu, 0x0100, [IntPtr]$key, [IntPtr]::Zero) | Out-Null
-          Start-Sleep -Milliseconds 150
-        }
-      } else {
-        [LifecycleWin32]::ClickMenuItem($menu, 2)
-      }
+      if ($menu -eq [IntPtr]::Zero) { throw 'Menu did not reopen.' }
+      $timer = [Diagnostics.Stopwatch]::StartNew()
+      $result.clickedItem = [LifecycleWin32]::ClickQuit($menu)
       if (!$process.WaitForExit(15000)) {
         $result.menuStillVisible = [LifecycleWin32]::IsWindowVisible($menu)
-        if (!$result.cursorAvailable -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
-          $result.status = 'not run'
-          $result.reason = 'No input desktop for native Quit; keyboard fallback did not confirm selection.'
-          return
-        }
         throw 'Quit menu item did not end the App.'
       }
+      $result.quitMilliseconds = $timer.ElapsedMilliseconds
+      $result.exitCode = $process.ExitCode
+      if ($process.ExitCode -ne 0) { throw 'App exited abnormally after Quit.' }
     }
     Start-Sleep -Milliseconds 1000
     if ($Scenario -ne 'menu') {

@@ -414,23 +414,37 @@ Future<AsyncCallback> _attachWindowsTray(
 }) async {
   final l10n = appLocalizationsFor(_trayLocale(preference));
   late final AppTray tray;
-  Future<void>? quitting;
-  Future<void> quit() => quitting ??= Future<void>(() async {
-    try {
-      await beforeQuit();
-      await tray.detach().timeout(const Duration(seconds: 2));
-    } finally {
-      // Removal of the notification icon is best-effort. Neither a failed
-      // Shell call nor a hidden window may leave the installer waiting.
-      exit(0);
-    }
-  });
+  final quit = windowsQuitCallback(
+    beforeQuit: beforeQuit,
+    detach: () => tray.detach(),
+    exitProcess: exit,
+  );
   tray = AppTray(onQuit: quit);
   await tray.attach(
     tooltip: l10n.appTitle,
     showWindowLabel: l10n.trayShowWindow,
     quitLabel: l10n.trayQuit,
   );
+  return quit;
+}
+
+AsyncCallback windowsQuitCallback({
+  required AsyncCallback beforeQuit,
+  required AsyncCallback detach,
+  required void Function(int) exitProcess,
+}) {
+  Future<void>? quitting;
+  Future<void> quit() => quitting ??= Future<void>(() async {
+    try {
+      // A command may still be waiting for a response when the user quits.
+      await beforeQuit().timeout(const Duration(seconds: 2), onTimeout: () {});
+      await detach().timeout(const Duration(seconds: 2));
+    } finally {
+      // Removal of the notification icon is best-effort. Neither a failed
+      // Shell call nor a hidden window may leave the installer waiting.
+      exitProcess(0);
+    }
+  });
   return quit;
 }
 
