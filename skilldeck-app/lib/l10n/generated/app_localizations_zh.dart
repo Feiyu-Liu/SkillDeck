@@ -2418,11 +2418,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPrivacyGroup => '隐私';
 
   @override
-  String get settingsAnalyticsTitle => '发送匿名使用统计';
+  String get settingsAnalyticsTitle => '帮助改进 SkillDeck';
 
   @override
   String get settingsAnalyticsDescription =>
-      '发送匿名事件，例如启动和安装结果，不包含 Skill 名称、Skill 内容或文件路径。关闭后立即生效。';
+      '匿名发送启动、安装等操作是否成功，以及出错的类型，帮我们更快发现并修复问题。不会包含 Skill 名称、内容或文件路径。';
 
   @override
   String get settingsAnalyticsSaveFailed => '未能保存这项选择，在 SkillDeck 退出前仍然有效。';

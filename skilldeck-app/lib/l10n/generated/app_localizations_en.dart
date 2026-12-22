@@ -2607,11 +2607,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPrivacyGroup => 'Privacy';
 
   @override
-  String get settingsAnalyticsTitle => 'Share Anonymous Usage Statistics';
+  String get settingsAnalyticsTitle => 'Help Improve SkillDeck';
 
   @override
   String get settingsAnalyticsDescription =>
-      'Sends anonymous events, such as app launches and install results. Never includes Skill names, Skill content or file paths. Turning this off takes effect immediately.';
+      'Anonymously shares whether launches, installs and similar actions succeed, and the type of any error, so we can find and fix problems sooner. Never includes Skill names, Skill content or file paths.';
 
   @override
   String get settingsAnalyticsSaveFailed =>
