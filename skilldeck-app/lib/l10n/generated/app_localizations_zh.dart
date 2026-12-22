@@ -2422,7 +2422,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAnalyticsDescription =>
-      '匿名发送启动、安装等操作是否成功，以及出错的类型，帮我们更快发现并修复问题。不会包含 Skill 名称、内容或文件路径。';
+      '匿名发送启动、安装等操作是否成功，以及出错的类型，帮我们更快发现并修复问题。不涉及任何 Skill 名称、内容或文件路径。';
 
   @override
   String get settingsAnalyticsSaveFailed => '未能保存这项选择，在 SkillDeck 退出前仍然有效。';
