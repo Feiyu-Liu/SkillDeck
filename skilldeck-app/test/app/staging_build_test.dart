@@ -92,6 +92,15 @@ void main() {
         () => stagingAgentHome(scratch, override: 'relative'),
         throwsStateError,
       );
+      expect(stagingAppDataOverride(override: ''), isNull);
+      expect(
+        stagingAppDataOverride(override: p.join(userHome, 'data', '..', 'app')),
+        p.join(userHome, 'app'),
+      );
+      expect(
+        () => stagingAppDataOverride(override: 'relative'),
+        throwsStateError,
+      );
       expect(stagingSecureStorage.mOptions.accountName, 'skilldeck.staging');
     },
   );

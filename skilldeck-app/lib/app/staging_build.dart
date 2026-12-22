@@ -52,3 +52,15 @@ String stagingAgentHome(
   }
   return p.normalize(override);
 }
+
+/// Lets a personal staging build open an existing App data folder in place,
+/// such as the production App's, instead of its own. Empty keeps the default.
+String? stagingAppDataOverride({
+  String override = const String.fromEnvironment('SKILLDECK_STAGING_APP_DATA'),
+}) {
+  if (override.isEmpty) return null;
+  if (!p.isAbsolute(override)) {
+    throw StateError('The staging App data override must be absolute.');
+  }
+  return p.normalize(override);
+}
