@@ -377,7 +377,7 @@
   "settingsAppUpdateCheck": "Check for updates",
   "settingsAppUpdateProcessing": "The updater is busy. Please try again shortly.",
   "sidebarAppUpdateChecking": "Checking…",
-  "sidebarAppUpdateAvailable": "Update available",
+  "sidebarAppUpdateAvailable": "New version",
   "sidebarAppUpdateDownloaded": "View update",
   "sidebarAppUpdateFailed": "Retry update",
   "settingsAboutTitle": "SkillDeck",

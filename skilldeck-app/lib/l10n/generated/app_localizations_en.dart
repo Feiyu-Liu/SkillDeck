@@ -1115,7 +1115,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sidebarAppUpdateChecking => 'Checking…';
 
   @override
-  String get sidebarAppUpdateAvailable => 'Update available';
+  String get sidebarAppUpdateAvailable => 'New version';
 
   @override
   String get sidebarAppUpdateDownloaded => 'View update';

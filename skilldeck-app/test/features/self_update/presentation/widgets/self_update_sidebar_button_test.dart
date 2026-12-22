@@ -48,7 +48,7 @@ void main() {
     );
     await tester.pump();
     // The version stays in Settings; the sidebar only says there is one.
-    expect(find.text('Update available'), findsOneWidget);
+    expect(find.text('New version'), findsOneWidget);
     expect(find.textContaining('1.2.0'), findsNothing);
 
     coordinator.onUpdaterUpdateDownloaded(null);
@@ -130,8 +130,8 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(button), findsOneWidget);
-    expect(find.text('Update available'), findsNothing);
-    expect(find.bySemanticsLabel('Update available'), findsOneWidget);
+    expect(find.text('New version'), findsNothing);
+    expect(find.bySemanticsLabel('New version'), findsOneWidget);
     // The bare icon must not read as the Updates nav item next to it.
     expect(find.byIcon(LucideIcons.circleFadingArrowUp), findsOneWidget);
     expect(find.byIcon(NavSection.updates.icon), findsNothing);

@@ -2047,7 +2047,7 @@ abstract class AppLocalizations {
   /// No description provided for @sidebarAppUpdateAvailable.
   ///
   /// In en, this message translates to:
-  /// **'Update available'**
+  /// **'New version'**
   String get sidebarAppUpdateAvailable;
 
   /// No description provided for @sidebarAppUpdateDownloaded.
