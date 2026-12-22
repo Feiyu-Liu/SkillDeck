@@ -29,8 +29,8 @@ abstract final class AppSizes {
   static const sidebarCollapsedWidth = 40.0;
   static const sidebarResizeHandleHitWidth = 24.0;
 
-  /// Drag progress below which the sidebar is an icon-only rail. Labels need
-  /// about 88 points, which is also where a released drag starts snapping open.
+  /// Drag progress below which the sidebar is an icon-only rail. Matches the
+  /// midpoint where a released drag snaps open instead of closed.
   static const sidebarRailThreshold = 0.5;
 
   /// Pointer region, measured from the window's top-left corner, that reveals
