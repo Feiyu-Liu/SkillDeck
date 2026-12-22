@@ -22,15 +22,16 @@ abstract final class AppSizes {
   static const minimumWindowSize = Size(450, 500);
 
   static const sidebarWidth = sidebarExpandedWidth;
-  static const sidebarExpandedWidth = 160.0;
+  static const sidebarExpandedWidth = 136.0;
 
   /// Narrow enough that the rail reads as a rail, wide enough that a medium
   /// icon button still fits inside the sidebar's own horizontal inset.
-  static const sidebarCollapsedWidth = 44.0;
+  static const sidebarCollapsedWidth = 40.0;
   static const sidebarResizeHandleHitWidth = 24.0;
 
-  /// Drag progress below which the sidebar is an icon-only rail.
-  static const sidebarRailThreshold = 0.38;
+  /// Drag progress below which the sidebar is an icon-only rail. Matches the
+  /// midpoint where a released drag snaps open instead of closed.
+  static const sidebarRailThreshold = 0.5;
 
   /// Pointer region, measured from the window's top-left corner, that reveals
   /// the macOS window buttons while the sidebar is collapsed. The buttons

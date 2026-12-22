@@ -79,9 +79,10 @@ class SelfUpdateSidebarButton extends ConsumerWidget {
                 child: Container(
                   height: AppSizes.navItemHeight,
                   width: double.infinity,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: rail ? 0 : AppSpacing.md,
-                  ),
+                  // Centers the icon under the smaller navigation icons.
+                  padding: rail
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.only(left: 10, right: AppSpacing.sm),
                   decoration: AppCorners.smooth(
                     color: AppPalette.of(context).surfaceMuted,
                     radius: AppRadii.control,
@@ -93,7 +94,7 @@ class SelfUpdateSidebarButton extends ConsumerWidget {
                     children: [
                       icon,
                       if (!rail) ...[
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
                             label,

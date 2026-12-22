@@ -56,7 +56,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(find.text('Share Anonymous Usage Statistics'), findsOneWidget);
+    expect(find.text('Help Improve SkillDeck'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('settings-analytics-switch')));
     await tester.pumpAndSettle();

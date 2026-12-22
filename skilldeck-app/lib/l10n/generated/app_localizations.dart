@@ -2047,7 +2047,7 @@ abstract class AppLocalizations {
   /// No description provided for @sidebarAppUpdateAvailable.
   ///
   /// In en, this message translates to:
-  /// **'Update available'**
+  /// **'New version'**
   String get sidebarAppUpdateAvailable;
 
   /// No description provided for @sidebarAppUpdateDownloaded.
@@ -4500,13 +4500,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAnalyticsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Share Anonymous Usage Statistics'**
+  /// **'Help Improve SkillDeck'**
   String get settingsAnalyticsTitle;
 
   /// No description provided for @settingsAnalyticsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Sends anonymous events, such as app launches and install results. Never includes Skill names, Skill content or file paths. Turning this off takes effect immediately.'**
+  /// **'Anonymously shares whether launches, installs and similar actions succeed, and the type of any error, so we can find and fix problems sooner. Never includes Skill names, Skill content or file paths.'**
   String get settingsAnalyticsDescription;
 
   /// No description provided for @settingsAnalyticsSaveFailed.
