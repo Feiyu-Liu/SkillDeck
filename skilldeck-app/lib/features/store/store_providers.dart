@@ -4,6 +4,8 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
@@ -37,9 +39,26 @@ final storeWebOriginDefineProvider = Provider<String>(
 
 final storeWebViewSupportedProvider = Provider<bool>((ref) => Platform.isMacOS);
 
+final storeBrowserSupportedProvider = Provider<bool>(
+  (ref) => Platform.isWindows,
+);
+
+final openStoreBrowserProvider = Provider<Future<void> Function(Uri)>((ref) {
+  return (url) async {
+    try {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } on PlatformException {
+      // As with Store plans, the browser may be unavailable.
+    }
+  };
+});
+
 /// The Web Store also needs Cloud for Add to SkillDeck.
 final storeWebOriginProvider = Provider<Uri?>((ref) {
-  if (!ref.watch(storeWebViewSupportedProvider)) return null;
+  if (!ref.watch(storeWebViewSupportedProvider) &&
+      !ref.watch(storeBrowserSupportedProvider)) {
+    return null;
+  }
   if (ref.watch(cloudOriginProvider) == null) return null;
   final configured = ref.watch(storeWebOriginDefineProvider);
   try {

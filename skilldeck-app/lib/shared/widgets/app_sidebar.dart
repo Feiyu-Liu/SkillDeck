@@ -22,6 +22,7 @@ class AppSidebar extends StatelessWidget {
     required this.onSelected,
     this.updatePromptBuilder,
     this.showStore = false,
+    this.storeOpensInBrowser = false,
     this.width = AppSizes.sidebarWidth,
     this.progress = 1,
     super.key,
@@ -30,6 +31,7 @@ class AppSidebar extends StatelessWidget {
   final NavSection selected;
   final ValueChanged<NavSection> onSelected;
   final bool showStore;
+  final bool storeOpensInBrowser;
 
   /// Builds the app-update prompt above Settings; `rail` is true once the
   /// sidebar has collapsed past the icon-rail threshold.
@@ -127,6 +129,7 @@ class AppSidebar extends StatelessWidget {
             _NavItem(
               key: const Key('nav-item-store'),
               label: l10n.navStore,
+              tooltip: storeOpensInBrowser ? l10n.navStoreBrowser : null,
               icon: NavSection.store.icon,
               selected: selected == NavSection.store,
               onTap: () => onSelected(NavSection.store),
@@ -152,6 +155,7 @@ class AppSidebar extends StatelessWidget {
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.label,
+    this.tooltip,
     required this.icon,
     required this.selected,
     required this.onTap,
@@ -160,6 +164,7 @@ class _NavItem extends StatelessWidget {
   });
 
   final String label;
+  final String? tooltip;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
@@ -203,12 +208,41 @@ class _NavItem extends StatelessWidget {
         child: button,
       );
     }
+    if (tooltip case final message?) {
+      // AppTooltip is constrained to the space left of the button's right
+      // edge. Use the overlay width so the full hint fits on the icon rail.
+      button = RawTooltip(
+        semanticsTooltip: null,
+        hoverDelay: const Duration(milliseconds: 500),
+        animationStyle: AnimationStyle.noAnimation,
+        ignorePointer: true,
+        positionDelegate: (info) => Offset(
+          info.target.dx - info.targetSize.width / 2,
+          info.target.dy + info.targetSize.height / 2 + AppSpacing.sm,
+        ),
+        tooltipBuilder: (context, _) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: AppCorners.smooth(
+            color: AppPalette.of(context).tooltipBackground,
+            radius: 6,
+          ),
+          child: Text(
+            message,
+            style: AppTypography.of(context).caption.copyWith(
+              color: AppPalette.of(context).tooltipForeground,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        child: button,
+      );
+    }
     return Semantics(
       container: true,
       button: true,
       selected: selected,
       enabled: true,
-      label: label,
+      label: tooltip ?? label,
       onTap: onTap,
       child: ExcludeSemantics(child: button),
     );

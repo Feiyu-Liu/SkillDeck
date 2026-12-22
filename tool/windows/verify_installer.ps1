@@ -15,6 +15,49 @@ $cli = "$env:USERPROFILE\.skilldeck-lifecycle-test\bin"
 $user = Get-Item 'HKCU:\Environment'
 $original = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
 $failed = $false
+$scheme = 'skilldeck-lifecycle-test'
+$protocol = "HKCU:\Software\Classes\$scheme"
+
+function Test-StoreRegistration($phase) {
+  $checks = @{
+    friendlyName = ((Get-Item $protocol).GetValue('') -ceq 'URL:SkillDeck')
+    urlProtocol = ((Get-Item $protocol).GetValue('URL Protocol') -ceq '')
+    icon = ((Get-Item "$protocol\DefaultIcon").GetValue('') -eq """$app"",0")
+    command = ((Get-Item "$protocol\shell\open\command").GetValue('') -eq """$app"" ""%1""")
+  }
+  Record $phase ($checks.Values -notcontains $false) $checks
+  if (!$checks.command) { throw 'Unexpected Store handler.' }
+}
+
+function Test-StoreLinks {
+  $firstId = $null
+  foreach ($phase in 'cold','warm') {
+    $file = "test-$phase.tmp.received"
+    $watcher = [IO.FileSystemWatcher]::new($env:LOCALAPPDATA, $file)
+    Register-ObjectEvent $watcher Renamed -SourceIdentifier "store-$phase"
+    try {
+      $watcher.EnableRaisingEvents = $true
+      cmd.exe /d /c "start `"`" `"${scheme}://store/test-$phase`""
+      $receipt = Wait-Event -SourceIdentifier "store-$phase" -Timeout 30
+      $receivedId = if ($receipt) {
+        [int](Get-Content -Raw (Join-Path $watcher.Path $file))
+      }
+      # The sender may still be returning from SendMessageTimeout.
+      if ($firstId) {
+        Get-Process SkillDeck -ErrorAction SilentlyContinue | Where-Object {
+          $_.Path -eq $app -and $_.Id -ne $firstId
+        } | ForEach-Object { [void]$_.WaitForExit(5000) }
+      }
+      $running = @(Get-Process SkillDeck -ErrorAction SilentlyContinue | Where-Object Path -eq $app)
+      if ($phase -eq 'cold') { $firstId = $receivedId }
+      $ok = $receivedId -and $receivedId -eq $firstId -and $running.Count -eq 1 -and $running[0].Id -eq $firstId
+      Record "store-$phase" $ok @{receivedBy=$receivedId; processes=$running.Count; original=$firstId}
+    } finally {
+      Unregister-Event -SourceIdentifier "store-$phase"
+      $watcher.Dispose()
+    }
+  }
+}
 
 function Count-Entry {
   return @($user.GetValue('Path', '') -split ';' | Where-Object { $_ -eq $cli }).Count
@@ -64,10 +107,19 @@ function Uninstall($phase) {
 
 if ((Get-Item $setup).VersionInfo.FileDescription -notlike "$name*" -or
     (Get-Process SkillDeck -ErrorAction SilentlyContinue) -or (Count-Entry) -or
-    (Test-Path $dir) -or (Test-Path $reg) -or (Test-Path $link) -or (Test-Path $data) -or (Test-Path $cli)) {
+    (Test-Path $protocol) -or (Test-Path $dir) -or (Test-Path $reg) -or (Test-Path $link) -or (Test-Path $data) -or (Test-Path $cli)) {
   throw 'Expected a clean runner and isolated installer.'
 }
 Install 'install'
+Test-StoreRegistration 'store-register'
+try {
+  Test-StoreLinks
+} finally {
+  Get-Process SkillDeck -ErrorAction SilentlyContinue | Where-Object Path -eq $app | ForEach-Object {
+    $_.Kill()
+    if (!$_.WaitForExit(5000)) { throw 'Store fixture did not exit.' }
+  }
+}
 $installed = Count-Entry
 New-Item -ItemType Directory -Force $data | Out-Null
 't110' | Set-Content "$data\t110.txt"
@@ -110,7 +162,9 @@ function Test-SelfUpdate($phase, $scenario, $expected) {
 
 Test-SelfUpdate 'upgrade' 'update-visible' 1
 $upgraded = Count-Entry
+Test-StoreRegistration 'store-upgrade'
 Uninstall 'uninstall'
+Record 'store-unregister' (!(Test-Path $protocol)) @{removed=(!(Test-Path $protocol))}
 $count = Count-Entry
 $restored = $user.GetValue('Path', '', 'DoNotExpandEnvironmentNames') -ceq $original
 Record 'uninstall-owned-path' ($count -eq 0 -and $restored) @{

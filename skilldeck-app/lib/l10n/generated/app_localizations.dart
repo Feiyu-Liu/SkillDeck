@@ -142,6 +142,12 @@ abstract class AppLocalizations {
   /// **'Updates'**
   String get navUpdates;
 
+  /// No description provided for @navStoreBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Store (opens in your browser)'**
+  String get navStoreBrowser;
+
   /// No description provided for @navStore.
   ///
   /// In en, this message translates to:
