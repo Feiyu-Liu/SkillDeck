@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skills_manager/main.dart' show windowsQuitCallback;
 import 'package:skills_manager/shared/platform/app_tray.dart';
 import 'package:tray_manager/tray_manager.dart';
 
@@ -40,6 +43,39 @@ void main() {
   );
 
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('Windows Quit bounds a stuck command host', (tester) async {
+    final calls = <String>[];
+    final quit = windowsQuitCallback(
+      beforeQuit: () => Completer<void>().future,
+      detach: () async => calls.add('detach'),
+      exitProcess: (code) => calls.add('exit $code'),
+    );
+    unawaited(quit());
+    await tester.pump(Duration.zero);
+    await tester.pump(const Duration(seconds: 2));
+    expect(calls, ['detach', 'exit 0']);
+  });
+
+  testWidgets('Windows Quit waits for normal cleanup once', (tester) async {
+    final stopped = Completer<void>();
+    final calls = <String>[];
+    final quit = windowsQuitCallback(
+      beforeQuit: () {
+        calls.add('stop');
+        return stopped.future;
+      },
+      detach: () async => calls.add('detach'),
+      exitProcess: (code) => calls.add('exit $code'),
+    );
+    final pending = quit();
+    expect(quit(), same(pending));
+    await tester.pump(Duration.zero);
+    expect(calls, ['stop']);
+    stopped.complete();
+    await pending;
+    expect(calls, ['stop', 'detach', 'exit 0']);
+  });
+
   late _FakeTrayIcon icon;
   late _FakeMenu menu;
   late _FakeMenuItem show;

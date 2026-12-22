@@ -127,7 +127,7 @@ $marker = (Get-FileHash "$data\t110.txt").Hash
 $session = (Get-Process -Id $PID).SessionId
 $shell = Get-Process explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session
 foreach ($case in 'window','tray','menu','session','restart') {
-  if (!$shell -and $case -in 'tray','menu','restart') {
+  if (!$shell -and $case -in 'tray','restart') {
     $reason = 'no Explorer shell in runner session'
     @{scenario=$case; status='not run'; reason=$reason} | ConvertTo-Json | Set-Content "$logs\$case.result.json"
     "- $case : not run ($reason)" >> $env:GITHUB_STEP_SUMMARY

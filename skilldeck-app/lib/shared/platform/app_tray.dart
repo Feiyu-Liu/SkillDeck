@@ -1,17 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart' show DisplayManager;
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
-
-void traceQuit(String step) {
-  if (Platform.environment['T118_MENU'] == '1') {
-    File('t118.txt').writeAsStringSync('$step\n', mode: FileMode.append, flush: true);
-  }
-}
 
 /// Native handles kept alive for the lifetime of the Windows tray icon.
 @visibleForTesting
@@ -88,11 +81,7 @@ final class AppTray {
         () => handles.showWindow.removeListener(showListener),
       );
       final quitListener = handles.quit.addListener((event) {
-        traceQuit('quit listener');
-        if (_attached && event is MenuItemClickedEvent) {
-          traceQuit('clicked');
-          unawaited(onQuit());
-        }
+        if (_attached && event is MenuItemClickedEvent) unawaited(onQuit());
       });
       _removeListeners.add(() => handles.quit.removeListener(quitListener));
       if (!handles.icon.setVisible(true)) {
@@ -125,7 +114,6 @@ final class AppTray {
       handles.showWindow.dispose();
       handles.quit.dispose();
       handles.image.dispose();
-      traceQuit('disposed');
     });
   }
 
@@ -153,9 +141,7 @@ final class AppTray {
         final strategy = PositioningStrategy.absolute(position.anchor);
         if (strategy == null) return;
         try {
-          traceQuit('opening');
           menu.open(strategy, position.placement);
-          traceQuit('returned');
         } finally {
           strategy.dispose();
         }
