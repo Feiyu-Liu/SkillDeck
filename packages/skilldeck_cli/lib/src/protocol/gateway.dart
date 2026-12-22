@@ -1,3 +1,7 @@
+/// Gateway tools need SkillDeck Cloud sign-in. Turn this on together with the
+/// first release that ships Cloud.
+const gatewayToolsEnabled = false;
+
 /// Stable gateway messages shared by the Command Host, CLI and local MCP.
 const gatewayFailureMessages = <String, String>{
   'signInRequired': 'SkillDeck tools need sign-in. Sign in to SkillDeck, then run the command again.',

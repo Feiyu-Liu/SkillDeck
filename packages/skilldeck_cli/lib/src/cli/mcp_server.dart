@@ -14,6 +14,7 @@ Future<void> serveSkilldeckMcp({
   required StringSink output,
   required AppLauncher launcher,
   required bool resourcesEnabled,
+  required bool gatewayEnabled,
 }) async {
   final outgoing = StreamController<List<int>>();
   final written = outgoing.stream.transform(utf8.decoder).forEach(output.write);
@@ -21,14 +22,19 @@ Future<void> serveSkilldeckMcp({
     stdioChannel(input: input, output: outgoing.sink),
     launcher,
     resourcesEnabled,
+    gatewayEnabled,
   );
   await server.done;
   await written;
 }
 
 final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
-  _SkilldeckMcpServer(super.channel, this.launcher, this.resourcesEnabled)
-    : super.fromStreamChannel(
+  _SkilldeckMcpServer(
+    super.channel,
+    this.launcher,
+    this.resourcesEnabled,
+    this.gatewayEnabled,
+  ) : super.fromStreamChannel(
         implementation: Implementation(name: 'skilldeck', version: cliVersion),
       ) {
     registerTool(
@@ -76,6 +82,7 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
 
   final AppLauncher launcher;
   final bool resourcesEnabled;
+  final bool gatewayEnabled;
 
   @override
   Future<CallToolResult> callTool(CallToolRequest request) async {
@@ -94,6 +101,7 @@ final class _SkilldeckMcpServer extends MCPServer with ToolsSupport {
   @override
   Future<InitializeResult> initialize(InitializeRequest request) async {
     final initialized = await super.initialize(request);
+    if (!gatewayEnabled) return initialized;
     try {
       final catalog = await launcher.execute(
         CommandRequest(command: 'tool.list'),

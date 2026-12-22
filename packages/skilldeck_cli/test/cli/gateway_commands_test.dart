@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:skilldeck_cli/skilldeck_protocol.dart';
+import 'package:skilldeck_cli/src/cli/command_catalog.dart';
 import 'package:skilldeck_cli/src/cli/command_line.dart';
 import 'package:skilldeck_cli/src/cli/runner.dart';
 import 'package:skilldeck_cli/src/client/app_launcher.dart';
@@ -16,6 +17,7 @@ void main() {
         args,
         cwd: cwd ?? (Platform.isWindows ? r'C:\work' : '/work'),
         isWindows: Platform.isWindows,
+        gatewayEnabled: true,
       );
 
   test(
@@ -82,6 +84,7 @@ void main() {
       args,
       environment: {'HOME': '/unused', 'USERPROFILE': r'C:\unused'},
       isWindows: isWindows,
+      gatewayEnabled: true,
       cwd: cwd,
       out: out,
       err: err,
@@ -92,6 +95,67 @@ void main() {
     );
     return (exit: exit, out: out.toString(), err: err.toString());
   }
+
+  test('tool is an unknown command until gateway tools ship', () async {
+    for (final args in [
+      ['tool', 'list', '--json'],
+      ['tool', 'fixture_echo', '--input', '{}', '--json'],
+      ['help', 'tool', '--json'],
+    ]) {
+      final out = StringBuffer(), err = StringBuffer();
+      final exit = await runSkilldeck(
+        args,
+        environment: {'HOME': '/unused', 'USERPROFILE': r'C:\unused'},
+        isWindows: false,
+        out: out,
+        err: err,
+        appLauncher: AppLauncher(
+          runDirectory: '/unused',
+          connect: ({timeout}) async => fail('must not contact the App'),
+        ),
+      );
+      expect(exit, 2);
+      expect(jsonDecode(out.toString())['error']['code'], 'usage');
+    }
+    final hidden = helpCatalog();
+    expect(hidden['commands'], isNot(contains('tool')));
+    expect(hidden['errorCodes'], isNot(contains('insufficientCredits')));
+    expect(helpText(), isNot(contains('gateway')));
+    final shown = helpCatalog(null, false, true);
+    expect(shown['commands'], contains('tool'));
+    expect(shown['errorCodes'], contains('insufficientCredits'));
+  });
+
+  test('MCP does not query gateway tools until they ship', () async {
+    final out = StringBuffer();
+    final exit = await runSkilldeck(
+      ['mcp'],
+      environment: {'HOME': '/unused', 'USERPROFILE': r'C:\unused'},
+      isWindows: false,
+      out: out,
+      err: StringBuffer(),
+      input: Stream.value(
+        utf8.encode(
+          '${jsonEncode({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': 'initialize',
+            'params': {
+              'protocolVersion': '2025-06-18',
+              'capabilities': <String, Object?>{},
+              'clientInfo': {'name': 'test', 'version': '1'},
+            },
+          })}\n',
+        ),
+      ),
+      appLauncher: AppLauncher(
+        runDirectory: '/unused',
+        connect: ({timeout}) async => fail('must not contact the App'),
+      ),
+    );
+    expect(exit, 0);
+    expect(jsonDecode(out.toString())['result'], contains('serverInfo'));
+  });
 
   test('prints text, a quote, and a JSON result data document', () async {
     CommandResult reply(CommandRequest request) => CommandResult(

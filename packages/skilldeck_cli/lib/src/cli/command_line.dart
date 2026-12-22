@@ -31,6 +31,7 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
   required String cwd,
   required bool isWindows,
   bool resourcesEnabled = resourceLibraryEnabled,
+  bool gatewayEnabled = gatewayToolsEnabled,
 }) {
   void common(ArgParser parser) => parser
     ..addFlag('json', negatable: false)
@@ -69,6 +70,7 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
   common(parser);
   parser.addFlag('version', negatable: false);
   for (final entry in commandCatalog.entries) {
+    if (!gatewayEnabled && entry.key == 'tool') continue;
     configure(
       parser.addCommand(entry.key, ArgParser(allowTrailingOptions: true)),
       entry.value,
@@ -101,7 +103,7 @@ SkilldeckCommandLine parseSkilldeckCommandLine(
     if (!resourcesEnabled && target == 'resource') {
       return local('resource.help');
     }
-    helpCatalog(target);
+    helpCatalog(target, resourcesEnabled, gatewayEnabled);
     return local('help', target);
   }
   if (sub == null ||

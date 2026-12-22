@@ -21,6 +21,7 @@ Future<int> runSkilldeck(
   AppLauncher? appLauncher,
   Stream<void>? interrupts,
   bool resourcesEnabled = resourceLibraryEnabled,
+  bool gatewayEnabled = gatewayToolsEnabled,
   Stream<List<int>>? input,
 }) async {
   var json = arguments.contains('--json');
@@ -74,6 +75,7 @@ Future<int> runSkilldeck(
       cwd: cwd ?? Directory.current.path,
       isWindows: isWindows,
       resourcesEnabled: resourcesEnabled,
+      gatewayEnabled: gatewayEnabled,
     );
     json = parsed.json;
     command = parsed.command;
@@ -93,11 +95,15 @@ Future<int> runSkilldeck(
           command: command,
           data: command == 'version'
               ? {'cliVersion': cliVersion}
-              : helpCatalog(parsed.helpCommand, resourcesEnabled),
+              : helpCatalog(
+                  parsed.helpCommand,
+                  resourcesEnabled,
+                  gatewayEnabled,
+                ),
         ),
         human: command == 'version'
             ? cliVersion
-            : helpText(parsed.helpCommand, resourcesEnabled),
+            : helpText(parsed.helpCommand, resourcesEnabled, gatewayEnabled),
       );
       return CliExitCode.success.value;
     }
@@ -109,6 +115,7 @@ Future<int> runSkilldeck(
       await serveSkilldeckMcp(
         input: input ?? stdin,
         resourcesEnabled: resourcesEnabled,
+        gatewayEnabled: gatewayEnabled,
         output: out,
         launcher: appLauncher ?? AppLauncher(runDirectory: runDirectory),
       );
