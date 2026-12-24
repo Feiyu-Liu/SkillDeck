@@ -9,6 +9,7 @@ AppTranslationRepository fakeAppTranslationRepository({
   TranslationCredentialStore? credentialStore,
   TranslationCache? cache,
   AppTranslationProviderFactory? providerFactory,
+  AppTranslationModelLoader? modelLoader,
 }) => AppTranslationRepository(
   // Most feature tests exercise an already configured translator. Pass an
   // empty store explicitly to exercise first-run behavior.
@@ -20,7 +21,14 @@ AppTranslationRepository fakeAppTranslationRepository({
   credentialStore: credentialStore ?? MemoryTranslationCredentialStore(),
   cache: cache ?? MemoryTranslationCache(),
   providerFactory: providerFactory ?? const _UnavailableProviderFactory(),
+  modelLoader: modelLoader ?? _unavailableModels,
 );
+
+Future<ProviderModelListOutcome> _unavailableModels({
+  required TranslationProviderProfile profile,
+  required String? apiKey,
+  required Duration timeout,
+}) => throw StateError('No model list was configured for this test.');
 
 final class MemoryTranslationSettingsStore implements TranslationSettingsStore {
   Map<String, Object?>? value;

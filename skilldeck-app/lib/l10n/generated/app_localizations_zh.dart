@@ -2536,6 +2536,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get translationTestFailedUnknown => '连接测试未能完成。';
 
   @override
+  String get translationFetchModels => '获取模型';
+
+  @override
+  String get translationModelsLoading => '正在获取模型…';
+
+  @override
+  String get translationModelsSearch => '搜索模型';
+
+  @override
+  String get translationModelsNoMatch => '没有匹配的模型。';
+
+  @override
+  String get translationModelsEmpty => '服务没有返回任何模型。可以手动输入模型名称。';
+
+  @override
+  String get translationModelsUnsupported => '这个地址不提供模型列表。请检查地址，或手动输入模型名称。';
+
+  @override
+  String get translationModelsAuthentication => 'API Key 无效，或没有查看模型列表的权限。';
+
+  @override
+  String get translationModelsRejected => '服务拒绝了请求，请检查服务地址。';
+
+  @override
+  String get translationModelsConfiguration => '请检查服务地址和高级设置。';
+
+  @override
+  String get translationModelsUnknown => '未能获取模型列表。';
+
+  @override
   String get translationUnsavedChanges => '有未保存的修改';
 
   @override

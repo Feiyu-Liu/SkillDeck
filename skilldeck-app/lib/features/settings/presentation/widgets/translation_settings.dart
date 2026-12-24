@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:next_ui/next_ui.dart';
 import 'package:skills_manager/features/settings/presentation/widgets/settings_layout.dart';
+import 'package:skills_manager/features/settings/presentation/widgets/translation_model_picker.dart';
 import 'package:skills_manager/features/translation/data/repositories/app_translation_repository.dart';
 import 'package:skills_manager/features/translation/models/translation_settings.dart';
 import 'package:skills_manager/features/translation/presentation/view_models/skill_translation_view_model.dart';
@@ -51,6 +52,7 @@ class TranslationSettingsView extends StatelessWidget {
     required this.onSave,
     required this.onRevert,
     required this.onTestConnection,
+    required this.onFetchModels,
     required this.connectionTest,
     required this.dirty,
     required this.showSectionHeader,
@@ -78,6 +80,9 @@ class TranslationSettingsView extends StatelessWidget {
   final VoidCallback? onSave;
   final VoidCallback? onRevert;
   final VoidCallback? onTestConnection;
+
+  /// Lists the models for the endpoint and key now in the form.
+  final Future<AppTranslationModelsResult> Function()? onFetchModels;
   final TranslationConnectionTestState connectionTest;
   final bool dirty;
   final bool showSectionHeader;
@@ -134,11 +139,26 @@ class TranslationSettingsView extends StatelessWidget {
             ),
             _SettingsFieldRow(
               title: l10n.translationModel,
-              field: _SettingsTextField(
-                keyValue: 'translation-model-field',
-                controller: modelController,
-                placeholder: defaults.model,
-                monospace: true,
+              field: Row(
+                children: [
+                  Expanded(
+                    child: _SettingsTextField(
+                      keyValue: 'translation-model-field',
+                      controller: modelController,
+                      placeholder: defaults.model,
+                      monospace: true,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  TranslationModelPicker(
+                    selectedModel: switch (modelController.text.trim()) {
+                      '' => defaults.model,
+                      final model => model,
+                    },
+                    onFetch: onFetchModels,
+                    onSelected: (model) => modelController.text = model,
+                  ),
+                ],
               ),
             ),
             _SettingsFieldRow(

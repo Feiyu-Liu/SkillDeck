@@ -16,6 +16,7 @@ import 'package:skills_manager/features/settings/presentation/widgets/general_se
 import 'package:skills_manager/features/settings/presentation/widgets/maintenance_settings.dart';
 import 'package:skills_manager/features/settings/presentation/widgets/settings_layout.dart';
 import 'package:skills_manager/features/settings/presentation/widgets/translation_settings.dart';
+import 'package:skills_manager/features/translation/data/repositories/app_translation_repository.dart';
 import 'package:skills_manager/features/translation/models/translation_settings.dart';
 import 'package:skills_manager/features/translation/presentation/view_models/skill_translation_view_model.dart';
 import 'package:skills_manager/l10n/l10n.dart';
@@ -245,6 +246,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       onTestConnection: profile == null || _savingProfile
           ? null
           : () => unawaited(_testConnection(profile)),
+      onFetchModels: profile == null || _savingProfile
+          ? null
+          : () => _fetchModels(profile),
       connectionTest: _connectionTest,
       dirty: _isFormDirty,
       showSectionHeader: showSectionHeader,
@@ -357,13 +361,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  /// The key a request from the unsaved form uses. A stored key belongs to the
+  /// Provider it was saved for.
+  ({String? entered, bool useStored}) _draftKey() {
+    final entered = _apiKeyController.text.trim();
+    if (entered != _storedCredentialMask) {
+      return (entered: entered, useStored: false);
+    }
+    final providerChanged =
+        _loadedProvider != null && _loadedProvider != _provider;
+    return (entered: null, useStored: !providerChanged);
+  }
+
+  Future<AppTranslationModelsResult> _fetchModels(
+    TranslationProviderProfile loadedProfile,
+  ) {
+    final key = _draftKey();
+    return ref
+        .read(skillTranslationViewModelProvider.notifier)
+        .listModels(
+          _draftProfile(loadedProfile),
+          replacementApiKey: key.entered,
+          useStoredCredential: key.useStored,
+        );
+  }
+
   Future<void> _testConnection(TranslationProviderProfile loadedProfile) async {
     if (_connectionTest.running) return;
     final generation = ++_connectionTestGeneration;
-    final enteredKey = _apiKeyController.text.trim();
-    final providerChanged =
-        _loadedProvider != null && _loadedProvider != _provider;
-    final usesStoredKey = enteredKey == _storedCredentialMask;
+    final key = _draftKey();
     setState(
       () => _connectionTest = const TranslationConnectionTestState.running(),
     );
@@ -371,8 +397,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         .read(skillTranslationViewModelProvider.notifier)
         .testConnection(
           _draftProfile(loadedProfile),
-          replacementApiKey: usesStoredKey ? null : enteredKey,
-          useStoredCredential: usesStoredKey && !providerChanged,
+          replacementApiKey: key.entered,
+          useStoredCredential: key.useStored,
         );
     // A save, revert, or newer test made this result stale.
     if (!mounted || generation != _connectionTestGeneration) return;
