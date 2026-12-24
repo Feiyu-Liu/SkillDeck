@@ -2737,6 +2737,41 @@ class AppLocalizationsEn extends AppLocalizations {
       'The connection test did not finish.';
 
   @override
+  String get translationFetchModels => 'Fetch Models';
+
+  @override
+  String get translationModelsLoading => 'Fetching models…';
+
+  @override
+  String get translationModelsSearch => 'Search models';
+
+  @override
+  String get translationModelsNoMatch => 'No matching models.';
+
+  @override
+  String get translationModelsEmpty =>
+      'The service returned no models. You can type a model name.';
+
+  @override
+  String get translationModelsUnsupported =>
+      'This endpoint has no model list. Check the address, or type a model name.';
+
+  @override
+  String get translationModelsAuthentication =>
+      'The API key was rejected or cannot list models.';
+
+  @override
+  String get translationModelsRejected =>
+      'The service rejected the request. Check the endpoint.';
+
+  @override
+  String get translationModelsConfiguration =>
+      'Check the endpoint and advanced settings.';
+
+  @override
+  String get translationModelsUnknown => 'Could not fetch the models.';
+
+  @override
   String get translationUnsavedChanges => 'Unsaved changes';
 
   @override

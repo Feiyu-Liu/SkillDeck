@@ -53,6 +53,29 @@ final class PackageAppTranslationProviderFactory
   }
 }
 
+/// Reads the models offered at a profile's endpoint with [apiKey].
+typedef AppTranslationModelLoader = Future<ProviderModelListOutcome> Function({
+  required TranslationProviderProfile profile,
+  required String? apiKey,
+  required Duration timeout,
+});
+
+Future<ProviderModelListOutcome> _loadProviderModels({
+  required TranslationProviderProfile profile,
+  required String? apiKey,
+  required Duration timeout,
+}) => switch (profile.provider) {
+  AppTranslationProviderKind.openAICompatible =>
+    ProviderModelCatalog.openAICompatible(
+      apiBaseUri: profile.endpointUri,
+      apiKey: apiKey,
+    ),
+  AppTranslationProviderKind.anthropic => ProviderModelCatalog.anthropic(
+    apiBaseUri: profile.endpointUri,
+    apiKey: apiKey ?? '',
+  ),
+}.list(timeout: timeout);
+
 final class AppTranslationDraft {
   const AppTranslationDraft({
     this.translatedBlocks = const {},
@@ -97,6 +120,23 @@ final class AppTranslationConnectionResult {
   bool get succeeded => failureCode == null;
 }
 
+/// The models a Provider offers, or why they could not be listed.
+final class AppTranslationModelsResult {
+  const AppTranslationModelsResult.loaded(this.models) : failureCode = null;
+
+  const AppTranslationModelsResult.failed(String this.failureCode)
+    : models = const [];
+
+  /// The failure when the service answers but has no model list.
+  static const unsupported = 'models_unsupported';
+
+  final List<String> models;
+
+  /// [unsupported], a configuration code such as `credential_required`, or the
+  /// name of a [TranslationFailureCode]. Null when the list was read.
+  final String? failureCode;
+}
+
 const _connectionTestSlotKey = 'connection-test';
 
 final class AppTranslationRepository {
@@ -106,6 +146,7 @@ final class AppTranslationRepository {
     required TranslationCache cache,
     AppTranslationProviderFactory providerFactory =
         const PackageAppTranslationProviderFactory(),
+    AppTranslationModelLoader modelLoader = _loadProviderModels,
     bool Function(String slotKey, String contentHash)? isCurrentContent,
     String? Function(String slotKey)? currentContentHash,
     void Function()? onCacheDeleted,
@@ -114,6 +155,7 @@ final class AppTranslationRepository {
        _credentialStore = credentialStore,
        _cache = cache,
        _providerFactory = providerFactory,
+       _modelLoader = modelLoader,
        _isCurrentContent = isCurrentContent,
        _currentContentHash = currentContentHash,
        _onCacheDeleted = onCacheDeleted,
@@ -123,6 +165,7 @@ final class AppTranslationRepository {
   final TranslationCredentialStore _credentialStore;
   final TranslationCache _cache;
   final AppTranslationProviderFactory _providerFactory;
+  final AppTranslationModelLoader _modelLoader;
   final bool Function(String, String)? _isCurrentContent;
   final String? Function(String)? _currentContentHash;
   final void Function()? _onCacheDeleted;
@@ -315,28 +358,13 @@ final class AppTranslationRepository {
     bool useStoredCredential = false,
     Duration timeout = const Duration(seconds: 30),
   }) async {
-    try {
-      profile.validate();
-    } on Object {
-      return const AppTranslationConnectionResult.failed(
-        'invalid_configuration',
-      );
-    }
-    final enteredKey = replacementApiKey?.trim() ?? '';
-    String? apiKey = enteredKey.isEmpty ? null : enteredKey;
-    if (apiKey == null && useStoredCredential) {
-      if (profile.credentialId case final credentialId?) {
-        apiKey = await _credentialStore.read(credentialId);
-        if (apiKey == null) {
-          return const AppTranslationConnectionResult.failed(
-            'credential_unavailable',
-          );
-        }
-      }
-    }
-    if (profile.provider == AppTranslationProviderKind.anthropic &&
-        (apiKey == null || apiKey.trim().isEmpty)) {
-      return const AppTranslationConnectionResult.failed('credential_required');
+    final (:apiKey, :failureCode) = await _unsavedCredential(
+      profile: profile,
+      replacementApiKey: replacementApiKey,
+      useStoredCredential: useStoredCredential,
+    );
+    if (failureCode != null) {
+      return AppTranslationConnectionResult.failed(failureCode);
     }
     final TranslationJob job;
     try {
@@ -375,6 +403,73 @@ final class AppTranslationRepository {
         TranslationFailureCode.unknown.name,
       ),
     };
+  }
+
+  /// Lists the models offered at the endpoint of an unsaved [profile].
+  ///
+  /// The key is chosen exactly as in [testConnection], and nothing is stored.
+  Future<AppTranslationModelsResult> listModels({
+    required TranslationProviderProfile profile,
+    String? replacementApiKey,
+    bool useStoredCredential = false,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final (:apiKey, :failureCode) = await _unsavedCredential(
+      profile: profile,
+      replacementApiKey: replacementApiKey,
+      useStoredCredential: useStoredCredential,
+    );
+    if (failureCode != null) {
+      return AppTranslationModelsResult.failed(failureCode);
+    }
+    final ProviderModelListOutcome outcome;
+    try {
+      outcome = await _modelLoader(
+        profile: profile,
+        apiKey: apiKey,
+        timeout: timeout,
+      );
+    } on ArgumentError {
+      return const AppTranslationModelsResult.failed('invalid_configuration');
+    }
+    return switch (outcome) {
+      ProviderModelList(:final modelIdentifiers) =>
+        AppTranslationModelsResult.loaded(modelIdentifiers),
+      ProviderModelListUnsupported() => const AppTranslationModelsResult.failed(
+        AppTranslationModelsResult.unsupported,
+      ),
+      ProviderModelListFailure(:final code) =>
+        AppTranslationModelsResult.failed(code.name),
+    };
+  }
+
+  /// Checks an unsaved [profile] and picks the key to contact it with, or
+  /// returns the configuration code that prevents contacting it.
+  Future<({String? apiKey, String? failureCode})> _unsavedCredential({
+    required TranslationProviderProfile profile,
+    required String? replacementApiKey,
+    required bool useStoredCredential,
+  }) async {
+    try {
+      profile.validate();
+    } on Object {
+      return (apiKey: null, failureCode: 'invalid_configuration');
+    }
+    final enteredKey = replacementApiKey?.trim() ?? '';
+    String? apiKey = enteredKey.isEmpty ? null : enteredKey;
+    if (apiKey == null && useStoredCredential) {
+      if (profile.credentialId case final credentialId?) {
+        apiKey = await _credentialStore.read(credentialId);
+        if (apiKey == null) {
+          return (apiKey: null, failureCode: 'credential_unavailable');
+        }
+      }
+    }
+    if (profile.provider == AppTranslationProviderKind.anthropic &&
+        (apiKey == null || apiKey.trim().isEmpty)) {
+      return (apiKey: null, failureCode: 'credential_required');
+    }
+    return (apiKey: apiKey, failureCode: null);
   }
 
   Future<void> clearCache() async {

@@ -22,6 +22,13 @@ export 'src/models.dart'
         TranslationScope;
 export 'src/openai_compatible_translation_provider.dart'
     show OpenAICompatibleProtocol, OpenAICompatibleTranslationProvider;
+export 'src/provider_model_catalog.dart'
+    show
+        ProviderModelCatalog,
+        ProviderModelList,
+        ProviderModelListFailure,
+        ProviderModelListOutcome,
+        ProviderModelListUnsupported;
 export 'src/translation_cache.dart' show TranslationCache, TranslationCacheKey;
 export 'src/translation_provider.dart' show TranslationJob, TranslationProvider;
 export 'src/translation_provider_options.dart' show TranslationProviderOptions;

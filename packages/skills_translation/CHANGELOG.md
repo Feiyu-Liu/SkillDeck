@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Add `ProviderModelCatalog`, which lists the models an OpenAI-compatible or
+  Anthropic endpoint offers.
 - Publish one renderer-coordinate Markdown projection for live Drafts.
 - Keep non-`SKILL.md` front matter visible while mapping body replacements to
   full-document block IDs.

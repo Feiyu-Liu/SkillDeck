@@ -560,6 +560,111 @@ void main() {
       expect(result.failureCode, 'timedOut');
     });
   });
+
+  group('listModels', () {
+    const anthropicProfile = TranslationProviderProfile(
+      provider: AppTranslationProviderKind.anthropic,
+      endpoint: 'https://api.anthropic.com/v1',
+      model: 'claude-sonnet-4-5',
+      targetLanguage: 'zh-Hans',
+    );
+
+    test('uses the typed key, or the stored one only when asked to', () async {
+      final loader = _RecordingModelLoader(ProviderModelList(['model-a']));
+      final credentialStore = MemoryTranslationCredentialStore();
+      final repository = fakeAppTranslationRepository(
+        settingsStore: MemoryTranslationSettingsStore(),
+        credentialStore: credentialStore,
+        modelLoader: loader.call,
+      );
+      final profile = (await repository.saveProfile(
+        TranslationProviderProfile.defaults(),
+        replacementApiKey: 'stored-key',
+      )).activeProfile;
+
+      final typed = await repository.listModels(
+        profile: profile,
+        replacementApiKey: 'typed-key',
+        useStoredCredential: true,
+      );
+      await repository.listModels(profile: profile, useStoredCredential: true);
+      await repository.listModels(profile: profile);
+
+      expect(typed.models, ['model-a']);
+      expect(typed.failureCode, isNull);
+      expect(loader.apiKeys, ['typed-key', 'stored-key', null]);
+      expect(credentialStore.values.values, ['stored-key']);
+    });
+
+    test('checks the form before contacting the Provider', () async {
+      final loader = _RecordingModelLoader(ProviderModelList(const []));
+      final repository = fakeAppTranslationRepository(modelLoader: loader.call);
+
+      final withoutKey = await repository.listModels(profile: anthropicProfile);
+      final missingKey = await repository.listModels(
+        profile: anthropicProfile.copyWith(credentialId: 'gone'),
+        useStoredCredential: true,
+      );
+      final badEndpoint = await repository.listModels(
+        profile: anthropicProfile.copyWith(endpoint: 'not a url'),
+        replacementApiKey: 'typed-key',
+      );
+
+      expect(withoutKey.failureCode, 'credential_required');
+      expect(missingKey.failureCode, 'credential_unavailable');
+      expect(badEndpoint.failureCode, 'invalid_configuration');
+      expect(loader.apiKeys, isEmpty);
+    });
+
+    test('reports why the list could not be read', () async {
+      for (final (outcome, code) in <(ProviderModelListOutcome, String)>[
+        (const ProviderModelListUnsupported(), 'models_unsupported'),
+        (
+          const ProviderModelListFailure(TranslationFailureCode.accessDenied),
+          'accessDenied',
+        ),
+      ]) {
+        final result = await fakeAppTranslationRepository(
+          modelLoader: _RecordingModelLoader(outcome).call,
+        ).listModels(profile: TranslationProviderProfile.defaults());
+
+        expect(result.failureCode, code);
+        expect(result.models, isEmpty);
+      }
+    });
+
+    test('rejects an endpoint with a query as invalid configuration', () async {
+      final repository = AppTranslationRepository(
+        settingsStore: MemoryTranslationSettingsStore(),
+        credentialStore: MemoryTranslationCredentialStore(),
+        cache: MemoryTranslationCache(),
+      );
+
+      final result = await repository.listModels(
+        profile: TranslationProviderProfile.defaults().copyWith(
+          endpoint: 'https://example.test/v1?key=1',
+        ),
+      );
+
+      expect(result.failureCode, 'invalid_configuration');
+    });
+  });
+}
+
+final class _RecordingModelLoader {
+  _RecordingModelLoader(this.outcome);
+
+  final ProviderModelListOutcome outcome;
+  final apiKeys = <String?>[];
+
+  Future<ProviderModelListOutcome> call({
+    required TranslationProviderProfile profile,
+    required String? apiKey,
+    required Duration timeout,
+  }) async {
+    apiKeys.add(apiKey);
+    return outcome;
+  }
 }
 
 final class _NeverProviderFactory implements AppTranslationProviderFactory {

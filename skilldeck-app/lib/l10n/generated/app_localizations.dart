@@ -4707,6 +4707,66 @@ abstract class AppLocalizations {
   /// **'The connection test did not finish.'**
   String get translationTestFailedUnknown;
 
+  /// No description provided for @translationFetchModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch Models'**
+  String get translationFetchModels;
+
+  /// No description provided for @translationModelsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching models…'**
+  String get translationModelsLoading;
+
+  /// No description provided for @translationModelsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search models'**
+  String get translationModelsSearch;
+
+  /// No description provided for @translationModelsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching models.'**
+  String get translationModelsNoMatch;
+
+  /// No description provided for @translationModelsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The service returned no models. You can type a model name.'**
+  String get translationModelsEmpty;
+
+  /// No description provided for @translationModelsUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This endpoint has no model list. Check the address, or type a model name.'**
+  String get translationModelsUnsupported;
+
+  /// No description provided for @translationModelsAuthentication.
+  ///
+  /// In en, this message translates to:
+  /// **'The API key was rejected or cannot list models.'**
+  String get translationModelsAuthentication;
+
+  /// No description provided for @translationModelsRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The service rejected the request. Check the endpoint.'**
+  String get translationModelsRejected;
+
+  /// No description provided for @translationModelsConfiguration.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the endpoint and advanced settings.'**
+  String get translationModelsConfiguration;
+
+  /// No description provided for @translationModelsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not fetch the models.'**
+  String get translationModelsUnknown;
+
   /// No description provided for @translationUnsavedChanges.
   ///
   /// In en, this message translates to:

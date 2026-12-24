@@ -281,6 +281,25 @@ final class SkillTranslationViewModel extends Notifier<SkillTranslationState> {
     }
   }
 
+  /// Lists the models an unsaved Provider profile from Settings can use.
+  Future<AppTranslationModelsResult> listModels(
+    TranslationProviderProfile profile, {
+    String? replacementApiKey,
+    bool useStoredCredential = false,
+  }) async {
+    try {
+      return await _repository.listModels(
+        profile: profile,
+        replacementApiKey: replacementApiKey,
+        useStoredCredential: useStoredCredential,
+      );
+    } on Object {
+      return AppTranslationModelsResult.failed(
+        TranslationFailureCode.unknown.name,
+      );
+    }
+  }
+
   Future<bool> saveProfile(
     TranslationProviderProfile profile, {
     String? replacementApiKey,

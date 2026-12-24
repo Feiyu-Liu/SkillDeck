@@ -11,6 +11,7 @@ import 'package:skills_manager/features/settings/models/app_settings.dart';
 import 'package:skills_manager/features/skills/data/services/directory_picker.dart';
 import 'package:skills_manager/features/skills/models/skill_acquisition.dart';
 import 'package:skills_manager/features/skills/models/skills_workspace.dart';
+import 'package:skills_manager/features/translation/data/repositories/app_translation_repository.dart';
 import 'package:skills_manager/features/translation/data/services/translation_settings_store.dart';
 import 'package:skills_manager/features/translation/models/translation_settings.dart';
 import 'package:skills_manager/shared/notifications/app_notification_presenter.dart';
@@ -504,6 +505,173 @@ void main() {
     );
     await tester.pump();
     expect(tester.widget<Text>(title).data, 'Configured · OpenAI compatible');
+  });
+
+  group('fetching models', () {
+    final button = find.byKey(const Key('translation-fetch-models'));
+    final search = find.byKey(const Key('translation-models-search'));
+    final model = find.byKey(const Key('translation-model-field'));
+    Finder option(String name) =>
+        find.byKey(ValueKey('translation-model-$name'));
+    String modelText(WidgetTester tester) =>
+        tester.widget<CupertinoTextField>(model).controller!.text;
+
+    Future<void> open(
+      WidgetTester tester,
+      AppTranslationModelLoader loader, {
+      Size size = const Size(1360, 900),
+    }) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        skillsManagerTestApp(
+          browserRepository: FakeSkillBrowserRepository(),
+          translationRepository: fakeAppTranslationRepository(
+            modelLoader: loader,
+          ),
+          initialLocation: '/settings?section=translation',
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('lists models for the unsaved form and fills the choice', (
+      tester,
+    ) async {
+      final requests = <(String, String?)>[];
+      await open(tester, ({
+        required profile,
+        required apiKey,
+        required timeout,
+      }) async {
+        requests.add((profile.endpoint, apiKey));
+        return ProviderModelList(['alpha-large', 'alpha-mini', 'beta']);
+      });
+      await tester.enterText(
+        find.byKey(const Key('translation-endpoint-field')),
+        'https://draft.example/v1',
+      );
+      await tester.enterText(
+        find.byKey(const Key('translation-api-key-field')),
+        'typed-key',
+      );
+      await tester.enterText(model, 'beta');
+      await tester.pump();
+
+      // The button follows the field and ends where the other fields do.
+      final field = tester.getRect(model);
+      final endpoint = tester.getRect(
+        find.byKey(const Key('translation-endpoint-field')),
+      );
+      expect(field.left, endpoint.left);
+      expect(tester.getRect(button).left, greaterThan(field.right));
+      expect(tester.getRect(button).right, moreOrLessEquals(endpoint.right));
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(requests, [('https://draft.example/v1', 'typed-key')]);
+      expect(
+        tester.widget<AppMorphingMenuOption>(option('beta')).selected,
+        isTrue,
+      );
+
+      await tester.enterText(search, 'MINI');
+      await tester.pumpAndSettle();
+      expect(option('alpha-large'), findsNothing);
+      await tester.tap(option('alpha-mini'));
+      await tester.pumpAndSettle();
+
+      expect(search, findsNothing);
+      expect(modelText(tester), 'alpha-mini');
+      expect(
+        find.byKey(const Key('translation-unsaved-changes')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('explains a failure, keeps the model, and retries', (
+      tester,
+    ) async {
+      ProviderModelListOutcome outcome = const ProviderModelListUnsupported();
+      await open(
+        tester,
+        ({required profile, required apiKey, required timeout}) async =>
+            outcome,
+      );
+      await tester.enterText(model, 'typed-model');
+      await tester.pump();
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'This endpoint has no model list. Check the address, or type a '
+          'model name.',
+        ),
+        findsOneWidget,
+      );
+      expect(modelText(tester), 'typed-model');
+
+      outcome = ProviderModelList(['alpha']);
+      await tester.tap(find.byKey(const Key('translation-models-retry')));
+      await tester.pumpAndSettle();
+      expect(option('alpha'), findsOneWidget);
+    });
+
+    testWidgets('drops a result that arrives after the panel closes', (
+      tester,
+    ) async {
+      final pending = <Completer<ProviderModelListOutcome>>[];
+      await open(tester, ({
+        required profile,
+        required apiKey,
+        required timeout,
+      }) {
+        pending.add(Completer());
+        return pending.last.future;
+      });
+
+      await tester.tap(button);
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        find.byKey(const Key('translation-models-loading')),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('translation-models-loading')), findsNothing);
+
+      await tester.tap(button);
+      await tester.pump(const Duration(seconds: 1));
+      expect(pending, hasLength(2));
+      pending.first.complete(ProviderModelList(['stale']));
+      await tester.pump(const Duration(seconds: 1));
+      expect(option('stale'), findsNothing);
+      pending.last.complete(ProviderModelList(['current']));
+      await tester.pumpAndSettle();
+      expect(option('current'), findsOneWidget);
+    });
+
+    testWidgets('fits a narrow window', (tester) async {
+      await open(
+        tester,
+        ({required profile, required apiKey, required timeout}) async =>
+            ProviderModelList([for (var i = 0; i < 300; i += 1) 'model-$i']),
+        size: const Size(560, 600),
+      );
+
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(button).center.dy,
+        moreOrLessEquals(tester.getRect(model).center.dy, epsilon: 1),
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(option('model-0'), findsOneWidget);
+      expect(option('model-299'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('marks unsaved translation edits and reverts them', (
