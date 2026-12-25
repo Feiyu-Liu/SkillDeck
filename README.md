@@ -66,7 +66,7 @@ Read each `SKILL.md` in the App, or translate it with the service you configure.
 > [!TIP]
 > **Deactivating is not deleting.** The skill is removed from the agent's folder but stays in your library, so you can activate it again. Agents that share a skill folder share its activation state.
 
-## Local-first, with explicit changes
+## Data and safety
 
 - **Your workspace stays local**: skill content, revision history, favorites, tags, and notes are managed locally. Cloud sync and team workspaces are not currently available.
 - **Drafts do not take effect immediately**: unpublished edits do not change the version agents use. Publishing applies changes locally, not to the upstream repository. All activations of a skill use the same published version.
