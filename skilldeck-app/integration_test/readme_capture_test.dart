@@ -259,7 +259,12 @@ void main() {
               'anthropics/skills',
             );
             await _settle(tester);
-            await tester.tap(find.byKey(const Key('inspect-source')));
+            final inspect = find.byKey(const Key('inspect-source'));
+            if (inspect.evaluate().isNotEmpty) {
+              await tester.tap(inspect);
+              await _settle(tester);
+            }
+            await tester.tap(find.byKey(const Key('continue-acquisition')));
             await _settle(tester);
             for (final skill in ['algorithmic-art', 'theme-factory']) {
               final row = find.byKey(Key('candidate-$skill'));
@@ -281,6 +286,7 @@ void main() {
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           image.dispose();
           await File(path).writeAsBytes(bytes!.buffer.asUint8List());
+          await Future<void>.delayed(const Duration(milliseconds: 300));
           // The window's own outline, shadow, and title-bar buttons.
           final captured = _captureWindow(
             '$_output/frame-${mode.name}.png',
@@ -442,6 +448,13 @@ bool _captureWindow(String path, String chromePath) {
     if (number > 0) break;
   }
   if (number <= 0) return false;
+
+  // Colored title-bar buttons belong to the active App's main window.
+  lib.lookupFunction<
+    Void Function(_Ptr, _Ptr, Bool),
+    void Function(_Ptr, _Ptr, bool)
+  >('objc_msgSend')(app, sel(cstr('activateIgnoringOtherApps:')), true);
+  sendAt(target, sel(cstr('makeKeyAndOrderFront:')), 0);
 
   // Ask AppKit to draw the frame view, which holds the title-bar buttons.
   final frameView = send(

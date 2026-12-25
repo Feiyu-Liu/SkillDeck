@@ -26,7 +26,7 @@ def fm(t):
 out=[]
 for i,(r,d,tags,ag,fav,zh) in enumerate(L):
     p=f'{B}/{R[r]}/skills/{d}'
-    t=open(p+'/SKILL.md').read(); n,desc=fm(t)
+    t=open(p+'/SKILL.md').read().replace('abslutely','absolutely'); n,desc=fm(t)
     fs=[os.path.join(a,f) for a,_,ff in os.walk(p) for f in ff]
     out.append(dict(repo=r,path=f'skills/{d}',name=n,description=desc,zh=zh,tags=tags,agents=ag,favorite=bool(fav),
       doc=t,files=sorted(os.path.relpath(f,p) for f in fs),bytes=sum(map(os.path.getsize,fs)),
