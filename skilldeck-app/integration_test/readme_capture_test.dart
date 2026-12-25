@@ -80,6 +80,12 @@ void main() {
     await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
     await windowManager.setSize(const Size(1200, 780));
     await windowManager.center();
+    // An occluded window gets no frames, so keep this one in front.
+    await windowManager.setVisibleOnAllWorkspaces(
+      true,
+      visibleOnFullScreen: true,
+    );
+    await windowManager.setAlwaysOnTop(true);
     await windowManager.show();
     await windowManager.focus();
     await Directory(_output).create(recursive: true);
