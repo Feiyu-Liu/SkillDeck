@@ -19,48 +19,49 @@ Skill 装一次，每个 Agent 都能用。
 
 </div>
 
-Claude Code、Codex、Cursor、Gemini CLI 和 GitHub Copilot 各有各的 Skill 目录。SkillDeck 把它们收进同一个库：从各处收集 Skill，好好读一遍，再给需要的 Agent 打开。
+Claude Code、Codex、Cursor、Gemini CLI 和 GitHub Copilot 的 Skill 目录各不相同。SkillDeck 用一个库统一管理这些 Skill，你可以在这里安装、阅读和更新，并选择哪些 Agent 可以使用。
 
-## 粘贴来源，挑你要的
+## 安装 Skill
 
-粘贴 GitHub 仓库、本地文件夹，或 README 里的 `npx skills add` 命令，SkillDeck 会列出其中所有 Skill，由你选择安装哪些。粘贴的命令只用来解析来源和选项，不会被执行。
+粘贴 GitHub 仓库、本地文件夹，或 README 里的 `npx skills add` 命令，SkillDeck 会列出其中的 Skill，勾选需要的即可安装。粘贴的命令只用来解析来源和选项，不会被执行。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/install-zh-dark.webp">
   <img src=".github/assets/readme/install-zh-light.webp" alt="「添加 Skill」窗口列出 GitHub 仓库中找到的 Skill，可以勾选要安装的项目">
 </picture>
 
-## 一个 Skill，所有 Agent
+## 选择启用的 Agent
 
-拨动开关，就能给某个 Agent 启用或停用 Skill。可以全局启用，也可以只用于一个项目，文件该放在哪里由 SkillDeck 处理。常用 Agent 开箱即用，其他工具可以添加自定义路径。
+每个 Agent 都有单独的开关，可以全局启用，也可以只在某个项目中启用。SkillDeck 会把文件放到对应的目录。常用 Agent 已内置，其他工具可以添加自定义路径。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/agents-zh-dark.webp">
   <img src=".github/assets/readme/agents-zh-light.webp" alt="Skill 设置页：显示 Git 来源，以及 Claude Code、Codex、OpenCode、GitHub Copilot、Cursor 和 Gemini CLI 各自的开关">
 </picture>
 
-## 先读懂，再交给 Agent
+## 阅读和翻译
 
-Skill 是 Agent 会照着做的指令，值得先认真读一遍。SkillDeck 把 `SKILL.md` 排成清晰的文档，还能用你配置的服务翻译成中文。译文单独保存，原文件一个字都不会改。
+在 App 里直接阅读 `SKILL.md`，也可以用你配置的翻译服务译成中文。译文单独保存，不会修改原文件。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/detail-zh-dark.webp">
   <img src=".github/assets/readme/detail-zh-light.webp" alt="翻译成中文的 SKILL.md，排版为带有描述、标题和代码块的文档">
 </picture>
 
-## 这副牌里还有
+## 更多功能
 
-- **接管已有的 Skill。** 找出 Agent 目录里已经装好的 Skill，统一管理。遇到内容不同的副本，由你决定保留哪一份。
-- **放心更新，不丢修改。** 查看哪些 Skill 的来源有变化，更新一个或全部。草稿、合并、冲突处理和版本历史会保护你的修改。
-- **井井有条。** 搜索、收藏、备注和彩色标签；支持浅色与深色，中文与英文。
-- **让 Agent 帮忙。** `skilldeck` 命令操作的是同一个库。删除 Skill 或更换来源，仍要你在 App 里批准。
+- **导入已有 Skill**：扫描 Agent 目录中已安装的 Skill 并统一管理。如果几份副本内容不同，由你选择保留哪一份。
+- **检查更新**：查看哪些 Skill 的来源有更新，可以逐个或全部更新。支持草稿、合并本地修改、处理冲突和查看版本历史。
+- **整理**：搜索、收藏、备注和彩色标签。
+- **外观和语言**：支持浅色和深色模式，提供中文和英文界面。
+- **命令行**：你或 Agent 都可以用 `skilldeck` 命令管理同一个库。删除 Skill 或更换来源需要在 App 中批准。
 
 ## 开始使用
 
 1. **下载** [macOS 版](https://skilldeck.cc/download/macos)、[Intel Mac 版](https://skilldeck.cc/download/macos-intel)或 [Windows 版](https://skilldeck.cc/download/windows)。
-2. **收集**：从来源添加 Skill，或接管 Agent 目录里已有的 Skill。
-3. **启用**：给需要的 Agent 打开，可以全局启用，也可以只用于一个项目。
-4. **维护**：来源有变化时，在「更新」页更新。
+2. **添加**：从来源安装 Skill，或导入 Agent 目录中已有的 Skill。
+3. **启用**：选择要使用它的 Agent，以及全局或项目范围。
+4. **更新**：在「更新」页检查并安装更新。
 
 > [!TIP]
 > **停用不等于删除。** 停用后，Skill 会从 Agent 的目录移除，但仍留在库里，随时可以重新启用。共用同一个 Skill 目录的 Agent 会共享启用状态。

@@ -19,51 +19,52 @@ Free and open source · [Intel Mac](https://skilldeck.cc/download/macos-intel) �
 
 </div>
 
-Claude Code, Codex, Cursor, Gemini CLI, and GitHub Copilot each keep skills in their own folder. SkillDeck gives you one library for all of them. Collect skills from anywhere, read them properly, and switch each one on for the agents that need it.
+Claude Code, Codex, Cursor, Gemini CLI, and GitHub Copilot each keep skills in a different folder. SkillDeck manages them in one library, where you can install, read, and update skills and choose which agents use them.
 
-## Paste a source, pick what you need
+## Install skills
 
-Drop in a GitHub repository, a local folder, or the `npx skills add` command from a README. SkillDeck shows every skill inside, and you choose which ones to install. Pasted commands are only parsed for their source and options, never run.
+Paste a GitHub repository, a local folder path, or the `npx skills add` command from a README. SkillDeck lists the skills it finds, and you select the ones to install. Pasted commands are only parsed for their source and options, never run.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/install-en-dark.webp">
   <img src=".github/assets/readme/install-en-light.webp" alt="The Add a skill dialog listing the skills found in a GitHub repository, with checkboxes to choose which to install">
 </picture>
 
-## One skill, every agent
+## Choose which agents use a skill
 
-Flip a switch to give an agent a skill, or take it away. Turn it on everywhere or for a single project, and SkillDeck puts the files where that agent looks for them. Common agents work out of the box, and custom paths connect the rest.
+Each agent has its own switch, for all projects or a single one. SkillDeck puts the files in the folder that agent reads. Common agents are built in, and you can add custom paths for other tools.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/agents-en-dark.webp">
   <img src=".github/assets/readme/agents-en-light.webp" alt="A skill’s settings page with its Git source and a switch for each agent: Claude Code, Codex, OpenCode, GitHub Copilot, Cursor, and Gemini CLI">
 </picture>
 
-## Read it before your agent does
+## Read and translate
 
-Skills are instructions your agent will follow, so SkillDeck makes them pleasant to read. Translate a `SKILL.md` into your language with the service you configure. The original file stays exactly as it was.
+Read each `SKILL.md` in the App, or translate it with the service you configure. Translations are stored separately and never change the original file.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/detail-en-dark.webp">
   <img src=".github/assets/readme/detail-en-light.webp" alt="A skill’s SKILL.md rendered as a formatted document, with its description, headings, and code block">
 </picture>
 
-## And the rest of the deck
+## More features
 
-- **Bring what you already have.** Find skills already sitting in your agent folders and manage them together. When copies differ, you decide which one to keep.
-- **Update without losing your edits.** See which skills changed upstream, then update one or all of them. Drafts, merges, conflict handling, and revision history protect your changes.
-- **Keep it tidy.** Search, favorites, notes, and colored tags. Light and dark, in English and Chinese.
-- **Let your agent help.** The `skilldeck` command works on the same library. Deleting a skill or replacing its source still needs your approval in the App.
+- **Import existing skills**: Find skills already installed in your agent folders and manage them together. If copies differ, you choose which one to keep.
+- **Check for updates**: See which skills have changed upstream and update one or all of them. Drafts, merging of local edits, conflict handling, and revision history are supported.
+- **Organize**: Search, favorites, notes, and colored tags.
+- **Appearance and language**: Light and dark modes, in English and Chinese.
+- **Command line**: You or your agent can manage the same library with the `skilldeck` command. Deleting a skill or replacing its source needs approval in the App.
 
 ## Get started
 
 1. **Download** SkillDeck for [macOS](https://skilldeck.cc/download/macos), [Intel Mac](https://skilldeck.cc/download/macos-intel), or [Windows](https://skilldeck.cc/download/windows).
-2. **Collect** skills from a source, or bring in the ones already in your agent folders.
-3. **Activate** each skill for the agents that need it, everywhere or for one project.
-4. **Maintain** your library from the Updates page when sources change.
+2. **Add** skills from a source, or import the ones already in your agent folders.
+3. **Activate** each skill for the agents you choose, globally or for one project.
+4. **Update** skills from the Updates page.
 
 > [!TIP]
-> **Deactivating is not deleting.** The skill leaves the agent's folder but stays in your library, ready to switch back on. Agents that share a skill folder share its activation state.
+> **Deactivating is not deleting.** The skill is removed from the agent's folder but stays in your library, so you can activate it again. Agents that share a skill folder share its activation state.
 
 ## Local-first, with explicit changes
 
