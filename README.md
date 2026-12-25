@@ -1,40 +1,72 @@
 <div align="center">
 
-<img src="skilldeck-app/assets/app_icon.png" width="96" height="96" alt="SkillDeck icon" />
+<img src=".github/assets/readme/logo.webp" width="116" alt="SkillDeck logo: a deck of three cards, the front one marked with an S">
 
 # SkillDeck
 
-**English** · [简体中文](README.zh-CN.md)
+**The Agent Skills manager for desktop**
 
-Manage all your Agent skills in one place.
+Install a skill once, then use it in every agent.
 
-[Download for macOS / Windows](https://skilldeck.cc) · [Run from source](#run-from-source) · [Command line](#command-line) · [Project structure](#project-structure)
+<a href="https://skilldeck.cc/download/macos"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/download-macos-en-dark.webp"><img src=".github/assets/readme/download-macos-en-light.webp" height="60" alt="Download for macOS"></picture></a><a href="https://skilldeck.cc/download/windows"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/download-windows-en-dark.webp"><img src=".github/assets/readme/download-windows-en-light.webp" height="60" alt="Download for Windows"></picture></a>
+
+Free and open source · [Intel Mac](https://skilldeck.cc/download/macos-intel) · [Website](https://skilldeck.cc) · [Command line](#command-line) · [简体中文](README.zh-CN.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/hero-en-dark.webp">
+  <img src=".github/assets/readme/hero-en-light.webp" alt="The SkillDeck library: installed skills as cards, with personal tags, favorites, available updates, and how many agents use each one">
+</picture>
 
 </div>
 
-## Features
+Claude Code, Codex, Cursor, Gemini CLI, and GitHub Copilot each keep skills in a different folder. SkillDeck manages them in one library, where you can install, read, and update skills and choose which agents use them.
 
-- **Manage skills across your agents**: Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, and other common agents work out of the box. Add custom paths to connect more tools, without tracking down each agent's skill directory yourself.
-- **Paste a source, choose what to install**: Paste a GitHub repository, a local folder path, or an `npx skills add` command from a README. Preview the skills inside, then choose what to install. Pasted commands are parsed for their source and options, never executed as shell commands. Other Git and Well-known sources are also supported.
-- **Enable globally or per project**: Choose which agents can use each skill, across projects or only in a specific project. Automatic global activation prefers symlinks, with a copy fallback when needed; project activation uses copies. SkillDeck places the files where each agent expects them.
-- **Bring your existing skills**: Discover skills already installed in your agent folders and bring them under unified management. When copies differ, you choose which one to keep instead of having it silently overwritten. Search, favorites, notes, and personal tags keep your everyday skills organized.
-- **Read skills in your language**: Translate a `SKILL.md` on demand and read the original alongside the translation. Translations are cached separately and never modify skill files or replace the content agents use. Online translation uses the service you configure.
-- **Follow upstream updates, keep your changes**: Check for source changes and update individual skills or multiple skills from the Updates page. Local drafts, customization merges, conflict handling, and revision history help you manage changes. Edits made outside the App can also be inspected, then kept, restored, or exported.
-- **Let your agent help manage skills**: Use the `skilldeck` CLI to query, install, activate, and check for updates in the same workspace as the desktop interface. Deletion and source replacement still require approval in the App; the command line does not bypass confirmation.
+## Install skills
+
+Paste a GitHub repository, a local folder path, or the `npx skills add` command from a README. SkillDeck lists the skills it finds, and you select the ones to install. Pasted commands are only parsed for their source and options, never run.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/install-en-dark.webp">
+  <img src=".github/assets/readme/install-en-light.webp" alt="The Add a skill dialog listing the skills found in a GitHub repository, with checkboxes to choose which to install">
+</picture>
+
+## Choose which agents use a skill
+
+Each agent has its own switch, for all projects or a single one. SkillDeck puts the files in the folder that agent reads. Common agents are built in, and you can add custom paths for other tools.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/agents-en-dark.webp">
+  <img src=".github/assets/readme/agents-en-light.webp" alt="A skill’s settings page with its Git source and a switch for each agent: Claude Code, Codex, OpenCode, GitHub Copilot, Cursor, and Gemini CLI">
+</picture>
+
+## Read and translate
+
+Read each `SKILL.md` in the App, or translate it with the service you configure. Translations are stored separately and never change the original file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/detail-en-dark.webp">
+  <img src=".github/assets/readme/detail-en-light.webp" alt="A skill’s SKILL.md rendered as a formatted document, with its description, headings, and code block">
+</picture>
+
+## More features
+
+- **Import existing skills**: Find skills already installed in your agent folders and manage them together. If copies differ, you choose which one to keep.
+- **Check for updates**: See which skills have changed upstream and update one or all of them. Drafts, merging of local edits, conflict handling, and revision history are supported.
+- **Organize**: Search, favorites, notes, and colored tags.
+- **Appearance and language**: Light and dark modes, in English and Chinese.
+- **Command line**: You or your agent can manage the same library with the `skilldeck` command. Deleting a skill or replacing its source needs approval in the App.
 
 ## Get started
 
-Download the macOS or Windows installer from **[skilldeck.cc](https://skilldeck.cc)**.
-
-1. **Collect**: add a skill source or bring existing skills in your agent directories under management.
-2. **Organize**: read the content and add favorites, tags, and notes.
-3. **Activate**: choose the agents that need the skill and whether to activate it globally or for a project.
-4. **Maintain**: check for updates as needed. To customize a skill, edit a draft and then publish it locally.
+1. **Download** SkillDeck for [macOS](https://skilldeck.cc/download/macos), [Intel Mac](https://skilldeck.cc/download/macos-intel), or [Windows](https://skilldeck.cc/download/windows).
+2. **Add** skills from a source, or import the ones already in your agent folders.
+3. **Activate** each skill for the agents you choose, globally or for one project.
+4. **Update** skills from the Updates page.
 
 > [!TIP]
-> **Deactivating is not deleting.** Deactivation removes the agent-visible entry while keeping the skill in your collection for later use. Agents that share the same skill directory share activation state.
+> **Deactivating is not deleting.** The skill is removed from the agent's folder but stays in your library, so you can activate it again. Agents that share a skill folder share its activation state.
 
-## Local-first, with explicit changes
+## Data and safety
 
 - **Your workspace stays local**: skill content, revision history, favorites, tags, and notes are managed locally. Cloud sync and team workspaces are not currently available.
 - **Drafts do not take effect immediately**: unpublished edits do not change the version agents use. Publishing applies changes locally, not to the upstream repository. All activations of a skill use the same published version.
@@ -122,8 +154,8 @@ dart test -j 1 integration_test
 
 The `-j 1` option prevents native compilation and parallel test workers from competing for memory. The translation package uses `flutter test`, not `dart test`, and separately maintains compatibility with Flutter 3.29.3.
 
-> [!NOTE]
-> GitHub-hosted CI is configured, but this snapshot has not yet been verified by remote runs. While the repository is private, runs consume the owner's included Actions minutes and may incur charges; configuration is not evidence of passing tests or release readiness.
+<details>
+<summary>Continuous integration and version details</summary>
 
 CI is path-filtered by component. Pull requests run Linux quick checks (formatting, strict analysis, complete unit tests, plus Workspace generation and native integration). Pushes to `main` add macOS arm64 (`macos-15`), Windows x64 (`windows-2022`), and Linux x64 (`ubuntu-24.04`) verification. App desktop E2E runs only on macOS and Windows; Linux App checks are unit/static checks, not a delivery target. Workspace desktop integration also runs headlessly on Linux. macOS Intel verification remains deferred.
 
@@ -132,6 +164,8 @@ The SDK is pinned to Flutter **3.50.0 / Dart 3.14.0**. Translation and its examp
 Workspace and App workflows accept manual `quick` or `merge` verification from the Actions tab; CLI and Translation manual runs verify all supported platforms. There are **no tag-triggered release, signing, notarization, deployment, or publication jobs**, and no private UI credentials are required. macOS tests use only a local ad-hoc Debug identity. Stale PR runs are canceled; main runs are not. No build artifacts or private logs are uploaded.
 
 Workflow policy can be checked offline with `ruby .github/tests/workflow_policy_test.rb`; workflow syntax can be checked with `actionlint .github/workflows/*.yml`. Standard runner architecture references: [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+
+</details>
 
 ## Project structure
 
@@ -144,3 +178,7 @@ Workflow policy can be checked offline with `ruby .github/tests/workflow_policy_
 | [`release/`](release/), [`tool/`](tool/) | Build and release helpers; releases still require separately configured signing and distribution environments |
 
 Start with the [Context Map](CONTEXT-MAP.md) for module boundaries. See [Skill Workspace](CONTEXT.md) for workspace terminology and behavior contracts.
+
+## License
+
+SkillDeck is free software under [GPL-3.0-or-later](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. The skills shown in the screenshots come from the public [anthropics/skills](https://github.com/anthropics/skills), [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills), and [obra/superpowers](https://github.com/obra/superpowers) repositories and belong to their authors.
