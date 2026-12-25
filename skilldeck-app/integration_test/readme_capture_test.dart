@@ -3,7 +3,9 @@
 import 'dart:convert';
 import 'dart:ffi' hide Size;
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -18,7 +20,6 @@ import 'package:skills_manager/features/skills/models/skills_workspace.dart';
 import 'package:skills_manager/features/skills/presentation/view_models/skill_browser_view_model.dart';
 import 'package:skills_manager/features/skills/presentation/view_models/skill_list_layout.dart';
 import 'package:skills_manager/features/translation/models/translation_settings.dart';
-import 'package:skills_manager/shared/theme/app_theme.dart';
 import 'package:skills_translation/skills_translation.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -66,12 +67,14 @@ const _zhTags = {
 };
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  tearDownAll(binding.platformDispatcher.clearSemanticsEnabledTestValue);
   final library =
       jsonDecode(File(_library).readAsStringSync()) as Map<String, Object?>;
   final entries = (library['skills']! as List).cast<Map<String, Object?>>();
 
   setUpAll(() async {
+    binding.platformDispatcher.semanticsEnabledTestValue = false;
     await MyTopProgressiveBlur.precache();
     await windowManager.ensureInitialized();
     await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
@@ -195,9 +198,10 @@ void main() {
                       ),
                   ],
                 );
+          final boundaryKey = GlobalKey();
           await tester.pumpWidget(
-            KeyedSubtree(
-              key: UniqueKey(),
+            RepaintBoundary(
+              key: boundaryKey,
               child: skillsManagerTestApp(
                 browserRepository: FakeSkillBrowserRepository(
                   catalog: InstalledSkillCatalog(
@@ -264,7 +268,18 @@ void main() {
           await tester.pump();
           await Future<void>.delayed(const Duration(milliseconds: 200));
           final path = '$_output/$name.png';
-          final captured = _captureWindow(path);
+          final boundary =
+              boundaryKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 2);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          image.dispose();
+          await File(path).writeAsBytes(bytes!.buffer.asUint8List());
+          // The window's own outline, shadow, and title-bar buttons.
+          final captured = _captureWindow(
+            '$_output/frame-${mode.name}.png',
+            '$_output/chrome-${mode.name}.png',
+          );
           // ignore: avoid_print
           print('CAPTURE $name ok=$captured');
           expect(captured, isTrue);
@@ -366,7 +381,7 @@ final class _CGRect extends Struct {
 
 typedef _Ptr = Pointer<Void>;
 
-bool _captureWindow(String path) {
+bool _captureWindow(String path, String chromePath) {
   final lib = DynamicLibrary.process();
   final malloc = lib
       .lookupFunction<
@@ -412,13 +427,56 @@ bool _captureWindow(String path) {
   final windows = send(app, sel(cstr('windows')));
   final count = sendInt(windows, sel(cstr('count')));
   var number = 0;
+  var target = nullptr.cast<Void>();
   for (var i = 0; i < count; i += 1) {
     final window = sendAt(windows, sel(cstr('objectAtIndex:')), i);
     if (sendInt(window, sel(cstr('isVisible'))) & 0xff == 0) continue;
     number = sendInt(window, sel(cstr('windowNumber')));
+    target = window;
     if (number > 0) break;
   }
   if (number <= 0) return false;
+
+  // Ask AppKit to draw the frame view, which holds the title-bar buttons.
+  final frameView = send(
+    send(target, sel(cstr('contentView'))),
+    sel(cstr('superview')),
+  );
+  final bounds = Struct.create<_CGRect>()
+    ..x = 0
+    ..y = 0
+    ..w = 1200
+    ..h = 780;
+  final bitmap = lib
+      .lookupFunction<
+        _Ptr Function(_Ptr, _Ptr, _CGRect),
+        _Ptr Function(_Ptr, _Ptr, _CGRect)
+      >(
+        'objc_msgSend',
+      )(frameView, sel(cstr('bitmapImageRepForCachingDisplayInRect:')), bounds);
+  lib.lookupFunction<
+    Void Function(_Ptr, _Ptr, _CGRect, _Ptr),
+    void Function(_Ptr, _Ptr, _CGRect, _Ptr)
+  >('objc_msgSend')(
+    frameView,
+    sel(cstr('cacheDisplayInRect:toBitmapImageRep:')),
+    bounds,
+    bitmap,
+  );
+  final png =
+      lib.lookupFunction<
+        _Ptr Function(_Ptr, _Ptr, Long, _Ptr),
+        _Ptr Function(_Ptr, _Ptr, int, _Ptr)
+      >('objc_msgSend')(
+        bitmap,
+        sel(cstr('representationUsingType:properties:')),
+        4,
+        send(getClass(cstr('NSDictionary')), sel(cstr('dictionary'))),
+      );
+  final length = sendInt(png, sel(cstr('length')));
+  File(chromePath).writeAsBytesSync(
+    send(png, sel(cstr('bytes'))).cast<Uint8>().asTypedList(length),
+  );
 
   final create = lib
       .lookupFunction<
